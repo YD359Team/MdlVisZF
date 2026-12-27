@@ -3,6 +3,12 @@
 An independent Warcraft III model editor in development, written in C# on .NET 10.
 The editor shares one ZeppelinForms 0.22.0 UI across Windows, Linux, macOS and WebAssembly.
 
+## [Try MdlVisZF in your browser](https://yd359team.github.io/MdlVisZF/)
+
+The [development build](https://github.com/YD359Team/MdlVisZF/tree/DEV_0.1.0) opens a synthetic crystal model.
+Click a crystal to inspect its material, try **Next LOD**, or choose **Open MDX** for a local file.
+**Reload demo** brings back the example. Browser files stay local and the browser host does not load DLLs.
+
 ## Preview builds
 
 Download the matching archive from a [CI run](https://github.com/YD359Team/MdlVisZF/actions/workflows/ci.yml).

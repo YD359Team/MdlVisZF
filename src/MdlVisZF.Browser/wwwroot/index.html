@@ -6,14 +6,17 @@
 <title>MdlVisZF</title>
 <script type="importmap"></script>
 <style>
-body{margin:0;background:#141b28;color:white;font:16px system-ui}
+body{margin:0;background:#141b28;color:#e8f2fc;font:16px system-ui}
+#status strong{display:block;font-size:32px;letter-spacing:-1px;margin-bottom:12px}
+#status small{display:block;margin-top:12px;color:#9eb1c9}
+#status progress{display:block;width:min(300px,75vw);height:6px;margin:20px auto;accent-color:#60dbcf}
 canvas{display:block;width:100vw;height:100vh;touch-action:none}
 #status{position:absolute;top:45%;width:100%;text-align:center}
 </style>
 </head>
 <body>
 <canvas id="zf-canvas" tabindex="0"></canvas>
-<div id="status" role="status">Loading MdlVisZF…</div>
+<div id="status" role="status"><strong>MdlVisZF</strong>Opening the 3D demo…<progress aria-label="Loading editor"></progress><small>Models you open stay in your browser.</small></div>
 <script type="module" src="main#[.{fingerprint}].js"></script>
 </body>
 </html>

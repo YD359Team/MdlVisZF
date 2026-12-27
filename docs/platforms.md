@@ -28,10 +28,14 @@ git -C .zf checkout --detach e07bdf2ab096da1d2442e7df5b97df956a347c22
 
 ## Browser
 
+The [live demo](https://yd359team.github.io/MdlVisZF/) tracks successful browser builds from DEV_0.1.0. Pages receives the static output after a Chromium check under the project path. The verify-site job checks version.txt and exercises the same flow on the deployed site. Pull requests cannot deploy.
+
 ```sh
 dotnet workload install wasm-tools
 bash tools/browser-assets.sh
 dotnet publish src/MdlVisZF.Browser -c Release -o preview
+dotnet build samples/ChunkStats -c Release
+dotnet run --project tests/Checks -c Release -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll preview/wwwroot/GeometryDemo.mdx
 python3 -m http.server 8080 --bind 127.0.0.1 --directory preview/wwwroot
 ```
 

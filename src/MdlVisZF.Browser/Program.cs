@@ -2,4 +2,5 @@ using MdlVisZF.Desktop;
 using ZeppelinForms.Browser;
 
 BrowserFilePicker.Register();
-await BrowserApp.RunAsync(() => new InspectorForm(null), font: "Inter-Regular.ttf");
+const string demo = "GeometryDemo.mdx";
+await BrowserApp.RunAsync(() => new InspectorForm(demo), font: "Inter-Regular.ttf", preload: [demo]);

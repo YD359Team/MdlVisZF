@@ -93,12 +93,64 @@ jobs:
           cp GeometryDemo.mdx LICENSE preview/wwwroot/
           npm install --no-save playwright
           npx playwright install chromium
-          python3 -m http.server 8164 --directory preview/wwwroot > /tmp/http.log 2>&1 &
+          echo "$GITHUB_SHA" > preview/wwwroot/version.txt
+          mkdir -p web-test/MdlVisZF
+          cp -a preview/wwwroot/. web-test/MdlVisZF/
+          python3 -m http.server 8164 --directory web-test > /tmp/http.log 2>&1 &
           node tools/browser-smoke.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: MdlVisZF-browser
           path: preview/wwwroot/
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name == 'push' && github.ref == 'refs/heads/DEV_0.1.0'
+        with:
+          path: preview/wwwroot
+  pages:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/DEV_0.1.0'
+    needs: browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    concurrency:
+      group: mdlviszf-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - uses: actions/deploy-pages@v4
+        id: deploy
+  verify-site:
+    needs: pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: MdlVisZF-browser
+          path: site
+      - run: |
+          cp site/GeometryDemo.mdx .
+          npm install --no-save playwright
+          npx playwright install chromium
+          url="https://yd359team.github.io/MdlVisZF/"
+          for i in {1..24}; do
+            if [ "$(curl -fsSL "${url}version.txt?sha=$GITHUB_SHA")" = "$GITHUB_SHA" ]; then
+              node tools/browser-smoke.mjs "${url}?sha=$GITHUB_SHA"
+              exit 0
+            fi
+            sleep 8
+          done
+          echo "The new Pages build did not become available."
+          exit 1
   mac:
     runs-on: macos-15-intel
     timeout-minutes: 30

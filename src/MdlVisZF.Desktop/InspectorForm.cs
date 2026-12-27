@@ -114,6 +114,12 @@ internal sealed partial class InspectorForm : Form
             Children = { tool, minus, plus, reset, lod, clear }
         };
         if (!OperatingSystem.IsBrowser()) navigation.Children.Add(analyze);
+        else if (initialPath != null)
+        {
+            var demo = new Button { Text = "Reload demo" };
+            demo.Click += (_, _) => LoadModel(initialPath);
+            navigation.Children.Add(demo);
+        }
         var details = new StackPanel
         {
             Orientation = Orientation.Vertical, Spacing = 8, Padding = new(12),
