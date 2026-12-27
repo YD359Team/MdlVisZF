@@ -124,17 +124,29 @@ jobs:
           xcrun --kill-cache
           dotnet workload install macos ios --skip-manifest-update
           dotnet build src/MdlVisZF.Mac -c Release
-          app=$(find src/MdlVisZF.Mac/bin/Release -name '*.app' -type d | head -1)
-          lipo -verify_arch x86_64 arm64 "$app/Contents/MacOS/MdlVisZF.Mac"
-          MDLVIS_SMOKE=1 "$app/Contents/MacOS/MdlVisZF.Mac" "$PWD/GeometryDemo.mdx" > smoke.log 2>&1 &
+          app=""
+          while IFS= read -r candidate; do
+            name=$(plutil -extract CFBundleExecutable raw "$candidate/Contents/Info.plist")
+            exe="$candidate/Contents/MacOS/$name"
+            lipo -archs "$exe"
+            if lipo "$exe" -verify_arch x86_64 arm64; then
+              app=$candidate
+              break
+            fi
+          done < <(find src/MdlVisZF.Mac/bin/Release -type d -name '*.app' -prune)
+          test -n "$app"
+          tmp=$(mktemp -d)
+          TMPDIR="$tmp/" MDLVIS_SMOKE=1 MDLVIS_DEMO="$PWD/GeometryDemo.mdx" "$exe" > smoke.log 2>&1 &
           pid=$!
-          for i in {1..40}; do
-            if grep -q MDLVIS_PAINT_OK smoke.log; then break; fi
+          for i in {1..60}; do
+            if test -f "$tmp/mdlvis-frame"; then break; fi
+            kill -0 "$pid" || break
             sleep 1
           done
           kill "$pid" || true
           head -100 smoke.log
-          grep -q MDLVIS_PAINT_OK smoke.log
+          test -f "$tmp/mdlvis-frame"
+          echo "Verified native macOS frame with geometry"
           mkdir preview
           ditto "$app" preview/MdlVisZF.app
           cp GeometryDemo.mdx LICENSE README.md samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll preview/

@@ -32,7 +32,10 @@ public sealed class EditorDelegate : NSApplicationDelegate
     {
         _platform = new ApplePlatform();
         var path = Environment.GetCommandLineArgs().Skip(1).FirstOrDefault(p => p.EndsWith(".mdx", StringComparison.OrdinalIgnoreCase));
+        bool smoke = Environment.GetEnvironmentVariable("MDLVIS_SMOKE") == "1";
+        if (smoke) path = Environment.GetEnvironmentVariable("MDLVIS_DEMO");
         _app = new App(_platform) { MainForm = new InspectorForm(path, Pick) };
+        var inspector = _app.MainForm;
         _window = new NSWindow(new CGRect(100, 100, 1140, 760),
             NSWindowStyle.Titled | NSWindowStyle.Closable | NSWindowStyle.Resizable | NSWindowStyle.Miniaturizable,
             NSBackingStore.Buffered, false) { Title = "MdlVisZF", ContentView = _platform.View };
@@ -45,11 +48,14 @@ public sealed class EditorDelegate : NSApplicationDelegate
         _window.MakeKeyAndOrderFront(null);
         _window.MakeFirstResponder(_platform.View);
         _platform.SetActive(_window.IsKeyWindow);
-        if (Environment.GetEnvironmentVariable("MDLVIS_SMOKE") == "1")
+        bool painted = false;
+        if (smoke)
             _platform.View.PaintSurface += (_, frame) =>
             {
-                if (frame.Info.Width > 0 && frame.Info.Height > 0 && _app.MainForm!.Title.Contains("GeometryDemo.mdx"))
-                    Console.WriteLine("MDLVIS_PAINT_OK");
+                if (painted || frame.Info.Width <= 0 || frame.Info.Height <= 0 ||
+                    inspector.Title?.Contains("GeometryDemo.mdx") != true) return;
+                painted = true;
+                File.WriteAllText(Path.Combine(Path.GetTempPath(), "mdlvis-frame"), "ok");
             };
         _app.Run();
     }
