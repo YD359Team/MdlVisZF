@@ -9,7 +9,11 @@ The demo opens with two synthetic crystals. Cycle **View: Textured → Solid →
 Try **Next LOD** to compare detail levels. Choose **Open MDX** to inspect a local model and **Reload demo** to return.
 For a quick test, select the left crystal, set X to 0.25 in **Properties** and click **Move**. Try **Undo**, **Redo** and **Export MDX copy**.
 
-For a local MDX, select a geoset and choose **Load texture…** to preview a paletted BLP1 or DXT1/3/5 DDS. The preview uses UV0 and the first static layer’s base texture. For Classic materials with a team-color base it prefers the second layer’s ordinary bitmap. Overrides are temporary. JPEG BLPs and automatic game archive lookup are still pending.
+For a local MDX, select a geoset and choose **Load texture…** to preview a paletted or four-channel single-scan JPEG BLP1 or DXT1/3/5 DDS. The preview uses UV0 and the first static layer’s base texture. For Classic materials with a team-color base it prefers the second layer’s ordinary bitmap. Overrides are temporary.
+
+**Textures ZIP…** attaches a local texture library for this session. It checks game-relative paths automatically when you open a model. **Detach** removes the pack. No installed game is required. The demo contains only synthetic artwork.
+
+[Preparing packs from MPQ or CASC and hosting a preloaded browser build](https://github.com/YD359Team/MdlVisZF/blob/DEV_0.1.0/docs/packs.md) · [Download the optional .NET importer](https://github.com/YD359Team/MdlVisZF/actions/workflows/archives.yml)
 
 **Experimental export** changes vertex positions only. Bounds, skeletons, animation, collisions and other detail levels stay unchanged. Editing is limited to 64 MiB per file. Export before closing or refreshing the page.
 
