@@ -5,6 +5,67 @@ using MdlVisZF.Core;
 
 internal static class GeometryChecks
 {
+    private static byte[] Crystal(bool amber)
+    {
+        byte[] data = new byte[1180 + 4096];
+        "BLP1"u8.CopyTo(data);
+        void Set(int offset, int value) => BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(offset), value);
+        Set(4, 1);
+        Set(12, 64);
+        Set(16, 64);
+        Set(20, 5);
+        Set(28, 1180);
+        Set(92, 4096);
+        for (int i = 0; i < 128; i++)
+        {
+            data[156 + i * 4] = (byte)(amber ? 18 + i : 128 + i);
+            data[157 + i * 4] = (byte)(amber ? 85 + i : 140 + i * 9 / 10);
+            data[158 + i * 4] = (byte)(amber ? 192 + i / 2 : 14 + i * 3 / 4);
+        }
+        for (int y = 0; y < 64; y++)
+            for (int x = 0; x < 64; x++)
+            {
+                int d = Math.Abs(32 - x) + Math.Abs(32 - y);
+                int shade = (x < 32 ? 42 : 0) + (63 - y) + d % 12;
+                if (d % 16 < 2 || y == 32) shade = 125;
+                data[1180 + y * 64 + x] = (byte)shade;
+            }
+        return data;
+    }
+
+    private static void TextureChecks()
+    {
+        var bytes = Crystal(false);
+        var image = PreviewTexture.Read(new MemoryStream(bytes));
+        if (image.Width != 64 || image.Pixels.Span[2] != 253 || image.Pixels.Span[3] != 255)
+            throw new Exception("BLP palette mismatch.");
+        void Invalid(byte[] input)
+        {
+            try { PreviewTexture.Read(new MemoryStream(input)); }
+            catch (InvalidDataException) { return; }
+            throw new Exception("Invalid texture accepted.");
+        }
+        Invalid(bytes[..^1]);
+        bytes[31] = 127;
+        Invalid(bytes);
+        foreach (int format in new[] { 1, 3, 5 })
+        {
+            var dds = new byte[format == 1 ? 136 : 144];
+            "DDS "u8.CopyTo(dds);
+            dds[4] = 124;
+            dds[76] = 32;
+            dds[12] = 3;
+            dds[16] = 4;
+            Encoding.ASCII.GetBytes($"DXT{format}").CopyTo(dds, 84);
+            if (format != 1) dds[128] = 255;
+            dds[^7] = 248;
+            var pixels = PreviewTexture.Read(new MemoryStream(dds)).Pixels.Span;
+            if (pixels.Length != 48 || pixels[0] != 255 || pixels[1] != 0 || pixels[3] != 255)
+                throw new Exception("DDS color mismatch.");
+            Invalid(dds[..^1]);
+        }
+    }
+
     private static byte[] Fixture(uint version)
     {
         using var stream = new MemoryStream();
@@ -56,7 +117,8 @@ internal static class GeometryChecks
             w.Write(new byte[32]);
             Header("UVAS", 1);
             Header("UVBS", 6);
-            w.Write(new byte[48]);
+            foreach (float value in new float[] { 0, .5f, .5f, .5f, 1, .5f, .5f, .5f, .5f, 0, .5f, 1 })
+                w.Write(value);
             Finish(start);
         }
 
@@ -104,6 +166,12 @@ internal static class GeometryChecks
             Finish(start);
         }
         Finish(size, 4);
+        foreach (bool amber in new[] { false, true })
+        {
+            byte[] image = Crystal(amber);
+            Header("ZFTX", image.Length);
+            w.Write(image);
+        }
         return stream.ToArray();
     }
 
@@ -156,6 +224,7 @@ internal static class GeometryChecks
 
     public static void Run(string? output)
     {
+        TextureChecks();
         foreach (uint version in new uint[] { 800, 900, 1000, 1100 })
         {
             CheckEdits(version);
@@ -166,7 +235,7 @@ internal static class GeometryChecks
                 assets.Uses.Count != 2 || assets.Uses[1] != new TextureUse(1, 0, 1, 0))
                 throw new Exception($"Incorrect texture links for {version}.");
             var meshes = Parse(Fixture(version));
-            if (meshes.Count != (version == 800 ? 2 : 3) || meshes[0].Indices.Length != 24 ||
+            if (meshes.Count != (version == 800 ? 2 : 3) || meshes[0].Indices.Length != 24 || meshes[0].UV.Span[4] != new Vector2(.5f, 0) ||
                 meshes[1].Positions.Length != 6 || meshes[1].Positions.Span[0].X != 2.3f ||
                 meshes[1].MaterialId != 1 || meshes[^1].LevelOfDetail != (version == 800 ? -1 : 1))
                 throw new Exception($"Incorrect mesh for {version}.");
@@ -181,6 +250,8 @@ internal static class GeometryChecks
             catch (InvalidDataException) { return; }
             throw new Exception($"Bad geometry accepted at {position}.");
         }
+        Reject(data.AsSpan().IndexOf("UVBS"u8) + 4, 5);
+        Reject(data.AsSpan().IndexOf("UVBS"u8) + 8, 0x7fc00000);
         Reject(24, 0);
         Reject(24, uint.MaxValue);
         Reject(24, 40);

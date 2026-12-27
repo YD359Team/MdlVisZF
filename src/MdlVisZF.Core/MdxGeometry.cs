@@ -6,10 +6,11 @@ namespace MdlVisZF.Core;
 public sealed record Geoset(ReadOnlyMemory<Vector3> Positions, ReadOnlyMemory<ushort> Indices,
     uint MaterialId, int LevelOfDetail)
 {
+    public ReadOnlyMemory<Vector2> UV { get; init; }
     internal long PositionOffset { get; init; }
 }
 
-/// <summary>Reads static triangles only. Animation, skinning and UV payloads stay in the file.</summary>
+/// <summary>Reads static triangles only. Animation and skinning payloads stay in the file.</summary>
 public static class MdxGeometry
 {
     public static IReadOnlyList<Geoset> Read(Stream source, MdxIndex index)
@@ -100,7 +101,33 @@ public static class MdxGeometry
                 uint material = reader.ReadUInt32();
                 source.Position += 8;
                 int lod = index.Version > 800 ? reader.ReadInt32() : -1;
-                meshes.Add(new(positions, indices, material, lod) { PositionOffset = positionOffset });
+                source.Position += (index.Version > 800 ? 80 : 0) + 28;
+                long extentBytes = reader.ReadUInt32() * 28L;
+                Require(extentBytes);
+                source.Position += extentBytes;
+                bool Next(string tag)
+                {
+                    if (limit - source.Position < 4) return false;
+                    string actual = Encoding.Latin1.GetString(reader.ReadBytes(4));
+                    source.Position -= 4;
+                    return actual == tag;
+                }
+                if (Next("TANG")) Skip("TANG", 16);
+                if (Next("SKIN")) Skip("SKIN", 1);
+                Vector2[] uv = [];
+                if (Next("UVAS") && Count("UVAS", 8, 32) > 0)
+                {
+                    if (Count("UVBS", 8, vertices) != vertices)
+                        throw new InvalidDataException("UV count differs from vertex count.");
+                    uv = new Vector2[vertices];
+                    for (int i = 0; i < vertices; i++)
+                    {
+                        uv[i] = new(reader.ReadSingle(), reader.ReadSingle());
+                        if (!float.IsFinite(uv[i].X) || !float.IsFinite(uv[i].Y))
+                            throw new InvalidDataException("Non-finite UV coordinate.");
+                    }
+                }
+                meshes.Add(new(positions, indices, material, lod) { PositionOffset = positionOffset, UV = uv });
                 source.Position = limit;
             }
         }

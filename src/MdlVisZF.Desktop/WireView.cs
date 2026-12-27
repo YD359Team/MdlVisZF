@@ -9,7 +9,7 @@ using ZeppelinForms.Input.Pointer;
 
 namespace MdlVisZF.Desktop;
 
-internal sealed class WireView : InteractiveControl
+internal sealed partial class WireView : InteractiveControl
 {
     private static readonly Color[] Palette = [new(96, 219, 207), new(248, 182, 98), new(155, 172, 255)];
     private readonly List<(Geoset Mesh, Vector3[] Points, Point[] Screen, ReadOnlyMemory<ushort> Indices)> _meshes = [];
@@ -45,6 +45,7 @@ internal sealed class WireView : InteractiveControl
     public void SetMeshes(Geoset[] meshes, IReadOnlyList<Geoset> document, bool reset, ModelDocument? edits = null)
     {
         _meshes.Clear();
+        _surface = null;
         if (reset) ResetCamera();
         else InvalidateVisual();
         if (meshes.Length == 0) return;
@@ -107,12 +108,14 @@ internal sealed class WireView : InteractiveControl
             g.DrawLine(Project(new(t, -1, 0)), Project(new(t, 1, 0)), grid, 1);
             g.DrawLine(Project(new(-1, t, 0)), Project(new(1, t, 0)), grid, 1);
         }
+        if (Textured) PaintTextures(g, rect, rotation, scale, cx, cy);
         int group = 0;
         foreach (var (mesh, points, screen, indices) in _meshes)
         {
             bool selected = ReferenceEquals(mesh, _selection);
             Color color = _selection == null ? Palette[group++ % Palette.Length] :
                 selected ? new Color(255, 194, 75) : new Color(100, 127, 156);
+            if (Textured && !selected && _drawn.Contains(mesh)) continue;
             float width = selected ? 2 : 1;
             for (int i = 0; i < points.Length; i++) screen[i] = Project(points[i]);
             var faces = indices.Span;

@@ -31,7 +31,7 @@ public sealed class EditorDelegate : NSApplicationDelegate
         using var panel = NSOpenPanel.OpenPanel;
         panel.AllowsMultipleSelection = false;
         panel.CanChooseDirectories = false;
-        panel.Title = extension == "dll" ? "Run a trusted analyzer DLL" : "Open MDX";
+        panel.Title = extension == "dll" ? "Run a trusted analyzer DLL" : extension == "texture" ? "Preview BLP or DDS" : "Open MDX";
         return panel.RunModal() == 1 ? panel.Url?.Path : null;
     }
 

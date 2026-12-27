@@ -1,0 +1,93 @@
+using MdlVisZF.Core;
+using ZeppelinForms.Forms.Controls;
+using ZeppelinForms.Forms.Dialogs;
+
+namespace MdlVisZF.Desktop;
+
+internal sealed partial class InspectorForm
+{
+    private readonly Dictionary<int, PreviewTexture> _images = [];
+    private readonly Button _loadTexture = new() { Text = "Load texture…" };
+    private readonly Button _mode = new() { Text = "View: Textured" };
+
+    private int TextureTarget(Entry? entry)
+    {
+        if (_assets == null || entry == null) return -1;
+        if (entry.Kind == Kind.Texture)
+            return _assets.Uses.Any(u => u.Texture == entry.Id && u.Layer == 0 && u.Slot == 0) ? entry.Id : -1;
+        uint material = entry.Kind == Kind.Mesh ? _meshes[entry.Id].MaterialId : (uint)entry.Id;
+        foreach (var link in _assets.Uses)
+            if (link.Material == material && link.Layer == 0 && link.Slot == 0 &&
+                (uint)link.Texture < _assets.Textures.Count) return link.Texture;
+        return -1;
+    }
+
+    private void ReadDemoTextures(Stream file)
+    {
+        // Private synthetic fixture chunks only. Never follow a model-supplied path.
+        if (_index == null || _assets == null) return;
+        int id = 0;
+        foreach (var chunk in _index.Chunks.Where(c => c.Tag == "ZFTX").Take(2))
+        {
+            if (id >= _assets.Textures.Count || chunk.Size > 8192) break;
+            file.Position = chunk.DataOffset;
+            var data = new byte[chunk.Size];
+            file.ReadExactly(data);
+            try
+            {
+                using var stream = new MemoryStream(data, false);
+                _images[id] = PreviewTexture.Read(stream);
+            }
+            catch (InvalidDataException) { }
+            id++;
+        }
+        _view.Bind(_assets, _images);
+    }
+
+    private void SetupTextures(Func<string, string?>? nativePicker)
+    {
+        _loadTexture.IsEnabled = false;
+        _mode.Click += (_, _) =>
+        {
+            _view.ToggleTextures();
+            _mode.Text = _view.Textured ? "View: Textured" : "View: Wire";
+        };
+        _loadTexture.Click += async (_, _) =>
+        {
+            var model = _assets;
+            int id = TextureTarget(_tree.SelectedNode?.Content as Entry);
+            if (id < 0) return;
+            try
+            {
+                PreviewTexture texture;
+                if (nativePicker != null)
+                {
+                    if (nativePicker("texture") is not string path) return;
+                    using var file = File.OpenRead(path);
+                    texture = PreviewTexture.Read(file);
+                }
+                else
+                {
+                    var selected = await FileDialog.PickFileAsync(this, new FileDialogOptions
+                    {
+                        Title = $"Preview texture T{id}",
+                        Filters = [new FileFilter("Paletted BLP1 or DXT DDS", "blp", "dds")]
+                    });
+                    if (selected == null) return;
+                    await using var file = await selected.OpenReadAsync();
+                    texture = PreviewTexture.Read(file);
+                }
+                if (model != _assets) return;
+                if (_images.Where(p => p.Key != id).Sum(p => (long)p.Value.Pixels.Length) +
+                    texture.Pixels.Length > 64 * 1024 * 1024)
+                    throw new InvalidDataException("Texture preview budget exceeded (64 MiB).");
+                _images[id] = texture;
+                if (!_view.Textured) _view.ToggleTextures();
+                _mode.Text = "View: Textured";
+                _view.Bind(_assets, _images);
+                Inspect(_tree.SelectedNode?.Content as Entry);
+            }
+            catch (Exception ex) { await MessageBox.ShowAsync(this, ex.Message); }
+        };
+    }
+}

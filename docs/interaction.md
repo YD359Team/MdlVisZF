@@ -45,3 +45,11 @@ document bounds during moves, picking and undo so the camera stays stable. An
 export is a separate geometry copy. Keep original bytes and the history intact.
 Test a decimal comma, a rejected invalid input, a move followed by undo and redo,
 then export and reopen. Explicitly check the other geosets have not moved.
+
+## Texture preview
+
+Switch between textured and wire views without resetting camera, LOD, selection
+or history. Select G0 and load a local DDS to replace the displayed T0 across
+both LODs. G1 should keep its amber color. Cancel another file picker and check
+the override survives. Reload to restore the demo. Keep external files opt-in
+so a model path never grants access to the local filesystem.

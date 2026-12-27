@@ -1,0 +1,113 @@
+using System.Buffers.Binary;
+
+namespace MdlVisZF.Core;
+
+/// <summary>Top mip, RGBA8. The preview uses binary alpha coverage.</summary>
+public sealed class PreviewTexture
+{
+    public int Width { get; }
+    public int Height { get; }
+    public ReadOnlyMemory<byte> Pixels => _pixels;
+    private readonly byte[] _pixels;
+
+    private PreviewTexture(int width, int height)
+    {
+        Width = width;
+        Height = height;
+        _pixels = new byte[width * height * 4];
+    }
+
+    public static PreviewTexture Read(Stream stream)
+    {
+        if (stream.Length is < 128 or > 33554432)
+            throw new InvalidDataException("Invalid texture size (32 MiB limit).");
+        byte[] bytes = new byte[(int)stream.Length];
+        stream.ReadExactly(bytes);
+        int Int(int offset) => BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(offset));
+        bool blp = bytes.AsSpan(0, 4).SequenceEqual("BLP1"u8);
+        if (!blp && (!bytes.AsSpan(0, 4).SequenceEqual("DDS "u8) || Int(4) != 124 || Int(76) != 32))
+            throw new InvalidDataException("Expected paletted BLP1 or DXT1/3/5 DDS.");
+        int w = Int(blp ? 12 : 16), h = Int(blp ? 16 : 12);
+        if (w is < 1 or > 4096 || h is < 1 or > 4096 || w * h > 4194304)
+            throw new InvalidDataException("Texture exceeds preview limits (4096 per side, 4 MP).");
+        if (blp)
+        {
+            int bits = Int(8);
+            if (Int(4) != 1 || bits is not (0 or 1 or 4 or 8) || bytes.Length < 1180)
+                throw new InvalidDataException("Only paletted BLP1 with 0/1/4/8 bit alpha is supported.");
+            int offset = Int(28), length = Int(92), count = w * h;
+            if (offset < 1180 || length < count + (count * bits + 7) / 8 || length > bytes.Length - offset)
+                throw new InvalidDataException("Invalid BLP mip range.");
+            var result = new PreviewTexture(w, h);
+            for (int i = 0; i < count; i++)
+            {
+                int p = 156 + bytes[offset + i] * 4;
+                int mask = (1 << bits) - 1;
+                int alpha = bits == 0 ? 255 :
+                    ((bytes[offset + count + i * bits / 8] >> (i * bits % 8)) & mask) * 255 / mask;
+                result.Put(i, bytes[p + 2], bytes[p + 1], bytes[p], alpha);
+            }
+            return result;
+        }
+
+        int format = Int(84) switch
+        {
+            0x31545844 => 1, 0x33545844 => 3, 0x35545844 => 5,
+            _ => throw new InvalidDataException("Only DXT1, DXT3 and DXT5 DDS are supported.")
+        };
+        int stride = format == 1 ? 8 : 16;
+        if ((w + 3) / 4 * ((h + 3) / 4) * stride > bytes.Length - 128)
+            throw new InvalidDataException("Truncated DDS mip.");
+        var image = new PreviewTexture(w, h);
+        int pos = 128;
+        for (int y = 0; y < h; y += 4)
+            for (int x = 0; x < w; x += 4, pos += stride)
+                image.Block(bytes.AsSpan(pos, stride), x, y, format);
+        return image;
+    }
+
+    private void Put(int index, int r, int g, int b, int a)
+    {
+        int p = index * 4;
+        _pixels[p] = (byte)r;
+        _pixels[p + 1] = (byte)g;
+        _pixels[p + 2] = (byte)b;
+        _pixels[p + 3] = (byte)a;
+    }
+
+    private void Block(ReadOnlySpan<byte> data, int x, int y, int format)
+    {
+        var color = data[^8..];
+        int a = BinaryPrimitives.ReadUInt16LittleEndian(color);
+        int b = BinaryPrimitives.ReadUInt16LittleEndian(color[2..]);
+        uint codes = BinaryPrimitives.ReadUInt32LittleEndian(color[4..]);
+        ulong alpha = BinaryPrimitives.ReadUInt64LittleEndian(data);
+        bool punch = format == 1 && a <= b;
+        for (int i = 0; i < 16; i++)
+        {
+            int u = x + i % 4, v = y + i / 4;
+            if (u >= Width || v >= Height) continue;
+            int code = (int)(codes >> (2 * i)) & 3;
+            int Mix(int shift, int mask)
+            {
+                int first = ((a >> shift) & mask) * 255 / mask;
+                int last = ((b >> shift) & mask) * 255 / mask;
+                return code switch
+                {
+                    0 => first, 1 => last, _ when punch => (first + last) / 2,
+                    2 => (2 * first + last) / 3, _ => (first + 2 * last) / 3
+                };
+            }
+            int opacity = punch && code == 3 ? 0 : 255;
+            if (format == 3) opacity = (int)(alpha >> (4 * i) & 15) * 17;
+            if (format == 5)
+            {
+                int k = (int)(alpha >> (16 + 3 * i)) & 7;
+                int steps = data[0] > data[1] ? 7 : 5;
+                opacity = k < 2 ? data[k] : k > steps ? (k - 6) * 255 :
+                    ((steps + 1 - k) * data[0] + (k - 1) * data[1]) / steps;
+            }
+            Put(v * Width + u, Mix(11, 31), Mix(5, 63), Mix(0, 31), opacity);
+        }
+    }
+}

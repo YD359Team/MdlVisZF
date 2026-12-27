@@ -109,10 +109,11 @@ internal sealed partial class InspectorForm : Form
         var minus = new Button { Text = "−" };
         plus.Click += (_, _) => _view.Zoom(1);
         minus.Click += (_, _) => _view.Zoom(-1);
+        SetupTextures(nativePicker);
         var navigation = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 8, Docking = Dock.Top,
-            Children = { tool, minus, plus, reset, lod, clear }
+            Children = { tool, minus, plus, reset, lod, clear, _mode, _loadTexture }
         };
         if (!OperatingSystem.IsBrowser()) navigation.Children.Add(analyze);
         else if (initialPath != null)
@@ -158,6 +159,8 @@ internal sealed partial class InspectorForm : Form
     {
         Title = "MdlVisZF  •  MDX inspector";
         _document = null;
+        _images.Clear();
+        _view.Bind(null, _images);
         _meshes = [];
         _levels = [];
         _level = 0;
@@ -177,6 +180,7 @@ internal sealed partial class InspectorForm : Form
             Stream file = input ?? owned!;
             _index = MdxIndex.Read(file);
             _assets = ModelAssets.Read(file, _index);
+            ReadDemoTextures(file);
             _resource.Text = _assets.Warning ?? "";
             _summary.Text = $"{Path.GetFileName(path)}    •    Version {_index.Version}    •    {_index.Chunks.Count} chunks";
             ShowPage(0);

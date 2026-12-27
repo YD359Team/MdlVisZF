@@ -68,6 +68,8 @@ internal sealed partial class InspectorForm
         void Row(string text) => _properties.Children.Add(new Label { Text = text });
         UpdateEditBar();
         _properties.Children.Clear();
+        int target = TextureTarget(entry);
+        _loadTexture.IsEnabled = target >= 0;
         _view.Highlight(null);
         bool rebuild = _filter != null;
         _filter = null;
@@ -80,6 +82,9 @@ internal sealed partial class InspectorForm
         }
 
         Row(entry.Caption);
+        if (entry.Kind == Kind.Mesh && _meshes[entry.Id].UV.IsEmpty) Row("No UVs · wireframe only");
+        else if (target >= 0) Row(_images.TryGetValue(target, out var image)
+            ? $"T{target}   {image.Width} × {image.Height}   ·   preview only" : $"T{target} missing · Load texture…");
         int id = entry.Id;
         IEnumerable<TextureUse> links = _assets.Uses;
         if (entry.Kind == Kind.Mesh)

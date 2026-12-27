@@ -27,7 +27,7 @@ Choose **Open MDX** and select a binary model. The inspector shows the raw forma
 the number of top-level chunks and their payload offsets and sizes in **Chunks**. Use Previous and Next
 to move through sets of ten. Opening a file never writes to disk.
 
-### Wireframe preview
+### 3D preview
 
 Try **Open MDX → GeometryDemo.mdx** from the preview ZIP. Click **Pointer: Select** to cycle through Orbit, Pan and Select. Drag with the primary
 button in Orbit or Pan mode. Use + and − for centered zoom. Alternatively drag with the middle mouse
@@ -75,11 +75,18 @@ Properties lists up to four static links and reports how many more exist.
 
 T, M, L and S identify the texture, material, layer and slot (zero-based).
 The inspector uses static references only. Animation keys can change a texture
-during playback. An entry without static links may still be used. No external
-files are opened. Image decoding and texture replacement are pending.
+during playback. An entry without static links may still be used. Select a geoset, material or texture and use **Load texture…** to preview a local
+paletted BLP1 or DXT1/3/5 DDS on all geosets sharing that texture. Files are limited
+to 32 MiB, 4096 per side and 4 megapixels, with 64 MiB decoded per document.
+This preview uses UV0, the first layer and slot zero, nearest filtering and alpha
+cutout. It does not resolve game archives, JPEG BLPs, animated materials or PBR.
+The demo includes synthetic BLPs in private ZFTX chunks for offline testing.
+**View: Textured** switches to wireframe. Missing images, absent UVs and excessive
+overdraw fall back to wireframe. Reload to discard image overrides. Export never
+writes preview overrides or changes texture paths.
 
 The preview reads static triangle lists in GEOS for versions 800, 900, 1000 and 1100.
-It skips normals, skin weights and UVs. The orthographic grid is centered on the
+It skips normals and skin weights. The orthographic grid is centered on the
 document geometry. Colors distinguish successive geosets. The preview is limited
 to 4096 geosets, one million positions and three million indices per file.
 Files beyond these limits or with unsupported geometry remain available in index mode.
