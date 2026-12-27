@@ -9,7 +9,7 @@ override always wins. Opening a new model clears manual overrides.
 
 ## Optional .NET 10 importer
 
-Only the standalone tool loads native code. Supply a trusted library matching
+The standalone tool accepts explicit paths to native readers. Supply a trusted library matching
 your OS and architecture and a local archive or CASC storage root. Examples
 from the repository root (replace paths with your own):
 
@@ -39,3 +39,29 @@ This embeds the pack in the app and makes it available at startup without
 additional requests. Anyone who can access the site can obtain its contents.
 Only publish assets you have permission to distribute. The public demo uses
 synthetic artwork. Do not commit local texture packs or game archives.
+
+## Desktop installation folders
+
+Open **Game files** next to Outliner. Select either or both folders. **Clear**
+forgets only the selected path. Settings live in `MdlVisZF/folders.json` under
+the current user's LocalApplicationData directory. **Refresh textures** retries
+the current model without reopening it. The browser has no game folder controls.
+
+1. Manual overrides and embedded demo images win, then the session ZIP.
+2. For MDX 800 search Classic then Reforged SD. For newer MDX versions search
+   Reforged (including the HD root) then Classic. Version is a heuristic.
+3. Inside each selected root check loose files first by full game-relative
+   path. Skip linked components. Classic checks War3Patch.mpq, War3xLocal.mpq,
+   War3x.mpq and War3.mpq in that order as independent archives. Choose the
+   Reforged root containing .build.info or Data. CASC patching, locale-specific
+   overrides and online retrieval are outside the editor's scope.
+4. Only missing static preview textures are fetched. Unsupported images use
+   the next available source or solid shading. Properties shows the source.
+   The 64 MiB decoded preview limit still applies.
+
+Desktop CI builds ship native readers. Local source builds can use loose files
+alone. For archive support use the pinned versions in the archive-readers
+action. Put StormLib.dll and CascLib.dll (both Unicode) or libstorm.so and
+libcasc.so beside the desktop executable. On macOS put universal libstorm.dylib
+and libcasc.dylib in Contents/Frameworks before signing. Readers are loaded
+only from the application, never from a selected game folder.

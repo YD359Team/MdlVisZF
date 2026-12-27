@@ -1,0 +1,155 @@
+using MdlVisZF.Core;
+using MdlVisZF.Pack;
+
+namespace MdlVisZF.GameFiles;
+
+public sealed record GameImage(PreviewTexture Image, string Source);
+public sealed record GameResult(Dictionary<int, GameImage> Images, int Requested, List<string> Warnings);
+
+public static class GameTextures
+{
+    private static readonly string[] Mpqs = ["War3Patch.mpq", "War3xLocal.mpq", "War3x.mpq", "War3.mpq"];
+
+    // Resolve one component at a time. Never concatenate an MDX path to a filesystem root.
+    private static string? Child(string root, string name, bool directory)
+    {
+        if (name is "" or "." or ".." || name.EndsWith('.') ||
+            name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return null;
+        string? found = null;
+        foreach (var item in Directory.EnumerateFileSystemEntries(root))
+        {
+            if (!string.Equals(Path.GetFileName(item), name, StringComparison.OrdinalIgnoreCase)) continue;
+            if (found != null) return null;
+            var attr = File.GetAttributes(item);
+            if ((attr & FileAttributes.ReparsePoint) != 0 || attr.HasFlag(FileAttributes.Directory) != directory)
+                return null;
+            found = item;
+        }
+        return found;
+    }
+
+    private static string? Loose(string root, string key)
+    {
+        var parts = key.Split('/');
+        if (parts.Length > 32) return null;
+        for (int i = 0; i < parts.Length; i++)
+        {
+            var next = Child(root, parts[i], i < parts.Length - 1);
+            if (next == null) return null;
+            root = next;
+        }
+        return root;
+    }
+
+    private static string Library(bool casc)
+    {
+        string name = OperatingSystem.IsWindows() ? (casc ? "CascLib.dll" : "StormLib.dll") :
+            (casc ? "libcasc" : "libstorm") + (OperatingSystem.IsMacOS() ? ".dylib" : ".so");
+        return OperatingSystem.IsMacOS() && Environment.ProcessPath is string exe && exe.Contains(".app/Contents/MacOS/")
+            ? Path.GetFullPath(Path.Combine(Path.GetDirectoryName(exe)!, "..", "Frameworks", name))
+            : Path.Combine(AppContext.BaseDirectory, name);
+    }
+
+    public static GameResult Resolve(GameFolders folders, ModelAssets assets, bool hd,
+        IReadOnlyDictionary<int, PreviewTexture> existing, CancellationToken token = default)
+    {
+        var entries = assets.Textures;
+        var pending = assets.Uses.Select(u => assets.PreviewTextureId((uint)u.Material)).Distinct()
+            .Where(id => id >= 0 && !existing.ContainsKey(id) && entries[id].ReplaceableId == 0).ToHashSet();
+        var result = new GameResult([], pending.Count, []);
+        long remaining = 64L * 1024 * 1024 - existing.Values.Distinct().Sum(i => (long)i.Pixels.Length);
+
+        void Warn(string message)
+        {
+            if (result.Warnings.Count < 8 && !result.Warnings.Contains(message)) result.Warnings.Add(message);
+        }
+
+        void Search(string label, Func<string, Stream?> open)
+        {
+            var cache = new Dictionary<string, PreviewTexture?>(StringComparer.OrdinalIgnoreCase);
+            foreach (int id in pending.ToArray())
+            {
+                token.ThrowIfCancellationRequested();
+                if (remaining <= 0) { Warn("Texture memory limit reached."); return; }
+                foreach (var key in TexturePack.Candidates(entries[id].Path))
+                {
+                    if (!cache.TryGetValue(key, out var image))
+                    {
+                        try
+                        {
+                            using var stream = open(key);
+                            if (stream != null)
+                            {
+                                image = PreviewTexture.Read(stream, remaining);
+                                remaining -= image.Pixels.Length;
+                            }
+                        }
+                        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+                        {
+                            Warn($"{label} / {Path.GetFileName(key)}: {e.Message}");
+                        }
+                        cache[key] = image;
+                    }
+                    if (image == null) continue;
+                    result.Images.Add(id, new(image, label));
+                    pending.Remove(id);
+                    break;
+                }
+            }
+        }
+
+        void ReadArchive(bool casc, string path, string label)
+        {
+            if (pending.Count == 0) return;
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                using var archive = new Archive(casc, Library(casc), path, wideCasc: true);
+                Search(label, key => archive.Read(key, hd) is byte[] bytes ? new MemoryStream(bytes, false) : null);
+            }
+            catch (Exception e) when (e is IOException or DllNotFoundException or EntryPointNotFoundException
+                or BadImageFormatException or UnauthorizedAccessException)
+            {
+                Warn($"{label}: {e.Message}");
+            }
+        }
+
+        void Visit(string? root, bool casc)
+        {
+            if (root == null || pending.Count == 0) return;
+            string label = casc ? "Reforged" : "Classic";
+            if (!Directory.Exists(root)) { Warn($"{label} folder unavailable."); return; }
+            Search(label + " files", key => Loose(root, key) is string path ? File.OpenRead(path) : null);
+            if (pending.Count == 0) return;
+            try
+            {
+                if (casc)
+                {
+                    if (Child(root, ".build.info", false) != null || Child(root, "Data", true) != null)
+                        ReadArchive(true, root, "CASC");
+                    else Warn("No CASC storage detected.");
+                }
+                else
+                {
+                    bool found = false;
+                    foreach (var name in Mpqs)
+                        if (Child(root, name, false) is string path)
+                        {
+                            found = true;
+                            ReadArchive(false, path, name);
+                        }
+                    if (!found) Warn("No Classic MPQ detected.");
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Warn($"{label}: {e.Message}");
+            }
+        }
+
+        if (hd) Visit(folders.Reforged, true);
+        Visit(folders.Classic, false);
+        if (!hd) Visit(folders.Reforged, true);
+        return result;
+    }
+}

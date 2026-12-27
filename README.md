@@ -23,6 +23,8 @@ Each build includes GeometryDemo.mdx. See [Build and run](docs/platforms.md) for
 
 ## Inspect an MDX file
 
+On desktop open **Game files** beside Outliner to choose Classic and/or Reforged folders. The editor remembers both, reads local MPQ/CASC resources in the background and still works without either game. [Search order and setup](docs/packs.md#desktop-installation-folders).
+
 Choose **Open MDX** and select a binary model. The inspector shows the raw format version,
 the number of top-level chunks and their payload offsets and sizes in **Chunks**. Use Previous and Next
 to move through sets of ten. Opening a file never writes to disk.

@@ -5,7 +5,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -13,12 +13,14 @@ jobs:
           dotnet-version: '10.0.x'
       - run: dotnet build MdlVisZF.slnx -c Release
       - run: dotnet run --project tests/Checks -c Release -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll GeometryDemo.mdx
+      - uses: ./.github/actions/archive-readers
       - name: Publish Windows x64 preview
         run: |
           dotnet publish src/MdlVisZF.Desktop -c Release -r win-x64 --self-contained true -o preview
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll preview/
           Copy-Item LICENSE,README.md,GeometryDemo.mdx preview/
+          Copy-Item readers/* preview/
       - name: Verify inspector window starts
         run: |
           $app = Start-Process -FilePath "$PWD/preview/MdlVisZF.Desktop.exe" -ArgumentList GeometryDemo.mdx -WorkingDirectory "$PWD/preview" -PassThru
@@ -53,9 +55,11 @@ jobs:
           dotnet-version: '10.0.x'
       - run: dotnet build samples/ChunkStats -c Release
       - run: dotnet run --project tests/Checks -c Release -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll GeometryDemo.mdx
+      - uses: ./.github/actions/archive-readers
       - run: dotnet publish src/MdlVisZF.Linux -c Release -r linux-x64 --self-contained true -o preview
       - run: |
           cp GeometryDemo.mdx LICENSE README.md samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll preview/
+          cp readers/* preview/
           sudo apt-get update -qq
           sudo apt-get install -y xvfb xdotool libgl1-mesa-dri
           xvfb-run -a bash -ec '
@@ -80,6 +84,7 @@ jobs:
           dotnet-version: '10.0.x'
       - run: dotnet build samples/ChunkStats -c Release
       - run: dotnet run --project tests/Checks -c Release -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll GeometryDemo.mdx
+      - uses: ./.github/actions/archive-readers
       - uses: actions/checkout@v4
         with:
           repository: YD359Team/ZeppelinForms-solution
@@ -106,6 +111,9 @@ jobs:
             fi
           done < <(find src/MdlVisZF.Mac/bin/Release -type d -name '*.app' -prune)
           test -n "$app"
+          mkdir -p "$app/Contents/Frameworks"
+          cp readers/*.dylib "$app/Contents/Frameworks/"
+          codesign --force --deep --sign - "$app"
           tmp=$(mktemp -d)
           TMPDIR="$tmp/" MDLVIS_SMOKE=1 MDLVIS_DEMO="$PWD/GeometryDemo.mdx" "$exe" > smoke.log 2>&1 &
           pid=$!
@@ -120,6 +128,7 @@ jobs:
           echo "Verified native macOS frame with geometry"
           mkdir preview
           ditto "$app" preview/MdlVisZF.app
+          cp readers/*-LICENSE.txt preview/
           cp GeometryDemo.mdx LICENSE README.md samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll preview/
           ditto -c -k --keepParent preview MdlVisZF-mac.zip
       - uses: actions/upload-artifact@v4

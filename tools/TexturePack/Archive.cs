@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace MdlVisZF.Pack;
 
-/// <summary>Trusted, explicitly supplied native libraries, confined to this offline tool.</summary>
+/// <summary>Read-only archive access. The caller supplies a trusted native library path.</summary>
 internal sealed class Archive : IDisposable
 {
     private delegate byte OpenMpq(IntPtr path, uint priority, uint flags, out IntPtr handle);
@@ -28,7 +28,7 @@ internal sealed class Archive : IDisposable
     private T Export<T>(string name) where T : Delegate =>
         Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(_lib, name));
 
-    public Archive(bool casc, string library, string source)
+    public Archive(bool casc, string library, string source, bool wideCasc = false)
     {
         _casc = casc;
         source = Path.GetFullPath(source);
@@ -52,7 +52,7 @@ internal sealed class Archive : IDisposable
             }
 
             // Upstream Windows DLL projects use Unicode StormLib and narrow CascLib.
-            IntPtr path = OperatingSystem.IsWindows() && !casc
+            IntPtr path = OperatingSystem.IsWindows() && (!casc || wideCasc)
                 ? Marshal.StringToHGlobalUni(source) : Marshal.StringToHGlobalAnsi(source);
             try
             {

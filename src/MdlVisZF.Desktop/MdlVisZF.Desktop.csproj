@@ -4,6 +4,7 @@
     <TargetFramework>net10.0-windows</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../MdlVisZF.GameFiles/MdlVisZF.GameFiles.csproj" />
     <ProjectReference Include="../MdlVisZF.Core/MdlVisZF.Core.csproj" />
     <PackageReference Include="ZeppelinForms.Windows" Version="[0.22.0]" />
   </ItemGroup>

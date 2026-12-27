@@ -4,4 +4,5 @@
   <Project Path="tests/Checks/Checks.csproj" />
   <Project Path="samples/ChunkStats/ChunkStats.csproj" />
   <Project Path="tools/TexturePack/TexturePack.csproj" />
+  <Project Path="src/MdlVisZF.GameFiles/MdlVisZF.GameFiles.csproj" />
 </Solution>

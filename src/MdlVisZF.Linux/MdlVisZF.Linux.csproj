@@ -1,9 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="../SharedUI.props" />
+  <ItemGroup><Compile Include="../MdlVisZF.Desktop/GameFolders.cs" /></ItemGroup>
   <PropertyGroup>
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../MdlVisZF.GameFiles/MdlVisZF.GameFiles.csproj" />
     <PackageReference Include="ZeppelinForms.Linux" Version="[0.22.0]" />
   </ItemGroup>
 </Project>

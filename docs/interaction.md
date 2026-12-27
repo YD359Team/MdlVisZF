@@ -68,3 +68,11 @@ Attach a ZIP before opening an MDX, then open two models with the same paths.
 Check the matched/requested count, switch LOD and select a mesh. Override one
 image manually, detach the pack, and verify only the manual choice survives.
 Cancelling a new picker or rejecting an ambiguous ZIP keeps the previous pack.
+
+## Desktop game folders
+
+Keep discovery off the main toolbar. In **Game files** select Classic, Reforged
+or both. Switching the source or refreshing must preserve the document, camera,
+selection and edit history. Open a second model during a lookup and check that
+old results never replace its materials. Clear each path and restart. The ZIP
+library and individual overrides should keep working without an installation.

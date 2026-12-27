@@ -88,7 +88,7 @@ internal sealed partial class InspectorForm
         Row(entry.Caption);
         if (entry.Kind == Kind.Mesh && _meshes[entry.Id].UV.IsEmpty) Row("No UVs · solid preview");
         else if (target >= 0) Row(_images.TryGetValue(target, out var image)
-            ? $"T{target}   {image.Width} × {image.Height}   ·   preview only" : $"T{target} missing · Load texture…");
+            ? $"T{target}   {image.Width} × {image.Height}   ·   {_gameSource.GetValueOrDefault(target, "preview only")}" : $"T{target} missing · Load texture…");
         int id = entry.Id;
         IEnumerable<TextureUse> links = _assets.Uses;
         if (entry.Kind == Kind.Mesh)

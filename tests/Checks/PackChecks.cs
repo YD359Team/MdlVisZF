@@ -32,6 +32,7 @@ internal static class PackChecks
     {
         using var model = new MemoryStream(fixture);
         var assets = ModelAssets.Read(model, MdxIndex.Read(model));
+        GameFolderChecks.Run(assets, Blp);
         var images = new Dictionary<int, PreviewTexture>();
         var pack = Pack("textures/CRYSTAL.blp");
         if (pack.Apply(assets, images) != (1,1,0) || pack.Apply(assets, images) != (0,0,0))
