@@ -7,6 +7,8 @@ using ZeppelinForms.Forms.Controls.Text;
 using ZeppelinForms.Forms.Dialogs;
 using ZeppelinForms.Forms.Enums;
 using ZeppelinForms.Windows;
+using ZeppelinForms.Forms.Controls.Tree;
+using ZeppelinForms.Forms.Controls.Docking;
 
 namespace MdlVisZF.Desktop;
 
@@ -20,7 +22,7 @@ internal static class Program
     }
 }
 
-internal sealed class InspectorForm : Form
+internal sealed partial class InspectorForm : Form
 {
     private readonly Label _summary = new() { Text = "Select a binary Warcraft III model.", Docking = Dock.Top };
     private readonly StackPanel _rows = new() { Orientation = Orientation.Vertical, Spacing = 4 };
@@ -36,8 +38,6 @@ internal sealed class InspectorForm : Form
     private int _level;
     private ModelAssets? _assets;
     private readonly Label _resource = new() { Docking = Dock.Top };
-    private bool _textures;
-    private int _texture = -1;
     private HashSet<uint>? _filter;
 
     public InspectorForm(string? initialPath)
@@ -82,34 +82,45 @@ internal sealed class InspectorForm : Form
         lod.Click += (_, _) =>
         {
             if (_levels.Length < 2) return;
+            if (_tree.SelectedNode?.Content is Entry { Kind: Kind.Mesh }) ClearSelection();
             _level = (_level + 1) % _levels.Length;
             RefreshView();
         };
-        var textures = new Button { Text = "Textures" };
-        var chunks = new Button { Text = "Chunks" };
         var clear = new Button { Text = "Show all" };
-        textures.Click += (_, _) => SwitchPanel(true);
-        chunks.Click += (_, _) => SwitchPanel(false);
-        clear.Click += (_, _) => ClearFilter();
-        var tabs = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Spacing = 6,
-            Children = { chunks, textures, clear }
-        };
+        clear.Click += (_, _) => ClearSelection();
         var navigation = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 8, Docking = Dock.Top,
-            Children = { previous, next, analyze, reset, lod }
+            Children = { reset, lod, clear, analyze }
         };
         var details = new StackPanel
         {
-            Orientation = Orientation.Vertical, Docking = Dock.Right, Spacing = 8,
-            Padding = new(12), Children = { tabs, _page, _rows }
+            Orientation = Orientation.Vertical, Spacing = 8, Padding = new(12),
+            Children = { new StackPanel { Orientation = Orientation.Horizontal, Children = { previous, next } }, _page, _rows }
+        };
+        var host = new DockHost();
+        var viewport = new DockItem("viewport", "3D View", _view) { CanClose = false };
+        var outline = new DockItem("outline", "Outliner", _tree) { CanClose = false };
+        var properties = new DockItem("properties", "Properties", _properties) { CanClose = false };
+        var chunks = new DockItem("chunks", "Chunks", details) { CanClose = false };
+        host.DockTo(viewport);
+        host.DockTo(outline, DockPosition.Right, size: 0.31f);
+        host.DockTo(properties, DockPosition.Bottom, outline, 0.42f);
+        host.DockTo(chunks, DockPosition.Tabbed, outline);
+        host.Show(outline);
+        _tree.SelectionChanged += (_, node) => Inspect(node?.Content as Entry);
+        _view.Picked += mesh =>
+        {
+            if (mesh == null) { ClearSelection(); return; }
+            host.Show(outline);
+            var node = _meshNodes[mesh];
+            node.ExpandAncestors();
+            _tree.SelectedNode = node;
         };
         Content = new DockPanel
         {
-            Padding = new(20),
-            Children = { open, _summary, navigation, _stats, _resource, details, _view }
+            Padding = new(12),
+            Children = { open, _summary, navigation, _stats, _resource, host }
         };
         if (!string.IsNullOrWhiteSpace(initialPath)) LoadModel(initialPath);
     }
@@ -131,7 +142,11 @@ internal sealed class InspectorForm : Form
         _level = 0;
         _view.SetMeshes([], [], true);
         _filter = null;
-        _texture = -1;
+        _view.Highlight(null);
+        _tree.SelectedNode = null;
+        _tree.Nodes.Clear();
+        _meshNodes.Clear();
+        _properties.Children.Clear();
         _assets = null;
         _resource.Text = "";
         _stats.Text = "";
@@ -164,6 +179,7 @@ internal sealed class InspectorForm : Form
             _page.Text = "";
             _summary.Text = ex.Message;
         }
+        PopulateTree();
     }
 
     private void RefreshView(bool reset = false)
@@ -178,61 +194,8 @@ internal sealed class InspectorForm : Form
             $"{visible.Sum(m => m.Indices.Length) / 3:N0} triangles     |     MMB orbit   ·   Shift + MMB pan   ·   Wheel zoom";
     }
 
-    private void SwitchPanel(bool textures)
-    {
-        _textures = textures;
-        if (!textures) ClearFilter();
-        ShowPage(0);
-    }
-
-    private void ClearFilter()
-    {
-        _texture = -1;
-        _filter = null;
-        _resource.Text = _assets?.Warning ?? "";
-        if (_meshes.Count > 0) RefreshView();
-    }
-
-    private void InspectTexture(int id)
-    {
-        if (_assets == null) return;
-        if (_texture == id) { ClearFilter(); return; }
-        _texture = id;
-        var entry = _assets.Textures[id];
-        var links = _assets.Uses.Where(u => u.Texture == id).ToArray();
-        _filter = links.Length == 0 ? null : links.Select(u => (uint)u.Material).ToHashSet();
-        string summary = links.Length == 0 ? "No static links, showing all" :
-            string.Join(", ", links.Take(4).Select(u => $"M{u.Material}/L{u.Layer}/S{u.Slot}")) +
-            (links.Length > 4 ? $" +{links.Length - 4}" : "");
-        string name = new(entry.Name.Select(c => char.IsControl(c) ? '?' : c).ToArray());
-        _resource.Text = $"T{id}   {name}   |   Wrap {entry.Flags & 3}   |   {summary}";
-        if (_meshes.Count > 0) RefreshView();
-    }
-
-    private void ShowTextures(int start)
-    {
-        if (_assets == null || start < 0 || (start != 0 && start >= _assets.Textures.Count)) return;
-        _start = start;
-        _rows.Children.Clear();
-        int count = _assets.Textures.Count;
-        int end = Math.Min(start + PageSize, count);
-        _page.Text = count == 0 ? "No texture entries" : $"{start + 1}–{end} / {count} textures   •   {_assets.MaterialCount} materials";
-        if (_assets.Warning is { } warning) _rows.Children.Add(new Label { Text = warning });
-        for (int i = start; i < end; i++)
-        {
-            int id = i;
-            string name = _assets.Textures[i].Name.Replace('\\', '/').Split('/')[^1];
-            name = new string(name.Select(c => char.IsControl(c) ? '?' : c).ToArray());
-            if (name.Length > 30) name = name[..25] + "…" + name[^4..];
-            var button = new Button { Text = $"T{i}   {name}" };
-            button.Click += (_, _) => InspectTexture(id);
-            _rows.Children.Add(button);
-        }
-    }
-
     private void ShowPage(int start)
     {
-        if (_textures) { ShowTextures(start); return; }
         if (_index is null || start < 0 || start >= _index.Chunks.Count) return;
         _start = start;
         _rows.Children.Clear();

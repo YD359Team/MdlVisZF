@@ -1,0 +1,126 @@
+using MdlVisZF.Core;
+using ZeppelinForms.Forms.Controls;
+using ZeppelinForms.Forms.Controls.Text;
+using ZeppelinForms.Forms.Controls.Tree;
+using ZeppelinForms.Forms.Enums;
+
+namespace MdlVisZF.Desktop;
+
+internal sealed partial class InspectorForm
+{
+    private enum Kind { Mesh, Material, Texture }
+    private sealed record Entry(Kind Kind, int Id, string Caption)
+    {
+        public override string ToString() => Caption;
+    }
+
+    private readonly TreeView _tree = new() { ItemText = node => node.Content?.ToString() ?? "" };
+    private readonly Dictionary<Geoset, TreeNode> _meshNodes = new(ReferenceEqualityComparer.Instance);
+    private readonly StackPanel _properties = new()
+    {
+        Padding = new(12), Spacing = 5, Orientation = Orientation.Vertical
+    };
+
+    private static string Clean(string value) =>
+        new(value.Select(c => char.IsControl(c) ? '?' : c).ToArray());
+
+    private void PopulateTree()
+    {
+        if (_assets == null) return;
+        _tree.BeginUpdate();
+        try
+        {
+            var geometry = new TreeNode($"Geosets ({_meshes.Count})") { IsExpanded = true };
+            for (int i = 0; i < _meshes.Count; i++)
+            {
+                var mesh = _meshes[i];
+                string lod = mesh.LevelOfDetail < 0 ? "Shared" : $"LOD {mesh.LevelOfDetail}";
+                var node = new TreeNode(new Entry(Kind.Mesh, i, $"G{i}   {lod}   ·   M{mesh.MaterialId}"));
+                geometry.Children.Add(node);
+                _meshNodes.Add(mesh, node);
+            }
+            _tree.Nodes.Add(geometry);
+            var materials = new TreeNode($"Materials ({_assets.MaterialCount})");
+            for (int i = 0; i < _assets.MaterialCount; i++)
+                materials.Children.Add(new TreeNode(new Entry(Kind.Material, i, $"Material M{i}")));
+            _tree.Nodes.Add(materials);
+            var textures = _assets.Textures;
+            var images = new TreeNode($"Textures ({textures.Count})");
+            for (int i = 0; i < textures.Count; i++)
+            {
+                string name = Clean(textures[i].Name).Replace('\\', '/').Split('/')[^1];
+                images.Children.Add(new TreeNode(new Entry(Kind.Texture, i, $"T{i}   {name}")));
+            }
+            _tree.Nodes.Add(images);
+        }
+        finally { _tree.EndUpdate(); }
+        Inspect(null);
+    }
+
+    private void ClearSelection()
+    {
+        if (_tree.SelectedNode == null) Inspect(null);
+        else _tree.SelectedNode = null;
+    }
+
+    private void Inspect(Entry? entry)
+    {
+        void Row(string text) => _properties.Children.Add(new Label { Text = text });
+        _properties.Children.Clear();
+        _view.Highlight(null);
+        bool rebuild = _filter != null;
+        _filter = null;
+        _resource.Text = _assets?.Warning ?? "";
+        if (entry == null || _assets == null)
+        {
+            Row("Select a geoset, material or texture.");
+            if (rebuild && _meshes.Count > 0) RefreshView();
+            return;
+        }
+
+        Row(entry.Caption);
+        int id = entry.Id;
+        IEnumerable<TextureUse> links = _assets.Uses;
+        if (entry.Kind == Kind.Mesh)
+        {
+            var mesh = _meshes[id];
+            if (mesh.LevelOfDetail >= 0)
+            {
+                int level = Array.IndexOf(_levels, mesh.LevelOfDetail);
+                rebuild |= _level != level;
+                _level = level;
+            }
+            _view.Highlight(mesh);
+            Row($"{mesh.Positions.Length:N0} vertices    {mesh.Indices.Length / 3:N0} triangles");
+            if (mesh.MaterialId >= _assets.MaterialCount) Row("Material reference unresolved");
+            links = links.Where(u => u.Material == mesh.MaterialId);
+        }
+        else if (entry.Kind == Kind.Material)
+        {
+            links = links.Where(u => u.Material == id);
+            _filter = [(uint)id];
+        }
+        else
+        {
+            var texture = _assets.Textures[id];
+            _resource.Text = Clean(texture.Name);
+            Row($"Replaceable ID {texture.ReplaceableId}    Wrap {texture.Flags & 3}");
+            links = links.Where(u => u.Texture == id).ToArray();
+            if (links.Any()) _filter = links.Select(u => (uint)u.Material).ToHashSet();
+        }
+
+        if (_filter != null)
+            Row($"{_meshes.Count(m => _filter.Contains(m.MaterialId))} linked geosets across all LODs");
+        var references = links.ToArray();
+        if (references.Length == 0) Row("No static texture links");
+        var textures = _assets.Textures;
+        foreach (var use in references.Take(4))
+        {
+            string name = (uint)use.Texture < textures.Count
+                ? Clean(textures[use.Texture].Name).Replace('\\', '/').Split('/')[^1] : "(invalid)";
+            Row($"M{use.Material}  L{use.Layer}  S{use.Slot}  →  T{use.Texture}  {name}");
+        }
+        if (references.Length > 4) Row($"+{references.Length - 4} more links");
+        if ((rebuild || _filter != null) && _meshes.Count > 0) RefreshView();
+    }
+}

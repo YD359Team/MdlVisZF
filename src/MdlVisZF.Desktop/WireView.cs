@@ -12,7 +12,15 @@ namespace MdlVisZF.Desktop;
 internal sealed class WireView : InteractiveControl
 {
     private static readonly Color[] Palette = [new(96, 219, 207), new(248, 182, 98), new(155, 172, 255)];
-    private readonly List<(Vector3[] Points, Point[] Screen, ReadOnlyMemory<ushort> Indices)> _meshes = [];
+    private readonly List<(Geoset Mesh, Vector3[] Points, Point[] Screen, ReadOnlyMemory<ushort> Indices)> _meshes = [];
+    public event Action<Geoset?>? Picked;
+    private Geoset? _selection;
+    public void Highlight(Geoset? mesh)
+    {
+        _selection = mesh;
+        InvalidateVisual();
+    }
+
     private Point _last;
     private MouseButton? _drag;
     private bool _pan;
@@ -46,7 +54,7 @@ internal sealed class WireView : InteractiveControl
                 var p = points[i];
                 points[i] = new((float)((p.X - x) / radius), (float)((p.Y - y) / radius), (float)((p.Z - z) / radius));
             }
-            _meshes.Add((points, new Point[points.Length], mesh.Indices));
+            _meshes.Add((mesh, points, new Point[points.Length], mesh.Indices));
         }
     }
 
@@ -83,9 +91,12 @@ internal sealed class WireView : InteractiveControl
             g.DrawLine(Project(new(-1, t, 0)), Project(new(1, t, 0)), grid, 1);
         }
         int group = 0;
-        foreach (var (points, screen, indices) in _meshes)
+        foreach (var (mesh, points, screen, indices) in _meshes)
         {
-            var color = Palette[group++ % Palette.Length];
+            bool selected = ReferenceEquals(mesh, _selection);
+            Color color = _selection == null ? Palette[group++ % Palette.Length] :
+                selected ? new Color(255, 194, 75) : new Color(100, 127, 156);
+            float width = selected ? 2 : 1;
             for (int i = 0; i < points.Length; i++) screen[i] = Project(points[i]);
             var faces = indices.Span;
             for (int i = 0; i < faces.Length; i += 3)
@@ -93,17 +104,47 @@ internal sealed class WireView : InteractiveControl
                 var a = screen[faces[i]];
                 var b = screen[faces[i + 1]];
                 var c = screen[faces[i + 2]];
-                g.DrawLine(a, b, color, 1);
-                g.DrawLine(b, c, color, 1);
-                g.DrawLine(c, a, color, 1);
+                g.DrawLine(a, b, color, width);
+                g.DrawLine(b, c, color, width);
+                g.DrawLine(c, a, color, width);
             }
         }
         g.Restore();
     }
 
+    private Geoset? Pick(Point location)
+    {
+        var origin = GetAbsolutePosition();
+        float x = LocalBounds.Width / 2f, y = LocalBounds.Height / 2f;
+        float scale = Math.Min(x, y) * 0.93f * _camera.Zoom;
+        if (scale <= 0) return null;
+        var inverse = Matrix4x4.CreateRotationX(_camera.Pitch) * Matrix4x4.CreateRotationZ(-_camera.Yaw);
+        var start = Vector3.Transform(new Vector3(
+            (location.X - origin.X - x - _camera.Offset.X) / scale, -2,
+            (y + _camera.Offset.Y - location.Y + origin.Y) / scale), inverse);
+        var direction = Vector3.TransformNormal(Vector3.UnitY, inverse);
+        Geoset? hit = null;
+        float best = float.PositiveInfinity;
+        foreach (var (mesh, points, _, indices) in _meshes)
+        {
+            float depth = MeshPicker.Nearest(points, indices.Span, start, direction);
+            if (depth >= best) continue;
+            hit = mesh;
+            best = depth;
+        }
+        return hit;
+    }
+
     protected override void OnMouseDown(MouseButtonEventArgs e)
     {
-        if (_drag.HasValue || e.Button is not (MouseButton.Middle or MouseButton.Left)) return;
+        if (_drag.HasValue) return;
+        if (e.Button == MouseButton.Left)
+        {
+            e.Handled = true;
+            Picked?.Invoke(Pick(e.Location));
+            return;
+        }
+        if (e.Button != MouseButton.Middle) return;
         _pan = (e.Modifiers & KeyModifiers.Shift) != 0;
         _last = e.Location;
         _drag = e.Button;

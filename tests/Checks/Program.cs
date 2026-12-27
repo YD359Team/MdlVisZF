@@ -88,3 +88,15 @@ camera.Reset();
 if (camera.Offset != Vector2.Zero || camera.Zoom != 1 || camera.Yaw != -0.6f || camera.Pitch != 0.35f)
     throw new Exception("Camera reset failed.");
 Console.WriteLine("Camera checks passed.");
+
+Vector3[] vertices = [new(-1,1,-1), new(1,1,-1), new(0,1,1),
+                      new(-1,0,-1), new(1,0,-1), new(0,0,1)];
+Vector3 eye = new(0,-2,0);
+if (MeshPicker.Nearest(vertices, [0,1,2,5,4,3], eye, Vector3.UnitY) != 2 ||
+    MeshPicker.Nearest(vertices, [3,4,5,0,1,2], eye, Vector3.UnitY) != 2 ||
+    MeshPicker.Nearest(vertices, [0,1,2], eye, Vector3.UnitY) != 3 ||
+    !float.IsPositiveInfinity(MeshPicker.Nearest(vertices, [0,0,0], eye, Vector3.UnitY)) ||
+    !float.IsPositiveInfinity(MeshPicker.Nearest(vertices, [0,1,2], eye, -Vector3.UnitY)) ||
+    !float.IsPositiveInfinity(MeshPicker.Nearest(vertices, [0,1,2], new(5,-2,0), Vector3.UnitY)))
+    throw new Exception("Geoset picking failed.");
+Console.WriteLine("Picking checks passed.");
