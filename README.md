@@ -17,26 +17,37 @@ dotnet run --project src/MdlVisZF.Desktop -c Release
 ```
 
 Choose **Open MDX** and select a binary model. The inspector shows the raw format version,
-the number of top-level chunks and their payload offsets and sizes. Use Previous and Next
+the number of top-level chunks and their payload offsets and sizes in **Chunks**. Use Previous and Next
 to move through sets of ten. Opening a file never writes to disk.
 
 ### Wireframe preview
 
 Try **Open MDX → GeometryDemo.mdx** from the preview ZIP. Drag with the middle mouse
-button to orbit and hold Shift while starting a drag to pan. Left drag also works in
-this preview. Scroll to zoom toward the pointer. **Fit view** resets the camera.
+button to orbit and hold Shift while starting a drag to pan. Scroll to zoom toward the pointer. **Fit view** resets the camera.
 **Next LOD** changes detail while preserving the camera and shared model bounds. Unassigned geosets remain visible. You can
 also pass an MDX path as the first command-line argument.
 
 The synthetic demo contains two octahedra at LOD 0 and a tetrahedron at LOD 1.
 It contains synthetic materials and no skeleton or image files.
 
+### Inspect the model
+
+The docked workspace has a **3D View**, an **Outliner**, read-only **Properties**
+and a **Chunks** tab. Drag a splitter to resize a panel or move a tab to rearrange it.
+
+- Left-click inside a projected triangle to pick the nearest visible geoset, including back faces.
+  The matching row appears in the Outliner and the selected mesh turns gold.
+- Choose G2 in the demo tree to switch to LOD 1. Choose G0 to return to LOD 0.
+  Navigation preserves the camera. Changing LOD manually clears a geoset selection.
+- Expand **Materials** and choose M1 to isolate its users on the current level.
+  Click empty space or **Show all** to clear the selection and filter.
+
 ### Inspect texture references
 
-Open **Textures** and choose **T0** to isolate the left crystal at LOD 0.
+Expand **Textures** in the Outliner and choose **T0** to isolate the left crystal at LOD 0.
 Choose **T1** to see the right crystal using team color. **Show all** clears
 the filter. **Chunks** returns to the structural index. The camera stays in place.
-Previous and Next page through the active panel.
+Properties lists up to four static links and reports how many more exist.
 
 T, M, L and S identify the texture, material, layer and slot (zero-based).
 The inspector uses static references only. Animation keys can change a texture

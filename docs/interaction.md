@@ -6,10 +6,16 @@ Start with the task a model author is trying to complete. Check how Blender hand
 
 ## Viewport today
 
-- Drag the middle mouse button to orbit. Shift + middle drag pans. The gesture is fixed on press and ends on release or capture cancellation. The preview also accepts left drag until selection arrives.
+- Drag the middle mouse button to orbit. Shift + middle drag pans. The gesture is fixed on press and ends on release or capture cancellation. Left click selects the closest triangle’s geoset. Empty space clears selection.
 - The wheel keeps the point under the cursor fixed. Fit view restores the full document framing and default orientation.
 - Next LOD keeps the camera and the same reference bounds, including geometry on hidden levels. This makes a misplaced shoulder pad visible even when it changes the silhouette. A remote outlier can make the initial framing loose.
 - Manual check with GeometryDemo.mdx — zoom toward the right octahedron, pan, rotate, cycle twice. The octahedron should return to the same screen location. Release outside the viewport and return to check for stuck drags.
+
+## Selection checks
+
+1. Open GeometryDemo.mdx and click a crystal after zooming and panning. Check the gold outline, selected tree node and eight triangles in Properties.
+2. Move through geosets with the tree arrow keys. G2 should switch to LOD 1 and show four triangles. Return to G0 and confirm the view has stayed in place.
+3. Choose M1, then click empty space. Both crystals should be visible at LOD 0. Open an invalid file and verify that the tree, properties and viewport are cleared.
 
 ## Proposed interaction contracts
 
