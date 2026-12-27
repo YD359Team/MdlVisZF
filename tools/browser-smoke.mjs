@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const browser = await chromium.launch();
@@ -33,6 +34,57 @@ try {
     await Promise.all([loaded(), picker.setFiles("GeometryDemo.mdx")]);
     console.log("Local MDX opened");
     await Promise.all([loaded(), click(/Reload demo/)]);
+    // The tree mirror has semantic nodes without layout boxes. Pick the actual
+    // rendered teal crystal, whose projected octahedron is convex.
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const shot = await page.screenshot();
+    const target = await page.evaluate(async base64 => {
+        const bitmap = await createImageBitmap(await (await fetch("data:image/png;base64," + base64)).blob());
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(bitmap, 0, 0);
+        const pixels = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
+        let x = 0, y = 0, n = 0;
+        for (let row = 210; row < bitmap.height; row++) {
+            for (let col = 15; col < bitmap.width * 0.67; col++) {
+                const i = (row * bitmap.width + col) * 4;
+                if (pixels[i+1] > 130 && pixels[i+1] - pixels[i] > 60 &&
+                    Math.abs(pixels[i+1] - pixels[i+2]) < 25) {
+                    x += col; y += row; n++;
+                }
+            }
+        }
+        if (n < 20) throw new Error("No teal mesh pixels in the viewport");
+        return { x: x/n, y: y/n, n };
+    }, shot.toString("base64"));
+    console.log("Projected G0", target);
+    await page.mouse.click(target.x, target.y);
+    await page.getByRole("button", { name: "Move", disabled: false }).waitFor({state:"attached",timeout:5000});
+    const field = await page.getByRole("textbox").first().boundingBox({ timeout: 10000 });
+    if (!field) throw new Error("No X input");
+    await page.mouse.click(field.x + 14, field.y + field.height / 2);
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("0.25");
+    await click(/^Move$/);
+    await page.getByRole("button", { name: "Undo", disabled: false }).waitFor({state:"attached",timeout:5000});
+    await click(/^Undo$/);
+    await page.getByRole("button", { name: "Redo", disabled: false }).waitFor({state:"attached",timeout:5000});
+    await click(/^Redo$/);
+    await page.getByRole('button', {name: 'Export MDX copy', disabled: false}).waitFor({state:'attached',timeout:5000});
+    const [download] = await Promise.all([
+        page.waitForEvent("download", { timeout: 15000 }),
+        click(/Export MDX copy/)
+    ]);
+    const saved = await readFile(await download.path());
+    const expected = await readFile("GeometryDemo.mdx");
+    const header = expected.indexOf("VRTX");
+    const count = expected.readUInt32LE(header + 4);
+    for (let i = 0; i < count; i++) {
+        const pos = header + 8 + 12 * i;
+        expected.writeFloatLE(expected.readFloatLE(pos) + 0.25, pos);
+    }
+    if (!expected.equals(saved)) throw new Error("Export did not match vertex edits");
+    console.log("Verified browser move, undo, redo and MDX download");
     if (errors.length || writes.length) throw new Error(JSON.stringify({errors, writes}));
     console.log("Demo restored at " + url);
 } catch (error) {
