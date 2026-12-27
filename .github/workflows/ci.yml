@@ -93,7 +93,7 @@ jobs:
           cp GeometryDemo.mdx LICENSE preview/wwwroot/
           npm install --no-save playwright
           npx playwright install chromium
-          python3 -m http.server 8164 --directory preview/wwwroot &
+          python3 -m http.server 8164 --directory preview/wwwroot > /tmp/http.log 2>&1 &
           node tools/browser-smoke.mjs
       - uses: actions/upload-artifact@v4
         with:
