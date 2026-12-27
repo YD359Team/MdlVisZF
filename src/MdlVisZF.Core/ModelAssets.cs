@@ -22,6 +22,10 @@ public sealed class ModelAssets
     private readonly List<TextureUse> _uses = [];
     public IReadOnlyList<TextureEntry> Textures => _textures.AsReadOnly();
     public IReadOnlyList<TextureUse> Uses => _uses.AsReadOnly();
+    private readonly Dictionary<uint, int> _preview = [];
+    public int PreviewTextureId(uint material) => _preview.GetValueOrDefault(material, -1);
+    public bool IsPreviewTexture(int texture) => _preview.ContainsValue(texture);
+
     public int MaterialCount { get; private set; }
     public string? Warning { get; private set; }
 
@@ -51,6 +55,19 @@ public sealed class ModelAssets
             {
                 file.Position = chunk.DataOffset;
                 result.ReadMaterials(reader, chunk.DataOffset + chunk.Size, index.Version);
+            }
+            // Classic often places the diffuse bitmap over a team-color base.
+            // Keep every link for inspection, but pick one bitmap for preview.
+            foreach (var use in result._uses)
+            {
+                if (use.Slot != 0 || (uint)use.Texture >= result._textures.Count) continue;
+                uint material = (uint)use.Material;
+                if (use.Layer == 0) result._preview.TryAdd(material, use.Texture);
+                else if (index.Version == 800 && use.Layer == 1 &&
+                    result._preview.TryGetValue(material, out int first) &&
+                    result._textures[first].ReplaceableId == 1 &&
+                    result._textures[use.Texture].ReplaceableId == 0)
+                    result._preview[material] = use.Texture;
             }
             int broken = result._uses.Count(u => (uint)u.Texture >= result._textures.Count);
             if (broken > 0) result.Warning = $"{broken} invalid texture references";

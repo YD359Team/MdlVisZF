@@ -14,12 +14,9 @@ internal sealed partial class InspectorForm
     {
         if (_assets == null || entry == null) return -1;
         if (entry.Kind == Kind.Texture)
-            return _assets.Uses.Any(u => u.Texture == entry.Id && u.Layer == 0 && u.Slot == 0) ? entry.Id : -1;
+            return _assets.IsPreviewTexture(entry.Id) ? entry.Id : -1;
         uint material = entry.Kind == Kind.Mesh ? _meshes[entry.Id].MaterialId : (uint)entry.Id;
-        foreach (var link in _assets.Uses)
-            if (link.Material == material && link.Layer == 0 && link.Slot == 0 &&
-                (uint)link.Texture < _assets.Textures.Count) return link.Texture;
-        return -1;
+        return _assets.PreviewTextureId(material);
     }
 
     private void ReadDemoTextures(Stream file)

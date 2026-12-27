@@ -31,9 +31,12 @@ internal sealed partial class WireView
         if (assets != null)
         {
             var entries = assets.Textures;
-            foreach (var use in assets.Uses)
-                if (use.Slot == 0 && use.Layer == 0 && textures.TryGetValue(use.Texture, out var image))
-                    _materials.TryAdd((uint)use.Material, (image, entries[use.Texture].Flags));
+            for (uint material = 0; material < assets.MaterialCount; material++)
+            {
+                int id = assets.PreviewTextureId(material);
+                if (textures.TryGetValue(id, out var image))
+                    _materials.Add(material, (image, entries[id].Flags));
+            }
         }
         InvalidateVisual();
     }

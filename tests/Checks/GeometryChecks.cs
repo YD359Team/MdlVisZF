@@ -66,7 +66,7 @@ internal static class GeometryChecks
         }
     }
 
-    private static byte[] Fixture(uint version)
+    private static byte[] Fixture(uint version, bool teamBase = false)
     {
         using var stream = new MemoryStream();
         using var w = new BinaryWriter(stream, Encoding.UTF8, true);
@@ -146,7 +146,17 @@ internal static class GeometryChecks
             long start = stream.Position;
             w.Write(new byte[12]);
             if (version is 900 or 1000) w.Write(new byte[80]);
-            Header("LAYS", 1);
+            bool layered = teamBase && i == 0;
+            Header("LAYS", layered ? 2 : 1);
+            if (layered)
+            {
+                w.Write(28);
+                w.Write(new byte[8]);
+                w.Write(1);
+                w.Write(-1);
+                w.Write(0);
+                w.Write(1f);
+            }
             long layer = stream.Position;
             w.Write(new byte[12]);
             w.Write(version == 1100 ? -1 : i);
@@ -225,6 +235,12 @@ internal static class GeometryChecks
     public static void Run(string? output)
     {
         TextureChecks();
+        using var classic = new MemoryStream(Fixture(800, teamBase: true));
+        var layered = ModelAssets.Read(classic, MdxIndex.Read(classic));
+        if (layered.Uses.Count != 3 || layered.PreviewTextureId(0) != 0 ||
+            layered.PreviewTextureId(1) != 1 || layered.PreviewTextureId(2) != -1 ||
+            !layered.IsPreviewTexture(0) || layered.Uses[0].Texture != 1)
+            throw new Exception("Classic team base obscures diffuse bitmap.");
         foreach (uint version in new uint[] { 800, 900, 1000, 1100 })
         {
             CheckEdits(version);

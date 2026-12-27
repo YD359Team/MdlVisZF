@@ -79,7 +79,8 @@ during playback. An entry without static links may still be used. Select a geose
 paletted BLP1 or DXT1/3/5 DDS on all geosets sharing that texture. Files are limited
 to 32 MiB, 4096 per side and 4 megapixels, with 64 MiB decoded per document.
 This preview uses UV0, the first layer and slot zero, nearest filtering and alpha
-cutout. It does not resolve game archives, JPEG BLPs, animated materials or PBR.
+cutout. For Classic team-color bases the next layer's ordinary bitmap takes
+priority. Team-color blending is still pending. It does not resolve game archives, JPEG BLPs, animated materials or PBR.
 The demo includes synthetic BLPs in private ZFTX chunks for offline testing.
 Cycle **View: Textured → Solid → Wire**. Missing images or UVs use flat shading
 with a camera-relative light. Excessive overdraw falls back to wireframe. Reload to discard image overrides. Export never
