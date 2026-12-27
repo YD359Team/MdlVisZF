@@ -235,6 +235,7 @@ internal static class GeometryChecks
     public static void Run(string? output)
     {
         TextureChecks();
+        PackChecks.Run(Fixture(800));
         using var classic = new MemoryStream(Fixture(800, teamBase: true));
         var layered = ModelAssets.Read(classic, MdxIndex.Read(classic));
         if (layered.Uses.Count != 3 || layered.PreviewTextureId(0) != 0 ||

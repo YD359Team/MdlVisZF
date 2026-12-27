@@ -11,5 +11,6 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="ZeppelinForms.Browser" Version="[0.22.0]" />
+    <EmbeddedResource Condition="'$(MdlVisTexturePack)' != ''" Include="$(MdlVisTexturePack)" LogicalName="MdlVisZF.Textures.zip" />
   </ItemGroup>
 </Project>

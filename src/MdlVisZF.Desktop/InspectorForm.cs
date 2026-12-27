@@ -113,6 +113,7 @@ internal sealed partial class InspectorForm : Form
         plus.Click += (_, _) => _view.Zoom(1);
         minus.Click += (_, _) => _view.Zoom(-1);
         SetupTextures(nativePicker);
+        SetupPacks(nativePicker);
         var navigation = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 4, Docking = Dock.Top,
@@ -122,7 +123,7 @@ internal sealed partial class InspectorForm : Form
         var actions = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 4, Docking = Dock.Right,
-            Children = { _undo, _redo, _export }
+            Children = { _packButton, _detach, _undo, _redo, _export }
         };
         if (!OperatingSystem.IsBrowser()) actions.Children.Add(analyze);
         else if (initialPath != null)
@@ -191,6 +192,8 @@ internal sealed partial class InspectorForm : Form
         Title = "MdlVisZF  •  MDX inspector";
         _document = null;
         _images.Clear();
+        _fixedImages.Clear();
+        if (_pack != null) _packButton.Text = "ZIP active…";
         _view.Bind(null, _images);
         _meshes = [];
         _levels = [];

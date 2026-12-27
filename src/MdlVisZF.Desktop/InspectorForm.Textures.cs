@@ -33,12 +33,12 @@ internal sealed partial class InspectorForm
             try
             {
                 using var stream = new MemoryStream(data, false);
-                _images[id] = PreviewTexture.Read(stream);
+                _fixedImages[id] = PreviewTexture.Read(stream);
             }
             catch (InvalidDataException) { }
             id++;
         }
-        _view.Bind(_assets, _images);
+        ApplyPack();
     }
 
     private void SetupTextures(Func<string, string?>? nativePicker)
@@ -73,7 +73,7 @@ internal sealed partial class InspectorForm
                     var selected = await FileDialog.PickFileAsync(this, new FileDialogOptions
                     {
                         Title = $"Preview texture T{id}",
-                        Filters = [new FileFilter("Paletted BLP1 or DXT DDS", "blp", "dds")]
+                        Filters = [new FileFilter("BLP1 or DXT DDS", "blp", "dds")]
                     });
                     if (selected == null) return;
                     await using var file = await selected.OpenReadAsync();
@@ -83,10 +83,10 @@ internal sealed partial class InspectorForm
                 if (_images.Where(p => p.Key != id).Sum(p => (long)p.Value.Pixels.Length) +
                     texture.Pixels.Length > 64 * 1024 * 1024)
                     throw new InvalidDataException("Texture preview budget exceeded (64 MiB).");
-                _images[id] = texture;
+                _fixedImages[id] = texture;
+                ApplyPack();
                 _view.SetMode(WireView.Shading.Textured);
                 _mode.Text = "View: Textured";
-                _view.Bind(_assets, _images);
                 Inspect(_tree.SelectedNode?.Content as Entry);
             }
             catch (Exception ex) { await MessageBox.ShowAsync(this, ex.Message); }

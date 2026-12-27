@@ -1,3 +1,4 @@
+using BitMiracle.LibJpeg.Classic;
 using System.Buffers.Binary;
 
 namespace MdlVisZF.Core;
@@ -17,7 +18,7 @@ public sealed class PreviewTexture
         _pixels = new byte[width * height * 4];
     }
 
-    public static PreviewTexture Read(Stream stream)
+    public static PreviewTexture Read(Stream stream, long maxDecodedBytes = 16777216)
     {
         if (stream.Length is < 128 or > 33554432)
             throw new InvalidDataException("Invalid texture size (32 MiB limit).");
@@ -26,12 +27,25 @@ public sealed class PreviewTexture
         int Int(int offset) => BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(offset));
         bool blp = bytes.AsSpan(0, 4).SequenceEqual("BLP1"u8);
         if (!blp && (!bytes.AsSpan(0, 4).SequenceEqual("DDS "u8) || Int(4) != 124 || Int(76) != 32))
-            throw new InvalidDataException("Expected paletted BLP1 or DXT1/3/5 DDS.");
+            throw new InvalidDataException("Expected BLP1 or DXT1/3/5 DDS.");
         int w = Int(blp ? 12 : 16), h = Int(blp ? 16 : 12);
         if (w is < 1 or > 4096 || h is < 1 or > 4096 || w * h > 4194304)
             throw new InvalidDataException("Texture exceeds preview limits (4096 per side, 4 MP).");
+        if (4L * w * h > maxDecodedBytes) throw new InvalidDataException("Texture memory budget exceeded.");
         if (blp)
         {
+            if (Int(4) == 0)
+            {
+                if (bytes.Length < 160) throw new InvalidDataException("Missing BLP JPEG header.");
+                int shared = Int(156), start = Int(28), size = Int(92);
+                if (shared < 0 || shared > bytes.Length - 160 || start < 160 + shared ||
+                    size <= 0 || size > bytes.Length - start)
+                    throw new InvalidDataException("Invalid BLP JPEG mip range.");
+                // Join the shared header and mip in our private input buffer.
+                Array.Copy(bytes, start, bytes, 160 + shared, size);
+                using var jpeg = new MemoryStream(bytes, 160, shared + size, false);
+                return DecodeJpeg(jpeg, w, h, Int(8) != 0);
+            }
             int bits = Int(8);
             if (Int(4) != 1 || bits is not (0 or 1 or 4 or 8) || bytes.Length < 1180)
                 throw new InvalidDataException("Only paletted BLP1 with 0/1/4/8 bit alpha is supported.");
@@ -64,6 +78,39 @@ public sealed class PreviewTexture
             for (int x = 0; x < w; x += 4, pos += stride)
                 image.Block(bytes.AsSpan(pos, stride), x, y, format);
         return image;
+    }
+
+    private static PreviewTexture DecodeJpeg(Stream jpeg, int w, int h, bool alpha)
+    {
+        try
+        {
+            var decoder = new jpeg_decompress_struct();
+            decoder.jpeg_stdio_src(jpeg);
+            decoder.jpeg_read_header(true);
+            if (decoder.Image_width != w || decoder.Image_height != h || decoder.Num_components != 4 ||
+                decoder.jpeg_has_multiple_scans())
+                throw new InvalidDataException("Expected single-scan BGRA JPEG matching the BLP dimensions.");
+            // BLP stores raw BGRA components. Identical spaces suppress color conversion.
+            decoder.Jpeg_color_space = decoder.Out_color_space = J_COLOR_SPACE.JCS_CMYK;
+            if (!decoder.jpeg_start_decompress() || decoder.Output_components != 4)
+                throw new InvalidDataException("Invalid BLP JPEG components.");
+            var result = new PreviewTexture(w, h);
+            byte[] row = new byte[w * 4];
+            byte[][] rows = [row];
+            for (int y = 0; y < h; y++)
+            {
+                if (decoder.jpeg_read_scanlines(rows, 1) != 1)
+                    throw new InvalidDataException("Incomplete BLP JPEG row.");
+                for (int x = 0; x < w; x++)
+                    result.Put(y * w + x, row[4*x+2], row[4*x+1], row[4*x], alpha ? row[4*x+3] : 255);
+            }
+            decoder.jpeg_finish_decompress();
+            return result;
+        }
+        catch (Exception ex) when (ex is not (InvalidDataException or OutOfMemoryException))
+        {
+            throw new InvalidDataException("Invalid BLP JPEG.", ex);
+        }
     }
 
     private void Put(int index, int r, int g, int b, int a)

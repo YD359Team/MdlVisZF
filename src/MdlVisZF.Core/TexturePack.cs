@@ -1,0 +1,88 @@
+using System.IO.Compression;
+
+namespace MdlVisZF.Core;
+
+/// <summary>Session-local texture source. Never extracts files or opens paths supplied by an MDX.</summary>
+public sealed class TexturePack
+{
+    public const int MaxBytes = 32 * 1024 * 1024;
+    private readonly Dictionary<string, byte[]> _files = new(StringComparer.OrdinalIgnoreCase);
+
+    public static string? Key(string path)
+    {
+        string key = path.Replace('\\', '/');
+        if (key.Length is 0 or > 512 || key.Contains(':') || key.Any(char.IsControl) ||
+            key.Split('/').Any(s => s is "" or "." or ".." || s.Trim() != s)) return null;
+        return key.EndsWith(".blp", StringComparison.OrdinalIgnoreCase) ||
+            key.EndsWith(".dds", StringComparison.OrdinalIgnoreCase) ? key : null;
+    }
+
+    public static IEnumerable<string> Candidates(string path)
+    {
+        if (Key(path) is not string key) yield break;
+        yield return key;
+        yield return key[..^4] + (key.EndsWith(".blp", StringComparison.OrdinalIgnoreCase) ? ".dds" : ".blp");
+    }
+
+    public static TexturePack Read(Stream input)
+    {
+        if (!input.CanSeek || input.Length > MaxBytes)
+            throw new InvalidDataException("Use a seekable ZIP up to 32 MiB.");
+        var result = new TexturePack();
+        using var archive = new ZipArchive(input, ZipArchiveMode.Read, true);
+        if (archive.Entries.Count > 8192) throw new InvalidDataException("Too many pack entries.");
+        int remaining = MaxBytes;
+        foreach (var item in archive.Entries)
+        {
+            if (Key(item.FullName) is not string key) continue;
+            if (item.Length <= 0 || item.Length > remaining)
+                throw new InvalidDataException("Empty texture or more than 32 MiB unpacked.");
+            if (result._files.ContainsKey(key))
+                throw new InvalidDataException($"Ambiguous texture path: {key}");
+            remaining -= (int)item.Length;
+            byte[] data = new byte[(int)item.Length];
+            using var file = item.Open();
+            file.ReadExactly(data);
+            if (file.ReadByte() != -1) throw new InvalidDataException("Invalid ZIP entry length.");
+            result._files.Add(key, data);
+        }
+        if (result._files.Count == 0) throw new InvalidDataException("No BLP or DDS files in this ZIP.");
+        return result;
+    }
+
+    public (int Matched, int Requested, int Failed) Apply(ModelAssets assets, Dictionary<int, PreviewTexture> images)
+    {
+        int requested = 0, matched = 0, failed = 0;
+        long remaining = 64 * 1024 * 1024 - images.Values.Distinct().Sum(i => (long)i.Pixels.Length);
+        var cache = new Dictionary<byte[], PreviewTexture?>();
+        var textures = assets.Textures;
+        foreach (int id in assets.Uses.Select(u => assets.PreviewTextureId((uint)u.Material)).Distinct())
+        {
+            if (id < 0 || images.ContainsKey(id) || textures[id].ReplaceableId != 0) continue;
+            requested++;
+            foreach (string path in Candidates(textures[id].Path))
+            {
+                if (!_files.TryGetValue(path, out var bytes)) continue;
+                if (!cache.TryGetValue(bytes, out var image))
+                {
+                    try
+                    {
+                        using var stream = new MemoryStream(bytes, false);
+                        image = PreviewTexture.Read(stream, remaining);
+                        remaining -= image.Pixels.Length;
+                    }
+                    catch (InvalidDataException) { image = null; }
+                    cache.Add(bytes, image);
+                }
+                if (image != null)
+                {
+                    images.Add(id, image);
+                    matched++;
+                }
+                else failed++;
+                break;
+            }
+        }
+        return (matched, requested, failed);
+    }
+}

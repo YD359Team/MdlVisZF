@@ -76,11 +76,11 @@ Properties lists up to four static links and reports how many more exist.
 T, M, L and S identify the texture, material, layer and slot (zero-based).
 The inspector uses static references only. Animation keys can change a texture
 during playback. An entry without static links may still be used. Select a geoset, material or texture and use **Load texture…** to preview a local
-paletted BLP1 or DXT1/3/5 DDS on all geosets sharing that texture. Files are limited
+BLP1 (paletted or single-scan four-channel JPEG) or DXT1/3/5 DDS on all geosets sharing that texture. Files are limited
 to 32 MiB, 4096 per side and 4 megapixels, with 64 MiB decoded per document.
 This preview uses UV0, the first layer and slot zero, nearest filtering and alpha
 cutout. For Classic team-color bases the next layer's ordinary bitmap takes
-priority. Team-color blending is still pending. It does not resolve game archives, JPEG BLPs, animated materials or PBR.
+priority. Team-color blending is still pending. It does not resolve game archives directly, animated materials or PBR.
 The demo includes synthetic BLPs in private ZFTX chunks for offline testing.
 Cycle **View: Textured → Solid → Wire**. Missing images or UVs use flat shading
 with a camera-relative light. Excessive overdraw falls back to wireframe. Reload to discard image overrides. Export never
@@ -124,3 +124,13 @@ Run the integration checks after building the solution.
 ```sh
 dotnet run --project tests/Checks -c Release --no-build -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll
 ```
+
+### Portable texture packs
+
+**Textures ZIP…** attaches a session library, even before opening a model.
+Keep game-relative paths inside the ZIP, e.g. `Textures/Crystal.blp`. Match full
+paths case-insensitively with either slash. If absent, try the same path with
+the other extension (BLP/DDS). Duplicate keys are rejected. The counter shows
+matched/requested static preview textures, excluding manual overrides,
+embedded demo images and replaceable IDs. **Detach** keeps manual choices.
+No game installation is required. See [MPQ, CASC and offline hosting](docs/packs.md).

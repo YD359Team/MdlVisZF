@@ -55,6 +55,14 @@ try {
     }
     await checkSolid();
     console.log("Local MDX opened");
+    // Synthetic 8x8 raw BGRA JPEG BLP1 stored at textures/CRYSTAL.blp.
+    const pack = Buffer.from("UEsDBBQAAAAIAIgCnF2LVBNxNgEAAAICAAAUAAAAdGV4dHVyZXMvQ1JZU1RBTC5ibHBz8gkwZIACDiiGARZGBorAP8q0M6QA8f8b/98x8Dmm5CelgvlAkdsMzgyMFIL/BxhEOICe5WBxFmTwFWSIFGTwFmT4f4RBnoGBkRWiBuYMRiZmFlY2dg5OLm6ggq0CDEyMzMxMLMysrCwsQNlaoDwDiyCrkKKhI5twYCK7UqGIUePEhRzKThsPigZd/KBinFTUxMklJi4hKaWqpq6hqWViamZuYWnl7OLq5u7h6RUcEhoWHhEZlZySmpaekZlVXFJaVl5RWdXc0trW3tHZNWnylKnTps+YOWvR4iVLly1fsXLVps1btm7bvmPnrkOHjxw9dvzEyVOXLl+5eu36jZu3Hj56/OTps+cvXr76+Onzl6/fvv/4+ev/LQY+FmcGX4ZIBm8GBnuGf9avf95f/5Jp//6u/zcBUEsBAhQDFAAAAAgAiAKcXYtUE3E2AQAAAgIAABQAAAAAAAAAAAAAAIABAAAAAHRleHR1cmVzL0NSWVNUQUwuYmxwUEsFBgAAAAABAAEAQgAAAGgBAAAAAA==","base64");
+    const [packs] = await Promise.all([page.waitForEvent("filechooser",{timeout:15000}),click(/Textures ZIP/)]);
+    await packs.setFiles({name:"Art.zip",mimeType:"application/zip",buffer:pack});
+    await page.getByRole("button",{name:/ZIP 1\/1/}).waitFor({state:"attached",timeout:10000});
+    console.log("Resolved JPEG BLP from ZIP");
+    await click(/^Detach$/);
+    await checkSolid();
     await Promise.all([loaded(), click(/Reload demo/)]);
     // The tree mirror has semantic nodes without layout boxes. Pick the actual
     // rendered teal crystal, whose projected octahedron is convex.

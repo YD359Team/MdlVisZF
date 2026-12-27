@@ -3,4 +3,5 @@
   <Project Path="src/MdlVisZF.Desktop/MdlVisZF.Desktop.csproj" />
   <Project Path="tests/Checks/Checks.csproj" />
   <Project Path="samples/ChunkStats/ChunkStats.csproj" />
+  <Project Path="tools/TexturePack/TexturePack.csproj" />
 </Solution>

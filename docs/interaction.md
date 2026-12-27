@@ -61,3 +61,10 @@ Selecting a mesh reveals relative X/Y/Z and Move in Properties, keeping the
 viewport and projection fixed. Load texture appears with eligible selections.
 Check the three shading modes without losing selection. Open a file without
 embedded images and confirm its silhouette is visible before loading textures.
+
+## Session library
+
+Attach a ZIP before opening an MDX, then open two models with the same paths.
+Check the matched/requested count, switch LOD and select a mesh. Override one
+image manually, detach the pack, and verify only the manual choice survives.
+Cancelling a new picker or rejecting an ambiguous ZIP keeps the previous pack.
