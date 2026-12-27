@@ -29,10 +29,16 @@ internal sealed class InspectorForm : Form
     private int _start;
     private const int PageSize = 10;
 
+    private readonly WireView _view = new();
+    private readonly Label _stats = new() { Docking = Dock.Top };
+    private IReadOnlyList<Geoset> _meshes = [];
+    private int[] _levels = [];
+    private int _level;
+
     public InspectorForm()
     {
         Title = "MdlVisZF  •  MDX inspector";
-        Size = new Size(740, 620);
+        Size = new Size(1140, 760);
         var open = new PrimaryButton { Text = "Open MDX…", Docking = Dock.Top };
         var previous = new Button { Text = "Previous" };
         var next = new Button { Text = "Next" };
@@ -65,15 +71,29 @@ internal sealed class InspectorForm : Form
         };
         previous.Click += (_, _) => ShowPage(_start - PageSize);
         next.Click += (_, _) => ShowPage(_start + PageSize);
+        var reset = new Button { Text = "Fit view" };
+        reset.Click += (_, _) => _view.ResetCamera();
+        var lod = new Button { Text = "Next LOD" };
+        lod.Click += (_, _) =>
+        {
+            if (_levels.Length < 2) return;
+            _level = (_level + 1) % _levels.Length;
+            RefreshView();
+        };
         var navigation = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 8, Docking = Dock.Top,
-            Children = { previous, next, analyze }
+            Children = { previous, next, analyze, reset, lod }
+        };
+        var details = new StackPanel
+        {
+            Orientation = Orientation.Vertical, Docking = Dock.Right, Spacing = 8,
+            Padding = new(12), Children = { _page, _rows }
         };
         Content = new DockPanel
         {
             Padding = new(20),
-            Children = { open, _summary, navigation, _page, _rows }
+            Children = { open, _summary, navigation, _stats, details, _view }
         };
     }
 
@@ -90,6 +110,17 @@ internal sealed class InspectorForm : Form
             _index = MdxIndex.Read(file);
             _summary.Text = $"{Path.GetFileName(path)}    •    Version {_index.Version}    •    {_index.Chunks.Count} chunks";
             ShowPage(0);
+            try
+            {
+                _meshes = MdxGeometry.Read(file, _index);
+                _levels = _meshes.Select(m => m.LevelOfDetail).Where(l => l >= 0).Distinct().Order().ToArray();
+                _level = 0;
+                RefreshView();
+            }
+            catch (InvalidDataException ex)
+            {
+                _stats.Text = $"Index only  •  {ex.Message}";
+            }
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
@@ -98,6 +129,18 @@ internal sealed class InspectorForm : Form
             _page.Text = "";
             _summary.Text = ex.Message;
         }
+    }
+
+    private void RefreshView()
+    {
+        int lod = _levels.Length == 0 ? -1 : _levels[_level];
+        var visible = _meshes.Where(m => m.LevelOfDetail < 0 || m.LevelOfDetail == lod)
+            .Where(m => m.Indices.Length > 0).ToArray();
+        _view.SetMeshes(visible);
+        string level = lod < 0 ? "" : $"LOD {lod}   •   ";
+        _stats.Text = visible.Length == 0 ? "No triangles at this level." :
+            $"{level}{visible.Length} geosets   •   {visible.Sum(m => m.Positions.Length):N0} vertices   •   " +
+            $"{visible.Sum(m => m.Indices.Length) / 3:N0} triangles     |     Drag to orbit   ·   Wheel to zoom";
     }
 
     private void ShowPage(int start)
