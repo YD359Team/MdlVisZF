@@ -44,7 +44,7 @@ internal static class GeometryChecks
             w.Write(1);
             Header("MATS", 1);
             w.Write(0);
-            w.Write(7);
+            w.Write(shift > 0 ? 1 : 0);
             w.Write(0);
             w.Write(0);
             if (version > 800)
@@ -67,6 +67,42 @@ internal static class GeometryChecks
         Mesh(0, 1.3f);
         if (version > 800) Mesh(1, 0);
         Finish(20, 4);
+        for (int i = 0; i < 2; i++)
+        {
+            Header("TEXS", 268);
+            w.Write(i);
+            byte[] path = new byte[260];
+            if (i == 0) Encoding.UTF8.GetBytes(@"Textures\Crystal.blp").CopyTo(path, 0);
+            w.Write(path);
+            w.Write(3);
+        }
+        Header("MTLS", 0);
+        long size = stream.Position - 4;
+        for (int i = 0; i < 2; i++)
+        {
+            long start = stream.Position;
+            w.Write(new byte[12]);
+            if (version is 900 or 1000) w.Write(new byte[80]);
+            Header("LAYS", 1);
+            long layer = stream.Position;
+            w.Write(new byte[12]);
+            w.Write(version == 1100 ? -1 : i);
+            w.Write(-1);
+            w.Write(0);
+            w.Write(1f);
+            if (version >= 900) w.Write(1f);
+            if (version >= 1000) w.Write(new byte[20]);
+            if (version == 1100)
+            {
+                w.Write(0);
+                w.Write(1);
+                w.Write(i);
+                w.Write(0);
+            }
+            Finish(layer);
+            Finish(start);
+        }
+        Finish(size, 4);
         return stream.ToArray();
     }
 
@@ -80,10 +116,16 @@ internal static class GeometryChecks
     {
         foreach (uint version in new uint[] { 800, 900, 1000, 1100 })
         {
+            using var sample = new MemoryStream(Fixture(version));
+            var assets = ModelAssets.Read(sample, MdxIndex.Read(sample));
+            if (assets.Warning != null || assets.Textures.Count != 2 || assets.MaterialCount != 2 ||
+                assets.Textures[0].Path != @"Textures\Crystal.blp" || assets.Textures[1].Name != "Team color" ||
+                assets.Uses.Count != 2 || assets.Uses[1] != new TextureUse(1, 0, 1, 0))
+                throw new Exception($"Incorrect texture links for {version}.");
             var meshes = Parse(Fixture(version));
             if (meshes.Count != (version == 800 ? 2 : 3) || meshes[0].Indices.Length != 24 ||
                 meshes[1].Positions.Length != 6 || meshes[1].Positions.Span[0].X != 2.3f ||
-                meshes[1].MaterialId != 7 || meshes[^1].LevelOfDetail != (version == 800 ? -1 : 1))
+                meshes[1].MaterialId != 1 || meshes[^1].LevelOfDetail != (version == 800 ? -1 : 1))
                 throw new Exception($"Incorrect mesh for {version}.");
         }
 
@@ -105,6 +147,16 @@ internal static class GeometryChecks
         Reject(data.AsSpan().IndexOf("PTYP"u8) + 8, 5);
         Reject(data.AsSpan().IndexOf("PCNT"u8) + 8, 21);
         Reject(data.AsSpan().IndexOf("PVTX"u8) + 8, 6);
+        foreach (int offset in new[] { data.AsSpan().IndexOf("MTLS"u8) + 8, data.AsSpan().IndexOf("LAYS"u8) + 8 })
+        {
+            byte[] copy = (byte[])data.Clone();
+            BinaryPrimitives.WriteUInt32LittleEndian(copy.AsSpan(offset), uint.MaxValue);
+            using var broken = new MemoryStream(copy);
+            var assets = ModelAssets.Read(broken, MdxIndex.Read(broken));
+            if (assets.Warning == null || assets.Uses.Count != 0 || assets.Textures.Count != 2 || Parse(copy).Count != 3)
+                throw new Exception("Invalid material did not degrade safely.");
+        }
+        Console.WriteLine("Texture and material checks passed.");
         if (output != null) File.WriteAllBytes(output, data);
         Console.WriteLine("GEOS checks passed.");
     }

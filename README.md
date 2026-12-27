@@ -29,7 +29,19 @@ this preview. Scroll to zoom toward the pointer. **Fit view** resets the camera.
 also pass an MDX path as the first command-line argument.
 
 The synthetic demo contains two octahedra at LOD 0 and a tetrahedron at LOD 1.
-It tests the inspector only and lacks the materials and skeleton of a game model.
+It contains synthetic materials and no skeleton or image files.
+
+### Inspect texture references
+
+Open **Textures** and choose **T0** to isolate the left crystal at LOD 0.
+Choose **T1** to see the right crystal using team color. **Show all** clears
+the filter. **Chunks** returns to the structural index. The camera stays in place.
+Previous and Next page through the active panel.
+
+T, M, L and S identify the texture, material, layer and slot (zero-based).
+The inspector uses static references only. Animation keys can change a texture
+during playback. An entry without static links may still be used. No external
+files are opened. Image decoding and texture replacement are pending.
 
 The preview reads static triangle lists in GEOS for versions 800, 900, 1000 and 1100.
 It skips normals, skin weights and UVs. The orthographic grid is centered on the

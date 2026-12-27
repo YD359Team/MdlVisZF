@@ -27,3 +27,7 @@ Start with the task a model author is trying to complete. Check how Blender hand
 For a missing texture, show the affected faces, material layer, unresolved path and searched locations together. Let the user preview a replacement across every referencing geoset, choose the intended scope and apply once. Keep path changes separate from copying files. Test with two materials sharing one texture and with an unapplied preview canceled halfway through. No path or file should change on cancel.
 
 These contracts are proposals. The README tracks implemented behavior.
+
+## Texture inspection
+
+[War3 Model Editor](https://www.hiveworkshop.com/threads/war3-model-editor.62876/) inspired the texture and material workflow. Keep both in the same viewport. A texture entry filters geosets by static material links. Preserve the current camera and detail level. Let users return to all geosets in one action. Verify this with the demo, including a switch to a level without a matching mesh.
