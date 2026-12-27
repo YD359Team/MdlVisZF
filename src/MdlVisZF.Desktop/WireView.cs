@@ -132,7 +132,8 @@ internal sealed class WireView : InteractiveControl
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
-        var local = ToLocal(e.Location);
+        var origin = GetAbsolutePosition();
+        Point local = new(e.Location.X - origin.X, e.Location.Y - origin.Y);
         _camera.ZoomAt(new(local.X - LocalBounds.Width / 2f, local.Y - LocalBounds.Height / 2f), Math.Sign(e.Delta));
         InvalidateVisual();
         e.Handled = true;
