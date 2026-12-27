@@ -37,12 +37,38 @@ internal sealed class InspectorForm : Form
         var previous = new Button { Text = "Previous" };
         var next = new Button { Text = "Next" };
         open.Click += (_, _) => OpenModel();
+        var analyze = new Button { Text = "Run trusted analyzer DLL…" };
+        analyze.Click += async (_, _) =>
+        {
+            if (_index is not { } model)
+            {
+                await MessageBox.ShowAsync(this, "Open an MDX file first.");
+                return;
+            }
+
+            string? dll = FileDialog.OpenFile(this, new FileDialogOptions
+            {
+                Title = "Select only a trusted DLL. It will run with your permissions.",
+                Filters = [new FileFilter("C# analyzer", "dll")]
+            });
+            if (string.IsNullOrEmpty(dll)) return;
+            string report;
+            try
+            {
+                report = AnalyzerHost.RunTrusted(dll, model);
+            }
+            catch (Exception ex)
+            {
+                report = $"Analyzer failed: {ex.GetBaseException().Message}";
+            }
+            await MessageBox.ShowAsync(this, report);
+        };
         previous.Click += (_, _) => ShowPage(_start - PageSize);
         next.Click += (_, _) => ShowPage(_start + PageSize);
         var navigation = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 8, Docking = Dock.Top,
-            Children = { previous, next }
+            Children = { previous, next, analyze }
         };
         Content = new DockPanel
         {

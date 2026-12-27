@@ -48,3 +48,22 @@ data[8] = 4;
 data[0] = 0;
 Reject(data);
 Console.WriteLine("MDX index checks passed.");
+
+if (args.Length == 1)
+{
+    using var source = Model(1000);
+    var index = MdxIndex.Read(source);
+    for (int i = 0; i < 2; i++)
+    {
+        var report = AnalyzerHost.RunTrusted(args[0], index);
+        if (!report.Contains("2 unique tags, 1 repeated.") || !report.Contains("UNKN × 2"))
+            throw new Exception(report);
+    }
+    try
+    {
+        AnalyzerHost.RunTrusted(typeof(MdxIndex).Assembly.Location, index);
+        throw new Exception("Assembly without analyzer accepted.");
+    }
+    catch (InvalidDataException) { }
+    Console.WriteLine("Analyzer DLL checks passed.");
+}
