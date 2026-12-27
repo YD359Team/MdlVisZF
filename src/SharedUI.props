@@ -1,0 +1,6 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)MdlVisZF.Desktop/InspectorForm*.cs;$(MSBuildThisFileDirectory)MdlVisZF.Desktop/WireView.cs" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)MdlVisZF.Core/MdlVisZF.Core.csproj" />
+  </ItemGroup>
+</Project>
