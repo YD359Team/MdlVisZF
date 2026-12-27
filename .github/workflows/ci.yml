@@ -13,3 +13,32 @@ jobs:
           dotnet-version: '10.0.x'
       - run: dotnet build MdlVisZF.slnx -c Release
       - run: dotnet run --project tests/Checks -c Release --no-build -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll
+      - name: Publish Windows x64 preview
+        run: |
+          dotnet publish src/MdlVisZF.Desktop -c Release -r win-x64 --self-contained true -o preview
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll preview/
+          Copy-Item LICENSE,README.md preview/
+      - name: Verify inspector window starts
+        run: |
+          $app = Start-Process -FilePath "$PWD/preview/MdlVisZF.Desktop.exe" -WorkingDirectory "$PWD/preview" -PassThru
+          try {
+            for ($i = 0; $i -lt 60; $i++) {
+              Start-Sleep -Milliseconds 500
+              $app.Refresh()
+              if ($app.HasExited) { throw "Startup failed with exit code $($app.ExitCode)" }
+              if ($app.MainWindowTitle -like '*MDX inspector*' -and $app.Responding) {
+                Write-Host $app.MainWindowTitle
+                break
+              }
+            }
+            if ($i -eq 60) { throw "Inspector window did not respond in 30 seconds" }
+          } finally {
+            if (!$app.HasExited) { $app.Kill() }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MdlVisZF-win-x64-preview
+          path: preview/
+          if-no-files-found: error
+          retention-days: 14

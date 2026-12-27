@@ -5,7 +5,11 @@ The current Windows prototype uses ZeppelinForms 0.22.0.
 
 ## Inspect an MDX file
 
-Install the .NET 10 SDK on Windows and run the following commands from the repository root.
+For a self-contained Windows x64 preview, download the artifact from a successful
+[CI run](https://github.com/YD359Team/MdlVisZF/actions/workflows/ci.yml), extract the entire ZIP
+and launch `MdlVisZF.Desktop.exe`. The sample `ChunkStats.dll` is beside the executable.
+
+To build from source, install the .NET 10 SDK on Windows and run the following commands from the repository root.
 
 ```powershell
 dotnet build MdlVisZF.slnx -c Release
