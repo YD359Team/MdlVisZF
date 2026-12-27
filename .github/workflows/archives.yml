@@ -34,7 +34,7 @@ jobs:
       - run: |
           cmake -S storm-src -B storm-build -DBUILD_SHARED_LIBS=ON -DSTORM_USE_BUNDLED_LIBRARIES=ON
           cmake --build storm-build --parallel 4
-          cmake -S casc-src -B casc-build -DCASC_BUILD_SHARED_LIB=ON
+          cmake -S casc-src -B casc-build -DCASC_BUILD_SHARED_LIB=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5
           cmake --build casc-build --parallel 4
       - run: |
           dotnet build samples/ChunkStats -c Release
