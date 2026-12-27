@@ -11,6 +11,8 @@ For a quick test, select the left crystal, set X to 0.25 in **Properties** and c
 
 For a local MDX, select a geoset and choose **Load texture…** to preview a paletted or four-channel single-scan JPEG BLP1 or DXT1/3/5 DDS. The preview uses UV0 and the first static layer’s base texture. For Classic materials with a team-color base it prefers the second layer’s ordinary bitmap. Overrides are temporary.
 
+On desktop, open **Game files** beside Outliner. Pick a Classic folder with War3.mpq, a Reforged installation root, or both. The editor remembers your choices locally and looks up textures in the background. **Clear** forgets a folder. [Folder setup and search order](https://github.com/YD359Team/MdlVisZF/blob/DEV_0.1.0/docs/packs.md#desktop-installation-folders)
+
 **Textures ZIP…** attaches a local texture library for this session. It checks game-relative paths automatically when you open a model. **Detach** removes the pack. No installed game is required. The demo contains only synthetic artwork.
 
 [Preparing packs from MPQ or CASC and hosting a preloaded browser build](https://github.com/YD359Team/MdlVisZF/blob/DEV_0.1.0/docs/packs.md) · [Download the optional .NET importer](https://github.com/YD359Team/MdlVisZF/actions/workflows/archives.yml)
