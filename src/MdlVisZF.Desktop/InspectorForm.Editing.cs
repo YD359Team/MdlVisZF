@@ -1,0 +1,112 @@
+using System.Globalization;
+using System.Numerics;
+using MdlVisZF.Core;
+using ZeppelinForms.Forms.Controls;
+using ZeppelinForms.Forms.Controls.Text;
+using ZeppelinForms.Forms.Dialogs;
+using ZeppelinForms.Forms.Enums;
+
+namespace MdlVisZF.Desktop;
+
+internal sealed partial class InspectorForm
+{
+    private ModelDocument? _document;
+    private readonly Button _undo = new() { Text = "Undo" };
+    private readonly Button _redo = new() { Text = "Redo" };
+    private readonly Button _move = new() { Text = "Move" };
+    private readonly Button _export = new() { Text = "Export MDX copy" };
+    private readonly Label _editStatus = new();
+
+    private async Task<bool> MayReplaceAsync() => _document?.HasEdits != true ||
+        await MessageBox.ConfirmAsync(this, "Discard the current changes and open another model?");
+
+    private void UpdateEditBar()
+    {
+        _undo.IsEnabled = _document?.CanUndo == true;
+        _redo.IsEnabled = _document?.CanRedo == true;
+        _export.IsEnabled = _document?.HasEdits == true;
+        _move.IsEnabled = _document != null && _tree.SelectedNode?.Content is Entry { Kind: Kind.Mesh };
+        _editStatus.Text = _document == null
+            ? (_meshes.Count > 0 ? "Read only above 64 MiB" : "")
+            : _document.HasEdits ? "Edited · vertices only, bounds unchanged" :
+              _move.IsEnabled ? "Enter a delta in model units" : "Select a geoset to move";
+    }
+
+    private void RevealMove(int? id)
+    {
+        if (id is not int index) return;
+        var node = _meshNodes[_meshes[index]];
+        node.ExpandAncestors();
+        if (ReferenceEquals(_tree.SelectedNode, node)) Inspect(node.Content as Entry);
+        else _tree.SelectedNode = node;
+        RefreshView();
+        UpdateEditBar();
+    }
+
+    private StackPanel BuildEditBar(Func<string, string?>? nativePicker, Action<string, byte[]>? download)
+    {
+        static TextBox Axis() => new() { Text = "0", Width = 70 };
+        var x = Axis();
+        var y = Axis();
+        var z = Axis();
+        static float Number(TextBox box)
+        {
+            string text = (box.Text ?? "").Trim().Replace(',', '.');
+            if (text.Length == 0) return 0;
+            if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float value) ||
+                !float.IsFinite(value)) throw new FormatException();
+            return value;
+        }
+
+        _move.Click += (_, _) =>
+        {
+            if (_document == null || _tree.SelectedNode?.Content is not Entry { Kind: Kind.Mesh } entry) return;
+            try
+            {
+                if (_document.Translate(entry.Id, new Vector3(Number(x), Number(y), Number(z))))
+                    RevealMove(entry.Id);
+                else _editStatus.Text = "No movement";
+            }
+            catch (Exception ex) when (ex is FormatException or ArgumentOutOfRangeException)
+            {
+                _editStatus.Text = "Enter finite X, Y and Z values";
+            }
+        };
+        _undo.Click += (_, _) => RevealMove(_document?.Undo());
+        _redo.Click += (_, _) => RevealMove(_document?.Redo());
+        _export.Click += async (_, _) =>
+        {
+            if (_document is not { HasEdits: true } document) return;
+            try
+            {
+                if (download != null)
+                {
+                    download("Edited.mdx", document.ExportGeometry());
+                    _editStatus.Text = "Download requested · vertices only";
+                    return;
+                }
+                string? path = nativePicker != null ? nativePicker("export") :
+                    await FileDialog.SaveFileAsync(this, new FileDialogOptions
+                    {
+                        Title = "Export vertices to a new MDX file",
+                        FileName = "Edited.mdx", Filters = [new FileFilter("Warcraft III model", "mdx")]
+                    });
+                if (string.IsNullOrWhiteSpace(path)) return;
+                if (!path.EndsWith(".mdx", StringComparison.OrdinalIgnoreCase)) path += ".mdx";
+                document.WriteNewFile(path);
+                _editStatus.Text = "Copy exported · vertices only";
+            }
+            catch (Exception ex) { await MessageBox.ShowAsync(this, ex.Message); }
+        };
+        UpdateEditBar();
+        return new StackPanel
+        {
+            Docking = Dock.Top, Orientation = Orientation.Horizontal, Spacing = 6,
+            Children =
+            {
+                new Label { Text = "X" }, x, new Label { Text = "Y" }, y, new Label { Text = "Z" }, z,
+                _move, _undo, _redo, _export, _editStatus
+            }
+        };
+    }
+}

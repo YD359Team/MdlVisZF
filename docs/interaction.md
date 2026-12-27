@@ -37,3 +37,11 @@ These contracts are proposals. The README tracks implemented behavior.
 ## Texture inspection
 
 [War3 Model Editor](https://www.hiveworkshop.com/threads/war3-model-editor.62876/) inspired the texture and material workflow. Keep both in the same viewport. A texture entry filters geosets by static material links. Preserve the current camera and detail level. Let users return to all geosets in one action. Verify this with the demo, including a switch to a level without a matching mesh.
+
+## Geometry editing preview
+
+The movement bar applies a relative translation to one geoset. Preserve original
+document bounds during moves, picking and undo so the camera stays stable. An
+export is a separate geometry copy. Keep original bytes and the history intact.
+Test a decimal comma, a rejected invalid input, a move followed by undo and redo,
+then export and reopen. Explicitly check the other geosets have not moved.

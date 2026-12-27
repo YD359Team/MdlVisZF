@@ -29,7 +29,7 @@ internal sealed partial class InspectorForm : Form
     private readonly Label _resource = new() { Docking = Dock.Top };
     private HashSet<uint>? _filter;
 
-    public InspectorForm(string? initialPath, Func<string, string?>? nativePicker = null)
+    public InspectorForm(string? initialPath, Func<string, string?>? nativePicker = null, Action<string, byte[]>? download = null)
     {
         Title = "MdlVisZF  •  MDX inspector";
         Size = new Size(1140, 760);
@@ -40,6 +40,7 @@ internal sealed partial class InspectorForm : Form
         {
             try
             {
+                if (!await MayReplaceAsync()) return;
                 if (nativePicker != null)
                 {
                     if (nativePicker("mdx") is { } path) LoadModel(path);
@@ -117,7 +118,7 @@ internal sealed partial class InspectorForm : Form
         else if (initialPath != null)
         {
             var demo = new Button { Text = "Reload demo" };
-            demo.Click += (_, _) => LoadModel(initialPath);
+            demo.Click += async (_, _) => { if (await MayReplaceAsync()) LoadModel(initialPath); };
             navigation.Children.Add(demo);
         }
         var details = new StackPanel
@@ -144,10 +145,11 @@ internal sealed partial class InspectorForm : Form
             node.ExpandAncestors();
             _tree.SelectedNode = node;
         };
+        var editing = BuildEditBar(nativePicker, download);
         Content = new DockPanel
         {
             Padding = new(12),
-            Children = { open, _summary, navigation, _stats, _resource, host }
+            Children = { open, _summary, navigation, editing, _stats, _resource, host }
         };
         if (!string.IsNullOrWhiteSpace(initialPath)) LoadModel(initialPath);
     }
@@ -155,6 +157,7 @@ internal sealed partial class InspectorForm : Form
     private void LoadModel(string path, Stream? input = null)
     {
         Title = "MdlVisZF  •  MDX inspector";
+        _document = null;
         _meshes = [];
         _levels = [];
         _level = 0;
@@ -179,7 +182,9 @@ internal sealed partial class InspectorForm : Form
             ShowPage(0);
             try
             {
-                _meshes = MdxGeometry.Read(file, _index);
+                if (file.Length <= ModelDocument.MaxEditBytes)
+                    _document = new ModelDocument(file);
+                _meshes = _document?.Meshes ?? MdxGeometry.Read(file, _index);
                 _levels = _meshes.Select(m => m.LevelOfDetail).Where(l => l >= 0).Distinct().Order().ToArray();
                 _level = 0;
                 RefreshView(reset: true);
@@ -202,6 +207,7 @@ internal sealed partial class InspectorForm : Form
             _summary.Text = ex.Message;
         }
         PopulateTree();
+        UpdateEditBar();
     }
 
     private void RefreshView(bool reset = false)
@@ -209,7 +215,7 @@ internal sealed partial class InspectorForm : Form
         int lod = _levels.Length == 0 ? -1 : _levels[_level];
         var visible = _meshes.Where(m => m.LevelOfDetail < 0 || m.LevelOfDetail == lod)
             .Where(m => m.Indices.Length > 0 && (_filter == null || _filter.Contains(m.MaterialId))).ToArray();
-        _view.SetMeshes(visible, _meshes, reset);
+        _view.SetMeshes(visible, _meshes, reset, _document);
         string level = lod < 0 ? "" : $"LOD {lod}   •   ";
         _stats.Text = visible.Length == 0 ? "No triangles at this level." :
             $"{level}{visible.Length} geosets   •   {visible.Sum(m => m.Positions.Length):N0} vertices   •   " +

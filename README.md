@@ -50,6 +50,22 @@ and a **Chunks** tab. Drag a splitter to resize a panel or move a tab to rearran
 - Expand **Materials** and choose M1 to isolate its users on the current level.
   Click empty space or **Show all** to clear the selection and filter.
 
+### Move a geoset and export a copy
+
+Select G0, enter 0.25 in X and click **Move**. Values are relative to the current
+position in model units. Dots and decimal commas work. One move is one undo step.
+**Undo** and **Redo** follow the affected mesh across detail levels. The camera
+keeps the original framing, so large translations can move geometry off screen.
+
+**Export MDX copy** creates a new file on desktop or a download in the browser.
+Export before closing the window or refreshing the page. Reopening a file starts a
+new history. Files larger than 64 MiB remain viewable without editing.
+
+**Experimental geometry export** changes only VRTX coordinates of translated
+geosets. Bounds, collision shapes, skeleton, animation and other LODs stay unchanged.
+This can cause culling or animation mismatches in game. The exported bytes are
+reparsed before writing. Only synthetic files have been tested.
+
 ### Inspect texture references
 
 Expand **Textures** in the Outliner and choose **T0** to isolate the left crystal at LOD 0.
@@ -72,7 +88,7 @@ Only synthetic files have been tested so far.
 The inspector checks the MDLX signature, chunk boundaries and a single four-byte VERS.
 It accepts unknown version numbers and repeated opaque chunks. A successful scan says
 nothing about the validity of geometry, animation or materials. Shaded rendering, MDL text import,
-editing and saving are pending.
+topology editing and animation editing are pending.
 
 ## Checks
 

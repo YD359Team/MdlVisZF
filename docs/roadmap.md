@@ -16,7 +16,7 @@ These are static observations. The original executable has not been tested.
 Follow the [interaction design guide](interaction.md) when evaluating editor workflows.
 
 1. **0.1.0 inspector**. Index MDX blocks and show diagnostics. Static GEOS wireframes, picking, camera navigation and docked inspection of geosets, materials and textures are available. Next decode MODL and SEQS and test real Classic and Reforged files locally.
-2. **Editing**. Introduce model documents, vertex and face selection, transform commands and undo/redo. Validate references before saving. Preserve unknown block payloads byte for byte or block the write.
+2. **Editing**. Document history, geoset translations and VRTX copy export are available. Next add vertex and face selection, rotation, scaling and bounds updates. Validate references before saving. Preserve unknown block payloads byte for byte or block the write.
 3. **Formats**. Add MDL parsing and version-specific readers for skin weights, tangents, materials and bind poses. Track import, display, editing and export separately per version. Check repeated TEXS chunks and duplicate names.
 4. **Animation and UVs**. Compare workflows with objedut.pas, unTex.pas and mdlDraw.pas. Use Blender as a reference for selection and transforms. Evaluate shortcuts against animation and UV editing tasks.
 5. **C# extensions**. The prototype accepts a trusted analyzer DLL receiving a read-only chunk index. Extend the contract to typed model data. Keep UI types out of the contract. Route edits through the same command history as built-in tools. Loading a DLL executes code with the user's permissions.

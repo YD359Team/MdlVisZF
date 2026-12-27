@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Buffers.Binary;
 using System.Text;
 using MdlVisZF.Core;
@@ -112,10 +113,52 @@ internal static class GeometryChecks
         return MdxGeometry.Read(file, MdxIndex.Read(file));
     }
 
+    private static void CheckEdits(uint version)
+    {
+        byte[] bytes = [.. Fixture(version), .. "UNKN"u8, 3, 0, 0, 0, 7, 8, 9];
+        using var input = new MemoryStream(bytes, writable: false);
+        var model = new ModelDocument(input);
+        var original = model.Meshes[0].Positions.Span;
+        var delta = new Vector3(0.25f, 0, -0.75f);
+        if (!model.Translate(0, delta) || !model.HasEdits || !model.CanUndo || model.CanRedo)
+            throw new Exception("Move history missing.");
+        var copy = model.ExportGeometry();
+        var meshes = Parse(copy);
+        for (int i = 0; i < original.Length; i++)
+            if (meshes[0].Positions.Span[i] != original[i] + delta) throw new Exception("Move lost.");
+        int start = bytes.AsSpan().IndexOf("VRTX"u8) + 8;
+        for (int i = 0; i < bytes.Length; i++)
+            if ((i < start || i >= start + original.Length * 12 || (i - start) % 12 is >= 4 and < 8) &&
+                bytes[i] != copy[i]) throw new Exception($"Unrelated byte changed at {i}.");
+        if (model.Undo() != 0 || model.HasEdits || !model.ExportGeometry().SequenceEqual(bytes))
+            throw new Exception("Undo failed to restore original bytes.");
+        if (model.Translate(0, Vector3.Zero) || model.Redo() != 0 || !copy.SequenceEqual(model.ExportGeometry()))
+            throw new Exception("Redo failed.");
+        model.Undo();
+        model.Translate(1, Vector3.UnitZ);
+        if (model.CanRedo || model.Offset(model.Meshes[0]) != Vector3.Zero)
+            throw new Exception("History leaked between meshes.");
+        try { model.Translate(1, new Vector3(float.NaN)); throw new Exception("Accepted NaN."); }
+        catch (ArgumentOutOfRangeException) { }
+        var temp = Directory.CreateTempSubdirectory();
+        try
+        {
+            string path = Path.Combine(temp.FullName, "copy.mdx");
+            model.WriteNewFile(path);
+            model.Undo();
+            try { model.WriteNewFile(path); throw new Exception("Replaced an existing file."); }
+            catch (IOException) { }
+            if (temp.GetFiles().Length != 1 || File.ReadAllBytes(path).SequenceEqual(bytes))
+                throw new Exception("Failed export corrupted the previous copy.");
+        }
+        finally { temp.Delete(true); }
+    }
+
     public static void Run(string? output)
     {
         foreach (uint version in new uint[] { 800, 900, 1000, 1100 })
         {
+            CheckEdits(version);
             using var sample = new MemoryStream(Fixture(version));
             var assets = ModelAssets.Read(sample, MdxIndex.Read(sample));
             if (assets.Warning != null || assets.Textures.Count != 2 || assets.MaterialCount != 2 ||
@@ -158,6 +201,6 @@ internal static class GeometryChecks
         }
         Console.WriteLine("Texture and material checks passed.");
         if (output != null) File.WriteAllBytes(output, data);
-        Console.WriteLine("GEOS checks passed.");
+        Console.WriteLine("GEOS and editing checks passed.");
     }
 }

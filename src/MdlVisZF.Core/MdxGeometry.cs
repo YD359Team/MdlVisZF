@@ -4,7 +4,10 @@ using System.Text;
 namespace MdlVisZF.Core;
 
 public sealed record Geoset(ReadOnlyMemory<Vector3> Positions, ReadOnlyMemory<ushort> Indices,
-    uint MaterialId, int LevelOfDetail);
+    uint MaterialId, int LevelOfDetail)
+{
+    internal long PositionOffset { get; init; }
+}
 
 /// <summary>Reads static triangles only. Animation, skinning and UV payloads stay in the file.</summary>
 public static class MdxGeometry
@@ -56,6 +59,7 @@ public static class MdxGeometry
                 }
 
                 int vertices = Count("VRTX", 12, remainingVertices);
+                long positionOffset = source.Position;
                 remainingVertices -= vertices;
                 var positions = new Vector3[vertices];
                 for (int i = 0; i < vertices; i++)
@@ -96,7 +100,7 @@ public static class MdxGeometry
                 uint material = reader.ReadUInt32();
                 source.Position += 8;
                 int lod = index.Version > 800 ? reader.ReadInt32() : -1;
-                meshes.Add(new(positions, indices, material, lod));
+                meshes.Add(new(positions, indices, material, lod) { PositionOffset = positionOffset });
                 source.Position = limit;
             }
         }

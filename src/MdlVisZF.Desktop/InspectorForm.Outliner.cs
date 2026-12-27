@@ -66,6 +66,7 @@ internal sealed partial class InspectorForm
     private void Inspect(Entry? entry)
     {
         void Row(string text) => _properties.Children.Add(new Label { Text = text });
+        UpdateEditBar();
         _properties.Children.Clear();
         _view.Highlight(null);
         bool rebuild = _filter != null;
@@ -91,6 +92,11 @@ internal sealed partial class InspectorForm
                 _level = level;
             }
             _view.Highlight(mesh);
+            if (_document != null)
+            {
+                var offset = _document.Offset(mesh);
+                Row($"Offset   X {offset.X:G6}   Y {offset.Y:G6}   Z {offset.Z:G6}");
+            }
             Row($"{mesh.Positions.Length:N0} vertices    {mesh.Indices.Length / 3:N0} triangles");
             if (mesh.MaterialId >= _assets.MaterialCount) Row("Material reference unresolved");
             links = links.Where(u => u.Material == mesh.MaterialId);

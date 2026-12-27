@@ -42,7 +42,7 @@ internal sealed class WireView : InteractiveControl
 
     private readonly OrbitCamera _camera = new();
 
-    public void SetMeshes(Geoset[] meshes, IReadOnlyList<Geoset> document, bool reset)
+    public void SetMeshes(Geoset[] meshes, IReadOnlyList<Geoset> document, bool reset, ModelDocument? edits = null)
     {
         _meshes.Clear();
         if (reset) ResetCamera();
@@ -65,9 +65,10 @@ internal sealed class WireView : InteractiveControl
         foreach (var mesh in meshes)
         {
             var points = mesh.Positions.ToArray();
+            var offset = edits?.Offset(mesh) ?? Vector3.Zero;
             for (int i = 0; i < points.Length; i++)
             {
-                var p = points[i];
+                var p = points[i] + offset;
                 points[i] = new((float)((p.X - x) / radius), (float)((p.Y - y) / radius), (float)((p.Z - z) / radius));
             }
             _meshes.Add((mesh, points, new Point[points.Length], mesh.Indices));
