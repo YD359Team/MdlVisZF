@@ -52,4 +52,4 @@ dotnet build src/MdlVisZF.Mac -c Release -t:Run
 
 Use the Pointer button to navigate with a trackpad. The host uses AppKit's file picker.
 This development build has no Developer ID signing or notarization. If your Mac blocks
-the downloaded app, build it from source. CI targets Apple Silicon.
+the downloaded app, build it from source. CI checks both binary architectures and runs the app on Intel.

@@ -12,7 +12,7 @@ Each build includes GeometryDemo.mdx. See [Build and run](docs/platforms.md) for
 | --- | --- |
 | Windows x64 | Extract the ZIP and start MdlVisZF.Desktop.exe |
 | Linux x64 | Extract the inner tar.gz and run `./MdlVisZF.Linux` |
-| macOS 15+ (Apple Silicon, experimental) | Unpack the inner archive and open MdlVisZF.app |
+| macOS 15+ (Intel and Apple Silicon, experimental) | Unpack the inner archive and open MdlVisZF.app |
 | Browser (WebAssembly) | Serve the extracted files over HTTP and open index.html |
 
 ## Inspect an MDX file

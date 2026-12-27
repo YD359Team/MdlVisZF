@@ -100,7 +100,7 @@ jobs:
           name: MdlVisZF-browser
           path: preview/wwwroot/
   mac:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -125,6 +125,7 @@ jobs:
           dotnet workload install macos ios --skip-manifest-update
           dotnet build src/MdlVisZF.Mac -c Release
           app=$(find src/MdlVisZF.Mac/bin/Release -name '*.app' -type d | head -1)
+          lipo -verify_arch x86_64 arm64 "$app/Contents/MacOS/MdlVisZF.Mac"
           MDLVIS_SMOKE=1 "$app/Contents/MacOS/MdlVisZF.Mac" "$PWD/GeometryDemo.mdx" > smoke.log 2>&1 &
           pid=$!
           for i in {1..40}; do
@@ -140,5 +141,5 @@ jobs:
           ditto -c -k --keepParent preview MdlVisZF-mac.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: MdlVisZF-mac-arm64
+          name: MdlVisZF-mac-universal
           path: MdlVisZF-mac.zip
