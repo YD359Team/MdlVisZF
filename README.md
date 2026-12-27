@@ -81,8 +81,8 @@ to 32 MiB, 4096 per side and 4 megapixels, with 64 MiB decoded per document.
 This preview uses UV0, the first layer and slot zero, nearest filtering and alpha
 cutout. It does not resolve game archives, JPEG BLPs, animated materials or PBR.
 The demo includes synthetic BLPs in private ZFTX chunks for offline testing.
-**View: Textured** switches to wireframe. Missing images, absent UVs and excessive
-overdraw fall back to wireframe. Reload to discard image overrides. Export never
+Cycle **View: Textured → Solid → Wire**. Missing images or UVs use flat shading
+with a camera-relative light. Excessive overdraw falls back to wireframe. Reload to discard image overrides. Export never
 writes preview overrides or changes texture paths.
 
 The preview reads static triangle lists in GEOS for versions 800, 900, 1000 and 1100.

@@ -18,7 +18,7 @@ internal sealed partial class InspectorForm
     private readonly Dictionary<Geoset, TreeNode> _meshNodes = new(ReferenceEqualityComparer.Instance);
     private readonly StackPanel _properties = new()
     {
-        Padding = new(12), Spacing = 5, Orientation = Orientation.Vertical
+        OverflowY = Overflow.Auto, Padding = new(10), Spacing = 7, Orientation = Orientation.Vertical
     };
 
     private static string Clean(string value) =>
@@ -65,24 +65,28 @@ internal sealed partial class InspectorForm
 
     private void Inspect(Entry? entry)
     {
-        void Row(string text) => _properties.Children.Add(new Label { Text = text });
+        void Row(string text) => _properties.Children.Add(new Label { Text = text, HorizontalContentAlign = HorizontalContentAlignment.Left, TextTrimming = TextTrimming.CharacterEllipsis });
         UpdateEditBar();
         _properties.Children.Clear();
         int target = TextureTarget(entry);
-        _loadTexture.IsEnabled = target >= 0;
+        _loadTexture.IsVisible = _loadTexture.IsEnabled = target >= 0;
+        _resource.IsVisible = entry?.Kind == Kind.Texture || _assets?.Warning != null;
         _view.Highlight(null);
         bool rebuild = _filter != null;
         _filter = null;
         _resource.Text = _assets?.Warning ?? "";
         if (entry == null || _assets == null)
         {
-            Row("Select a geoset, material or texture.");
+            Row("Select a mesh in the viewport to edit.");
+            Row("Middle drag    Orbit");
+            Row("Shift + middle drag    Pan");
+            Row("Wheel    Zoom to cursor");
             if (rebuild && _meshes.Count > 0) RefreshView();
             return;
         }
 
         Row(entry.Caption);
-        if (entry.Kind == Kind.Mesh && _meshes[entry.Id].UV.IsEmpty) Row("No UVs · wireframe only");
+        if (entry.Kind == Kind.Mesh && _meshes[entry.Id].UV.IsEmpty) Row("No UVs · solid preview");
         else if (target >= 0) Row(_images.TryGetValue(target, out var image)
             ? $"T{target}   {image.Width} × {image.Height}   ·   preview only" : $"T{target} missing · Load texture…");
         int id = entry.Id;

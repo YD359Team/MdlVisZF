@@ -8,15 +8,18 @@ namespace MdlVisZF.Desktop;
 
 internal sealed partial class WireView
 {
-    public bool Textured { get; private set; } = true;
+    public enum Shading { Textured, Solid, Wire }
+    public Shading Mode { get; private set; }
     private readonly Dictionary<uint, (PreviewTexture Image, uint Flags)> _materials = [];
     private readonly HashSet<Geoset> _drawn = new(ReferenceEqualityComparer.Instance);
     private Image? _surface;
     private (float Width, float Height, float Scale, float X, float Y, Matrix4x4 Rotation) _frame;
 
-    public void ToggleTextures()
+    public void SetMode(Shading mode)
     {
-        Textured = !Textured;
+        if (mode == Mode) return;
+        Mode = mode;
+        _surface = null;
         InvalidateVisual();
     }
 
@@ -39,7 +42,6 @@ internal sealed partial class WireView
     // framebuffer and overdraw so very large files can fall back to the wire view.
     private void PaintTextures(Graphics g, Rectangle rect, Matrix4x4 rotation, float scale, float cx, float cy)
     {
-        if (_materials.Count == 0) return;
         var frame = (rect.Width, rect.Height, scale, cx, cy, rotation);
         if (_surface == null || frame != _frame)
         {
@@ -53,7 +55,8 @@ internal sealed partial class WireView
             int budget = 16_000_000;
             foreach (var (mesh, points, _, indices) in _meshes)
             {
-                if (mesh.UV.Length == 0 || !_materials.TryGetValue(mesh.MaterialId, out var material)) continue;
+                _materials.TryGetValue(mesh.MaterialId, out var material);
+                var texture = Mode == Shading.Textured && !mesh.UV.IsEmpty ? material.Image : null;
                 var projected = new Vector3[points.Length];
                 for (int i = 0; i < points.Length; i++)
                 {
@@ -66,8 +69,19 @@ internal sealed partial class WireView
                 for (int i = 0; i < faces.Length; i += 3)
                 {
                     int a = faces[i], b = faces[i + 1], c = faces[i + 2];
-                    Raster(projected[a], projected[b], projected[c], uv[a], uv[b], uv[c],
-                        material.Image, material.Flags, w, h, pixels, depth, ref budget);
+                    byte shade = 0;
+                    if (texture == null)
+                    {
+                        var normal = Vector3.Cross(points[b] - points[a], points[c] - points[a]);
+                        if (normal.LengthSquared() == 0) continue;
+                        normal = Vector3.TransformNormal(Vector3.Normalize(normal), rotation);
+                        if (normal.Y > 0) normal = -normal;
+                        float light = -.42f * normal.X - .62f * normal.Y + .65f * normal.Z;
+                        shade = (byte)(72 + 139 * Math.Clamp(light, 0, 1));
+                    }
+                    Raster(projected[a], projected[b], projected[c],
+                        uv.IsEmpty ? default : uv[a], uv.IsEmpty ? default : uv[b], uv.IsEmpty ? default : uv[c],
+                        texture, material.Flags, shade, w, h, pixels, depth, ref budget);
                     if (budget < 0) break;
                 }
                 if (budget < 0)
@@ -90,7 +104,7 @@ internal sealed partial class WireView
     }
 
     private static void Raster(Vector3 a, Vector3 b, Vector3 c, Vector2 ta, Vector2 tb, Vector2 tc,
-        PreviewTexture texture, uint flags, int w, int h, byte[] pixels, float[] depth, ref int budget)
+        PreviewTexture? texture, uint flags, byte shade, int w, int h, byte[] pixels, float[] depth, ref int budget)
     {
         Vector3 ab = b - a, ac = c - a;
         float det = ab.X * ac.Y - ab.Y * ac.X;
@@ -101,7 +115,7 @@ internal sealed partial class WireView
         int bottom = (int)Math.Clamp(Math.Max(a.Y, Math.Max(b.Y, c.Y)), 0, h - 1);
         budget -= (right - left + 1) * (bottom - top + 1);
         if (budget < 0) return;
-        var source = texture.Pixels.Span;
+        var source = texture == null ? ReadOnlySpan<byte>.Empty : texture.Pixels.Span;
         for (int y = top; y <= bottom; y++)
             for (int x = left; x <= right; x++)
             {
@@ -112,6 +126,15 @@ internal sealed partial class WireView
                 int p = y * w + x;
                 float z = a.Z + u * ab.Z + v * ac.Z;
                 if (z >= depth[p]) continue;
+                if (texture == null)
+                {
+                    depth[p] = z;
+                    pixels[p * 4] = shade;
+                    pixels[p * 4 + 1] = (byte)(shade + 10);
+                    pixels[p * 4 + 2] = (byte)(shade + 22);
+                    pixels[p * 4 + 3] = 255;
+                    continue;
+                }
                 var uv = ta * (1 - u - v) + tb * u + tc * v;
                 if (!float.IsFinite(uv.X) || !float.IsFinite(uv.Y)) continue;
                 int tx = Texel(uv.X, texture.Width, (flags & 1) != 0);

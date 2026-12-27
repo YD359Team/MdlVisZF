@@ -41,7 +41,7 @@ public sealed class EditorDelegate : NSApplicationDelegate
         var path = Environment.GetCommandLineArgs().Skip(1).FirstOrDefault(p => p.EndsWith(".mdx", StringComparison.OrdinalIgnoreCase));
         bool smoke = Environment.GetEnvironmentVariable("MDLVIS_SMOKE") == "1";
         if (smoke) path = Environment.GetEnvironmentVariable("MDLVIS_DEMO");
-        _app = new App(_platform) { MainForm = new InspectorForm(path, Pick) };
+        _app = new App(_platform) { StartupTheme = InspectorForm.EditorTheme, MainForm = new InspectorForm(path, Pick) };
         var inspector = _app.MainForm;
         _window = new NSWindow(new CGRect(100, 100, 1140, 760),
             NSWindowStyle.Titled | NSWindowStyle.Closable | NSWindowStyle.Resizable | NSWindowStyle.Miniaturizable,

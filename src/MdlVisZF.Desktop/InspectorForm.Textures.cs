@@ -49,8 +49,13 @@ internal sealed partial class InspectorForm
         _loadTexture.IsEnabled = false;
         _mode.Click += (_, _) =>
         {
-            _view.ToggleTextures();
-            _mode.Text = _view.Textured ? "View: Textured" : "View: Wire";
+            _view.SetMode(_view.Mode switch
+            {
+                WireView.Shading.Textured => WireView.Shading.Solid,
+                WireView.Shading.Solid => WireView.Shading.Wire,
+                _ => WireView.Shading.Textured
+            });
+            _mode.Text = $"View: {_view.Mode}";
         };
         _loadTexture.Click += async (_, _) =>
         {
@@ -82,7 +87,7 @@ internal sealed partial class InspectorForm
                     texture.Pixels.Length > 64 * 1024 * 1024)
                     throw new InvalidDataException("Texture preview budget exceeded (64 MiB).");
                 _images[id] = texture;
-                if (!_view.Textured) _view.ToggleTextures();
+                _view.SetMode(WireView.Shading.Textured);
                 _mode.Text = "View: Textured";
                 _view.Bind(_assets, _images);
                 Inspect(_tree.SelectedNode?.Content as Entry);

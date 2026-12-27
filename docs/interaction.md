@@ -53,3 +53,11 @@ or history. Select G0 and load a local DDS to replace the displayed T0 across
 both LODs. G1 should keep its amber color. Cancel another file picker and check
 the override survives. Reload to restore the demo. Keep external files opt-in
 so a model path never grants access to the local filesystem.
+
+## Compact workspace
+
+Keep file actions and history in the header and statistics in the footer.
+Selecting a mesh reveals relative X/Y/Z and Move in Properties, keeping the
+viewport and projection fixed. Load texture appears with eligible selections.
+Check the three shading modes without losing selection. Open a file without
+embedded images and confirm its silhouette is visible before loading textures.

@@ -90,7 +90,7 @@ internal sealed partial class WireView : InteractiveControl
         if (rect.Width <= 0 || rect.Height <= 0) return;
         g.Save();
         g.ClipRect(rect);
-        g.FillRectangle(rect, new Color(20, 27, 40));
+        g.FillRectangle(rect, new Color(23, 27, 34));
         float cx = rect.Width / 2f, cy = rect.Height / 2f;
         float scale = Math.Min(cx, cy) * 0.93f * _camera.Zoom;
         cx += _camera.Offset.X;
@@ -101,21 +101,21 @@ internal sealed partial class WireView : InteractiveControl
             var v = Vector3.Transform(p, rotation);
             return new(cx + v.X * scale, cy - v.Z * scale);
         }
-        var grid = new Color(43, 55, 72);
+        var grid = new Color(40, 46, 56);
         for (int i = -10; i <= 10; i++)
         {
             float t = i / 10f;
             g.DrawLine(Project(new(t, -1, 0)), Project(new(t, 1, 0)), grid, 1);
             g.DrawLine(Project(new(-1, t, 0)), Project(new(1, t, 0)), grid, 1);
         }
-        if (Textured) PaintTextures(g, rect, rotation, scale, cx, cy);
+        if (Mode != Shading.Wire) PaintTextures(g, rect, rotation, scale, cx, cy);
         int group = 0;
         foreach (var (mesh, points, screen, indices) in _meshes)
         {
             bool selected = ReferenceEquals(mesh, _selection);
             Color color = _selection == null ? Palette[group++ % Palette.Length] :
                 selected ? new Color(255, 194, 75) : new Color(100, 127, 156);
-            if (Textured && !selected && _drawn.Contains(mesh)) continue;
+            if (Mode != Shading.Wire && !selected && _drawn.Contains(mesh)) continue;
             float width = selected ? 2 : 1;
             for (int i = 0; i < points.Length; i++) screen[i] = Project(points[i]);
             var faces = indices.Span;

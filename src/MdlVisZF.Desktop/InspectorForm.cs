@@ -13,7 +13,10 @@ namespace MdlVisZF.Desktop;
 
 internal sealed partial class InspectorForm : Form
 {
-    private readonly Label _summary = new() { Text = "Select a binary Warcraft III model.", Docking = Dock.Top };
+    internal static ZeppelinForms.Theming.Theme EditorTheme =>
+        ZeppelinForms.Theming.Themes.FluentDark.WithAccent(new Color(63, 196, 185));
+
+    private readonly Label _summary = new() { Text = "Open a Warcraft III model", TextTrimming = TextTrimming.CharacterEllipsis, HorizontalContentAlign = HorizontalContentAlignment.Left };
     private readonly StackPanel _rows = new() { Orientation = Orientation.Vertical, Spacing = 4 };
     private readonly Label _page = new() { Docking = Dock.Top };
     private MdxIndex? _index;
@@ -21,7 +24,7 @@ internal sealed partial class InspectorForm : Form
     private const int PageSize = 10;
 
     private readonly WireView _view = new();
-    private readonly Label _stats = new() { Docking = Dock.Top };
+    private readonly Label _stats = new() { HorizontalContentAlign = HorizontalContentAlignment.Left, TextColor = new(164, 180, 198) };
     private IReadOnlyList<Geoset> _meshes = [];
     private int[] _levels = [];
     private int _level;
@@ -33,7 +36,7 @@ internal sealed partial class InspectorForm : Form
     {
         Title = "MdlVisZF  •  MDX inspector";
         Size = new Size(1140, 760);
-        var open = new PrimaryButton { Text = "Open MDX…", Docking = Dock.Top };
+        var open = new PrimaryButton { Text = "Open MDX…" };
         var previous = new Button { Text = "Previous" };
         var next = new Button { Text = "Next" };
         open.Click += async (_, _) =>
@@ -59,7 +62,7 @@ internal sealed partial class InspectorForm : Form
                 await MessageBox.ShowAsync(this, ex.Message);
             }
         };
-        var analyze = new Button { Text = "Run trusted analyzer DLL…" };
+        var analyze = new Button { Text = "Analyzer DLL…" };
         analyze.Click += async (_, _) =>
         {
             if (_index is not { } model)
@@ -112,15 +115,21 @@ internal sealed partial class InspectorForm : Form
         SetupTextures(nativePicker);
         var navigation = new StackPanel
         {
-            Orientation = Orientation.Horizontal, Spacing = 8, Docking = Dock.Top,
-            Children = { tool, minus, plus, reset, lod, clear, _mode, _loadTexture }
+            Orientation = Orientation.Horizontal, Spacing = 4, Docking = Dock.Top,
+            Padding = new(6, 4), OverflowX = Overflow.Auto,
+            Children = { tool, minus, plus, reset, lod, clear, _mode }
         };
-        if (!OperatingSystem.IsBrowser()) navigation.Children.Add(analyze);
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 4, Docking = Dock.Right,
+            Children = { _undo, _redo, _export }
+        };
+        if (!OperatingSystem.IsBrowser()) actions.Children.Add(analyze);
         else if (initialPath != null)
         {
             var demo = new Button { Text = "Reload demo" };
             demo.Click += async (_, _) => { if (await MayReplaceAsync()) LoadModel(initialPath); };
-            navigation.Children.Add(demo);
+            actions.Children.Add(demo);
         }
         var details = new StackPanel
         {
@@ -128,12 +137,19 @@ internal sealed partial class InspectorForm : Form
             Children = { new StackPanel { Orientation = Orientation.Horizontal, Children = { previous, next } }, _page, _rows }
         };
         var host = new DockHost();
-        var viewport = new DockItem("viewport", "3D View", _view) { CanClose = false };
+        var scene = new DockPanel { Children = { navigation, _view } };
+        var viewport = new DockItem("viewport", "3D View", scene) { CanClose = false };
         var outline = new DockItem("outline", "Outliner", _tree) { CanClose = false };
-        var properties = new DockItem("properties", "Properties", _properties) { CanClose = false };
+        SetupEditing(nativePicker, download);
+        _loadTexture.Docking = Dock.Top;
+        _loadTexture.Margin = new(8, 4);
+        _resource.Margin = new(8, 2);
+        _resource.TextTrimming = TextTrimming.CharacterEllipsis;
+        var inspector = new DockPanel { Children = { _transform, _loadTexture, _resource, _properties } };
+        var properties = new DockItem("properties", "Properties", inspector) { CanClose = false };
         var chunks = new DockItem("chunks", "Chunks", details) { CanClose = false };
         host.DockTo(viewport);
-        host.DockTo(outline, DockPosition.Right, size: 0.31f);
+        host.DockTo(outline, DockPosition.Right, size: 0.275f);
         host.DockTo(properties, DockPosition.Bottom, outline, 0.42f);
         host.DockTo(chunks, DockPosition.Tabbed, outline);
         host.Show(outline);
@@ -146,11 +162,26 @@ internal sealed partial class InspectorForm : Form
             node.ExpandAncestors();
             _tree.SelectedNode = node;
         };
-        var editing = BuildEditBar(nativePicker, download);
+        var brand = new Label
+        {
+            Text = "MdlVisZF", TextColor = new(103, 226, 206), Docking = Dock.Left,
+            Margin = new(4, 0, 14, 0)
+        };
+        open.Docking = Dock.Left;
+        _summary.Margin = new(12, 0);
+        var header = new DockPanel
+        {
+            Docking = Dock.Top, Padding = new(8, 6), Background = new(32, 37, 45),
+            Children = { brand, open, actions, _summary }
+        };
+        var footer = new DockPanel
+        {
+            Docking = Dock.Bottom, Padding = new(10, 5), Background = new(32, 37, 45),
+            Children = { _editStatus, _stats }
+        };
         Content = new DockPanel
         {
-            Padding = new(12),
-            Children = { open, _summary, navigation, editing, _stats, _resource, host }
+            Children = { header, footer, host }
         };
         if (!string.IsNullOrWhiteSpace(initialPath)) LoadModel(initialPath);
     }
@@ -172,6 +203,8 @@ internal sealed partial class InspectorForm : Form
         _meshNodes.Clear();
         _properties.Children.Clear();
         _assets = null;
+        _loadTexture.IsVisible = false;
+        _resource.IsVisible = false;
         _resource.Text = "";
         _stats.Text = "";
         try
@@ -182,7 +215,7 @@ internal sealed partial class InspectorForm : Form
             _assets = ModelAssets.Read(file, _index);
             ReadDemoTextures(file);
             _resource.Text = _assets.Warning ?? "";
-            _summary.Text = $"{Path.GetFileName(path)}    •    Version {_index.Version}    •    {_index.Chunks.Count} chunks";
+            _summary.Text = $"{Path.GetFileName(path)}     /     MDX {_index.Version}";
             ShowPage(0);
             try
             {
@@ -223,7 +256,7 @@ internal sealed partial class InspectorForm : Form
         string level = lod < 0 ? "" : $"LOD {lod}   •   ";
         _stats.Text = visible.Length == 0 ? "No triangles at this level." :
             $"{level}{visible.Length} geosets   •   {visible.Sum(m => m.Positions.Length):N0} vertices   •   " +
-            $"{visible.Sum(m => m.Indices.Length) / 3:N0} triangles     |     MMB orbit   ·   Shift + MMB pan   ·   Wheel zoom";
+            $"{visible.Sum(m => m.Indices.Length) / 3:N0} triangles";
     }
 
     private void ShowPage(int start)

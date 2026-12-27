@@ -15,7 +15,13 @@ internal sealed partial class InspectorForm
     private readonly Button _redo = new() { Text = "Redo" };
     private readonly Button _move = new() { Text = "Move" };
     private readonly Button _export = new() { Text = "Export MDX copy" };
-    private readonly Label _editStatus = new();
+    private readonly Label _editStatus = new() { Docking = Dock.Right, TextColor = new(149, 164, 184) };
+    private readonly StackPanel _transform = new()
+    {
+        Docking = Dock.Top, Orientation = Orientation.Horizontal, Spacing = 4,
+        CrossAxisAlignment = CrossAxisAlignment.Center, OverflowX = Overflow.Auto,
+        Margin = new(8, 6, 8, 4)
+    };
 
     private async Task<bool> MayReplaceAsync() => _document?.HasEdits != true ||
         await MessageBox.ConfirmAsync(this, "Discard the current changes and open another model?");
@@ -26,6 +32,7 @@ internal sealed partial class InspectorForm
         _redo.IsEnabled = _document?.CanRedo == true;
         _export.IsEnabled = _document?.HasEdits == true;
         _move.IsEnabled = _document != null && _tree.SelectedNode?.Content is Entry { Kind: Kind.Mesh };
+        _transform.IsVisible = _move.IsEnabled;
         _editStatus.Text = _document == null
             ? (_meshes.Count > 0 ? "Read only above 64 MiB" : "")
             : _document.HasEdits ? "Edited · vertices only, bounds unchanged" :
@@ -43,9 +50,9 @@ internal sealed partial class InspectorForm
         UpdateEditBar();
     }
 
-    private StackPanel BuildEditBar(Func<string, string?>? nativePicker, Action<string, byte[]>? download)
+    private void SetupEditing(Func<string, string?>? nativePicker, Action<string, byte[]>? download)
     {
-        static TextBox Axis() => new() { Text = "0", Width = 70 };
+        static TextBox Axis() => new() { Text = "0", Width = 54 };
         var x = Axis();
         var y = Axis();
         var z = Axis();
@@ -99,14 +106,14 @@ internal sealed partial class InspectorForm
             catch (Exception ex) { await MessageBox.ShowAsync(this, ex.Message); }
         };
         UpdateEditBar();
-        return new StackPanel
+        void AddAxis(string axis, TextBox input)
         {
-            Docking = Dock.Top, Orientation = Orientation.Horizontal, Spacing = 6,
-            Children =
-            {
-                new Label { Text = "X" }, x, new Label { Text = "Y" }, y, new Label { Text = "Z" }, z,
-                _move, _undo, _redo, _export, _editStatus
-            }
-        };
+            _transform.Children.Add(new Label { Text = axis });
+            _transform.Children.Add(input);
+        }
+        AddAxis("X", x);
+        AddAxis("Y", y);
+        AddAxis("Z", z);
+        _transform.Children.Add(_move);
     }
 }
