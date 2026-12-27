@@ -1,0 +1,93 @@
+name: Demo
+on:
+  workflow_run:
+    workflows: [CI]
+    branches: [DEV_0.1.0]
+    types: [completed]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/demo.yml]
+
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: mdlviszf-pages
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+      run: ${{ steps.resolve.outputs.run }}
+    steps:
+      - name: Locate a tested browser artifact at the development head
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/DEV_0.1.0" --jq .sha)
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$sha&event=push" --jq '[.workflow_runs[] | select(.name == "CI" and .head_branch == "DEV_0.1.0")][0].id')
+          echo "Checking $sha from $run"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '.jobs[] | [.name,.conclusion] | @tsv'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '.jobs[] | select(.name=="browser") | .conclusion')" = success
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: MdlVisZF-browser
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.resolve.outputs.run }}
+          path: site
+      - name: Validate static files
+        run: |
+          test "$(cat site/version.txt)" = "${{ steps.resolve.outputs.sha }}"
+          test -s site/index.html && test -s site/GeometryDemo.mdx && test -d site/_framework
+          test -z "$(find site -type l -print -quit)"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - uses: actions/deploy-pages@v4
+        id: deploy
+  verify:
+    needs: [prepare, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: MdlVisZF-browser
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.prepare.outputs.run }}
+          path: site
+      - run: |
+          cp site/GeometryDemo.mdx .
+          npm install --no-save playwright
+          npx playwright install chromium
+          url="https://yd359team.github.io/MdlVisZF/"
+          sha="${{ needs.prepare.outputs.sha }}"
+          for i in {1..24}; do
+            if [ "$(curl -fsSL "${url}version.txt?sha=$sha")" = "$sha" ]; then
+              node tools/browser-smoke.mjs "${url}?sha=$sha"
+              exit 0
+            fi
+            sleep 8
+          done
+          exit 1
