@@ -13,9 +13,9 @@ namespace MdlVisZF.Desktop;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
-        App app = new(new WindowsPlatform()) { MainForm = new InspectorForm() };
+        App app = new(new WindowsPlatform()) { MainForm = new InspectorForm(args.FirstOrDefault()) };
         app.Run();
     }
 }
@@ -35,7 +35,7 @@ internal sealed class InspectorForm : Form
     private int[] _levels = [];
     private int _level;
 
-    public InspectorForm()
+    public InspectorForm(string? initialPath)
     {
         Title = "MdlVisZF  •  MDX inspector";
         Size = new Size(1140, 760);
@@ -95,6 +95,7 @@ internal sealed class InspectorForm : Form
             Padding = new(20),
             Children = { open, _summary, navigation, _stats, details, _view }
         };
+        if (!string.IsNullOrWhiteSpace(initialPath)) LoadModel(initialPath);
     }
 
     private void OpenModel()
@@ -103,7 +104,12 @@ internal sealed class InspectorForm : Form
         {
             Title = "Inspect MDX", Filters = [new FileFilter("Warcraft III model", "mdx")]
         });
-        if (string.IsNullOrEmpty(path)) return;
+        if (!string.IsNullOrEmpty(path)) LoadModel(path);
+    }
+
+    private void LoadModel(string path)
+    {
+        Title = "MdlVisZF  •  MDX inspector";
         try
         {
             using var file = File.OpenRead(path);
@@ -116,13 +122,15 @@ internal sealed class InspectorForm : Form
                 _levels = _meshes.Select(m => m.LevelOfDetail).Where(l => l >= 0).Distinct().Order().ToArray();
                 _level = 0;
                 RefreshView();
+                if (_meshes.Any(m => m.Indices.Length > 0))
+                    Title = $"MdlVisZF  •  MDX inspector  •  {Path.GetFileName(path)}";
             }
             catch (InvalidDataException ex)
             {
                 _stats.Text = $"Index only  •  {ex.Message}";
             }
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException or InvalidDataException or UnauthorizedAccessException)
         {
             _index = null;
             _rows.Children.Clear();

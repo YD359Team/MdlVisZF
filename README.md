@@ -20,9 +20,26 @@ Choose **Open MDX** and select a binary model. The inspector shows the raw forma
 the number of top-level chunks and their payload offsets and sizes. Use Previous and Next
 to move through sets of ten. Opening a file never writes to disk.
 
+### Wireframe preview
+
+Try **Open MDX → GeometryDemo.mdx** from the preview ZIP. Drag with the left mouse
+button to orbit, scroll to zoom and use **Fit view** to reset. **Next LOD** cycles
+through the available detail levels. Unassigned geosets remain visible. You can
+also pass an MDX path as the first command-line argument.
+
+The synthetic demo contains two octahedra at LOD 0 and a tetrahedron at LOD 1.
+It tests the inspector only and lacks the materials and skeleton of a game model.
+
+The preview reads static triangle lists in GEOS for versions 800, 900, 1000 and 1100.
+It skips normals, skin weights and UVs. The orthographic grid is centered on the
+visible geometry. Colors distinguish successive geosets. The preview is limited
+to 4096 geosets, one million positions and three million indices per file.
+Files beyond these limits or with unsupported geometry remain available in index mode.
+Only synthetic files have been tested so far.
+
 The inspector checks the MDLX signature, chunk boundaries and a single four-byte VERS.
 It accepts unknown version numbers and repeated opaque chunks. A successful scan says
-nothing about the validity of geometry, animation or materials. Rendering, MDL text import,
+nothing about the validity of geometry, animation or materials. Shaded rendering, MDL text import,
 editing and saving are pending.
 
 ## Checks

@@ -49,7 +49,9 @@ data[0] = 0;
 Reject(data);
 Console.WriteLine("MDX index checks passed.");
 
-if (args.Length == 1)
+GeometryChecks.Run(args.ElementAtOrDefault(1));
+
+if (args.Length >= 1)
 {
     using var source = Model(1000);
     var index = MdxIndex.Read(source);
