@@ -12,7 +12,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - run: dotnet build MdlVisZF.slnx -c Release
-      - run: dotnet run --project tests/Checks -c Release --no-build -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll GeometryDemo.mdx
+      - run: dotnet run --project tests/Checks -c Release -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll GeometryDemo.mdx
       - name: Publish Windows x64 preview
         run: |
           dotnet publish src/MdlVisZF.Desktop -c Release -r win-x64 --self-contained true -o preview
@@ -51,9 +51,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - run: dotnet run --project tests/Checks -c Release
       - run: dotnet build samples/ChunkStats -c Release
-      - run: dotnet run --project tests/Checks -c Release --no-build -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll GeometryDemo.mdx
+      - run: dotnet run --project tests/Checks -c Release -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll GeometryDemo.mdx
       - run: dotnet publish src/MdlVisZF.Linux -c Release -r linux-x64 --self-contained true -o preview
       - run: |
           cp GeometryDemo.mdx LICENSE README.md samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll preview/
@@ -79,9 +78,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - run: dotnet run --project tests/Checks -c Release
       - run: dotnet build samples/ChunkStats -c Release
-      - run: dotnet run --project tests/Checks -c Release --no-build -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll GeometryDemo.mdx
+      - run: dotnet run --project tests/Checks -c Release -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll GeometryDemo.mdx
       - uses: actions/checkout@v4
         with:
           repository: YD359Team/ZeppelinForms-solution
@@ -102,16 +100,15 @@ jobs:
           name: MdlVisZF-browser
           path: preview/wwwroot/
   mac:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - run: dotnet run --project tests/Checks -c Release
       - run: dotnet build samples/ChunkStats -c Release
-      - run: dotnet run --project tests/Checks -c Release --no-build -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll GeometryDemo.mdx
+      - run: dotnet run --project tests/Checks -c Release -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll GeometryDemo.mdx
       - uses: actions/checkout@v4
         with:
           repository: YD359Team/ZeppelinForms-solution
@@ -120,7 +117,10 @@ jobs:
           persist-credentials: false
       - run: |
           ls -d /Applications/Xcode*.app
-          sudo xcode-select -s "$(cd /Applications/Xcode_26.0.app/Contents/Developer && pwd -P)"
+          if [ -d /Applications/Xcode_26.0.app ]; then
+            sudo xcode-select -s "$(cd /Applications/Xcode_26.0.app/Contents/Developer && pwd -P)"
+          fi
+          xcodebuild -version
           xcrun --kill-cache
           dotnet workload install macos ios --skip-manifest-update
           dotnet build src/MdlVisZF.Mac -c Release

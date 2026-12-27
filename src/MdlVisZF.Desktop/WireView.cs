@@ -24,6 +24,22 @@ internal sealed class WireView : InteractiveControl
     private Point _last;
     private MouseButton? _drag;
     private bool _pan;
+    public enum PointerTool { Select, Orbit, Pan }
+    public PointerTool Tool { get; private set; }
+
+    public void CycleTool() => Tool = Tool switch
+    {
+        PointerTool.Select => PointerTool.Orbit,
+        PointerTool.Orbit => PointerTool.Pan,
+        _ => PointerTool.Select
+    };
+
+    public void Zoom(int steps)
+    {
+        _camera.ZoomAt(Vector2.Zero, steps);
+        InvalidateVisual();
+    }
+
     private readonly OrbitCamera _camera = new();
 
     public void SetMeshes(Geoset[] meshes, IReadOnlyList<Geoset> document, bool reset)
@@ -138,14 +154,14 @@ internal sealed class WireView : InteractiveControl
     protected override void OnMouseDown(MouseButtonEventArgs e)
     {
         if (_drag.HasValue) return;
-        if (e.Button == MouseButton.Left)
+        if (e.Button == MouseButton.Left && Tool == PointerTool.Select)
         {
             e.Handled = true;
             Picked?.Invoke(Pick(e.Location));
             return;
         }
-        if (e.Button != MouseButton.Middle) return;
-        _pan = (e.Modifiers & KeyModifiers.Shift) != 0;
+        if (e.Button is not (MouseButton.Middle or MouseButton.Left)) return;
+        _pan = e.Button == MouseButton.Left ? Tool == PointerTool.Pan : (e.Modifiers & KeyModifiers.Shift) != 0;
         _last = e.Location;
         _drag = e.Button;
         CaptureMouse();

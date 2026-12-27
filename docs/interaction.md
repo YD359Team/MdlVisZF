@@ -6,7 +6,7 @@ Start with the task a model author is trying to complete. Check how Blender hand
 
 ## Viewport today
 
-- Drag the middle mouse button to orbit. Shift + middle drag pans. The gesture is fixed on press and ends on release or capture cancellation. Left click selects the closest triangle’s geoset. Empty space clears selection.
+- Drag the middle mouse button to orbit. Shift + middle drag pans. The gesture is fixed on press and ends on release or capture cancellation. Use Pointer to switch the primary button between selection, orbit and pan on a trackpad. In Select mode, left click selects the closest triangle’s geoset. Empty space clears selection.
 - The wheel keeps the point under the cursor fixed. Fit view restores the full document framing and default orientation.
 - Next LOD keeps the camera and the same reference bounds, including geometry on hidden levels. This makes a misplaced shoulder pad visible even when it changes the silhouette. A remote outlier can make the initial framing loose.
 - Manual check with GeometryDemo.mdx — zoom toward the right octahedron, pan, rotate, cycle twice. The octahedron should return to the same screen location. Release outside the viewport and return to check for stuck drags.

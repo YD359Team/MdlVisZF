@@ -1,20 +1,21 @@
 # MdlVisZF
 
 An independent Warcraft III model editor in development, written in C# on .NET 10.
-The current Windows prototype uses ZeppelinForms 0.22.0.
+The editor shares one ZeppelinForms 0.22.0 UI across Windows, Linux, macOS and WebAssembly.
+
+## Preview builds
+
+Download the matching archive from a [CI run](https://github.com/YD359Team/MdlVisZF/actions/workflows/ci.yml).
+Each build includes GeometryDemo.mdx. See [Build and run](docs/platforms.md) for dependencies and limitations.
+
+| Host | Launch |
+| --- | --- |
+| Windows x64 | Extract the ZIP and start MdlVisZF.Desktop.exe |
+| Linux x64 | Extract the inner tar.gz and run `./MdlVisZF.Linux` |
+| macOS 15+ (Apple Silicon, experimental) | Unpack the inner archive and open MdlVisZF.app |
+| Browser (WebAssembly) | Serve the extracted files over HTTP and open index.html |
 
 ## Inspect an MDX file
-
-For a self-contained Windows x64 preview, download the artifact from a successful
-[CI run](https://github.com/YD359Team/MdlVisZF/actions/workflows/ci.yml), extract the entire ZIP
-and launch `MdlVisZF.Desktop.exe`. The sample `ChunkStats.dll` is beside the executable.
-
-To build from source, install the .NET 10 SDK on Windows and run the following commands from the repository root.
-
-```powershell
-dotnet build MdlVisZF.slnx -c Release
-dotnet run --project src/MdlVisZF.Desktop -c Release
-```
 
 Choose **Open MDX** and select a binary model. The inspector shows the raw format version,
 the number of top-level chunks and their payload offsets and sizes in **Chunks**. Use Previous and Next
@@ -22,7 +23,8 @@ to move through sets of ten. Opening a file never writes to disk.
 
 ### Wireframe preview
 
-Try **Open MDX → GeometryDemo.mdx** from the preview ZIP. Drag with the middle mouse
+Try **Open MDX → GeometryDemo.mdx** from the preview ZIP. Click **Pointer: Select** to cycle through Orbit, Pan and Select. Drag with the primary
+button in Orbit or Pan mode. Use + and − for centered zoom. Alternatively drag with the middle mouse
 button to orbit and hold Shift while starting a drag to pan. Scroll to zoom toward the pointer. **Fit view** resets the camera.
 **Next LOD** changes detail while preserving the camera and shared model bounds. Unassigned geosets remain visible. You can
 also pass an MDX path as the first command-line argument.
@@ -78,7 +80,7 @@ The checks use synthetic containers. Game files and the Delphi sources are exclu
 
 ## Try the sample C# analyzer
 
-After building Release, open an MDX and click **Run trusted analyzer DLL…**.
+On desktop only, after building Release, open an MDX and click **Run trusted analyzer DLL…**.
 Select `samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll` to see tag counts and the eight
 largest groups by total payload size. Only select DLLs you trust. They run synchronously
 with your permissions and can freeze or terminate the application.

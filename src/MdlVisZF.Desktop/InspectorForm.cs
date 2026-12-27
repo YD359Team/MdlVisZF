@@ -98,10 +98,20 @@ internal sealed partial class InspectorForm : Form
         };
         var clear = new Button { Text = "Show all" };
         clear.Click += (_, _) => ClearSelection();
+        var tool = new Button { Text = "Pointer: Select" };
+        tool.Click += (_, _) =>
+        {
+            _view.CycleTool();
+            tool.Text = $"Pointer: {_view.Tool}";
+        };
+        var plus = new Button { Text = "+" };
+        var minus = new Button { Text = "−" };
+        plus.Click += (_, _) => _view.Zoom(1);
+        minus.Click += (_, _) => _view.Zoom(-1);
         var navigation = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 8, Docking = Dock.Top,
-            Children = { reset, lod, clear }
+            Children = { tool, minus, plus, reset, lod, clear }
         };
         if (!OperatingSystem.IsBrowser()) navigation.Children.Add(analyze);
         var details = new StackPanel
@@ -170,7 +180,7 @@ internal sealed partial class InspectorForm : Form
                 if (_meshes.Any(m => m.Indices.Length > 0))
                 {
                     Title = $"MdlVisZF  •  MDX inspector  •  {Path.GetFileName(path)}";
-                    Console.WriteLine($"Loaded {_meshes.Count} geosets");
+                    if (OperatingSystem.IsBrowser()) Console.WriteLine($"Loaded {_meshes.Count} geosets");
                 }
             }
             catch (InvalidDataException ex)

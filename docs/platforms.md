@@ -1,0 +1,55 @@
+# Running the preview
+
+Install the .NET 10 SDK. Run commands from the repository root. The main solution
+builds the Windows host, core, example and checks. Other hosts have their own project
+files so Windows contributors can build without Apple and WebAssembly workloads.
+SharedUI.props links the same editor files into the other hosts.
+
+## Windows and Linux
+
+```sh
+dotnet run --project src/MdlVisZF.Desktop -c Release
+# On Linux instead
+dotnet run --project src/MdlVisZF.Linux -c Release
+```
+
+Either executable accepts a local MDX path. The Linux host selects X11 or Wayland.
+Set ZF_LINUX_BACKEND=x11 to force X11. CI exercises X11 with Xvfb.
+
+## Apple and browser build inputs
+
+Use the pinned ZeppelinForms 0.22 source for the experimental Apple project, browser
+interop module and Inter font. The clone is a local build dependency.
+
+```sh
+git clone https://github.com/YD359Team/ZeppelinForms-solution.git .zf
+git -C .zf checkout --detach e07bdf2ab096da1d2442e7df5b97df956a347c22
+```
+
+## Browser
+
+```sh
+dotnet workload install wasm-tools
+bash tools/browser-assets.sh
+dotnet publish src/MdlVisZF.Browser -c Release -o preview
+python3 -m http.server 8080 --bind 127.0.0.1 --directory preview/wwwroot
+```
+
+For a downloaded browser artifact, run the server in the folder containing index.html
+without the --directory argument. Visit http://127.0.0.1:8080/ in Chromium.
+The app reads files into browser memory. It does not upload models or run external DLLs.
+Large files can exhaust browser memory. A static host must serve .wasm as application/wasm.
+
+## macOS
+
+Use macOS 15+, Xcode and the .NET 10 Apple workloads. The referenced framework
+project targets both macOS and iOS. The editor targets macOS only.
+
+```sh
+dotnet workload install macos ios
+dotnet build src/MdlVisZF.Mac -c Release -t:Run
+```
+
+Use the Pointer button to navigate with a trackpad. The host uses AppKit's file picker.
+This development build has no Developer ID signing or notarization. If your Mac blocks
+the downloaded app, build it from source. CI targets Apple Silicon.
