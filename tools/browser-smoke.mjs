@@ -31,7 +31,29 @@ try {
         page.waitForEvent("filechooser", { timeout: 15000 }),
         click(/Open MDX/)
     ]);
-    await Promise.all([loaded(), picker.setFiles("GeometryDemo.mdx")]);
+    const model = await readFile("GeometryDemo.mdx");
+    const end = model.indexOf("ZFTX");
+    if (end < 0) throw new Error("Missing synthetic texture fixtures");
+    await Promise.all([loaded(), picker.setFiles({
+        name: "WithoutImages.mdx", mimeType: "application/octet-stream", buffer: model.subarray(0,end)
+    })]);
+    async function checkSolid() {
+        await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+        const shot = await page.screenshot();
+        const count = await page.evaluate(async base64 => {
+            const bitmap = await createImageBitmap(await (await fetch("data:image/png;base64," + base64)).blob());
+            const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
+            ctx.drawImage(bitmap, 0, 0);
+            const px = ctx.getImageData(20,170,780,530).data;
+            let n = 0;
+            for (let i=0; i<px.length; i+=4)
+                if (px[i]>=70 && px[i+1]-px[i]===10 && px[i+2]-px[i]===22) n++;
+            return n;
+        }, shot.toString("base64"));
+        if (count < 5000) throw new Error("Missing solid geometry " + count);
+        console.log("Solid pixels",count);
+    }
+    await checkSolid();
     console.log("Local MDX opened");
     await Promise.all([loaded(), click(/Reload demo/)]);
     // The tree mirror has semantic nodes without layout boxes. Pick the actual
@@ -61,6 +83,8 @@ try {
     await page.mouse.click(target.x, target.y);
     await page.getByRole("button", { name: "Move", disabled: false }).waitFor({state:"attached",timeout:5000});
     await click(/View: Textured/);
+    await checkSolid();
+    await click(/View: Solid/);
     const [texture] = await Promise.all([page.waitForEvent("filechooser", {timeout:15000}), click(/Load texture/)]);
     const dds = Buffer.alloc(136);
     dds.write("DDS ");
