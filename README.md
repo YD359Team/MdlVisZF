@@ -1,2 +1,15 @@
 # MdlVisZF
-A Warcraft III model editor for Classic and Reforged+, built with C# and .NET 10. Planned features include a ZeppelinForms 0.22 UI and C# plugins.
+
+**[Open the interactive demo](https://yd359team.github.io/MdlVisZF/)** · [Development branch](https://github.com/YD359Team/MdlVisZF/tree/DEV_0.1.0) · [Preview downloads](https://github.com/YD359Team/MdlVisZF/actions/workflows/ci.yml)
+
+MdlVisZF is an independent Warcraft III model editor in development using C#, .NET 10 and ZeppelinForms 0.22.
+The current preview inspects binary MDX files and displays static wireframes. Editing and saving are still in development.
+
+The demo opens with two synthetic crystals. Click a crystal to see its material and texture references.
+Try **Next LOD** to compare detail levels. Choose **Open MDX** to inspect a local model and **Reload demo** to return.
+Files stay in your browser. The web version does not load external DLLs.
+
+The development branch contains the editor, tests and [build instructions](https://github.com/YD359Team/MdlVisZF/blob/DEV_0.1.0/docs/platforms.md).
+This branch hosts the [Pages deployment workflow](https://github.com/YD359Team/MdlVisZF/actions/workflows/demo.yml).
+
+[MIT license](LICENSE)
