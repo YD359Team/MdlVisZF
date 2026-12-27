@@ -54,12 +54,38 @@ try {
                 }
             }
         }
-        if (n < 20) throw new Error("No teal mesh pixels in the viewport");
+        if (n < 4000) throw new Error("Too few textured pixels in the viewport");
         return { x: x/n, y: y/n, n };
     }, shot.toString("base64"));
     console.log("Projected G0", target);
     await page.mouse.click(target.x, target.y);
     await page.getByRole("button", { name: "Move", disabled: false }).waitFor({state:"attached",timeout:5000});
+    await click(/View: Textured/);
+    const [texture] = await Promise.all([page.waitForEvent("filechooser", {timeout:15000}), click(/Load texture/)]);
+    const dds = Buffer.alloc(136);
+    dds.write("DDS ");
+    dds[4] = 124;
+    dds[12] = dds[16] = 4;
+    dds[76] = 32;
+    dds[80] = 4;
+    dds.write("DXT1", 84);
+    dds.writeUInt16LE(0xf81f, 128);
+    await texture.setFiles({name:"Preview.dds", mimeType:"application/octet-stream", buffer:dds});
+    await page.getByRole("button",{name:/View: Textured/}).waitFor({state:"attached",timeout:10000});
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const replaced = await page.screenshot();
+    const magenta = await page.evaluate(async base64 => {
+        const bitmap = await createImageBitmap(await (await fetch("data:image/png;base64," + base64)).blob());
+        const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
+        ctx.drawImage(bitmap, 0, 0);
+        const pixels = ctx.getImageData(0,0,bitmap.width,bitmap.height).data;
+        let count = 0;
+        for(let i=0;i<pixels.length;i+=4)
+            if(pixels[i]>230 && pixels[i+1]<20 && pixels[i+2]>230) count++;
+        return count;
+    }, replaced.toString("base64"));
+    if(magenta < 3000) throw new Error("DDS replacement failed: " + magenta);
+    console.log("Verified BLP and local DDS preview",magenta);
     const field = await page.getByRole("textbox").first().boundingBox({ timeout: 10000 });
     if (!field) throw new Error("No X input");
     await page.mouse.click(field.x + 14, field.y + field.height / 2);
