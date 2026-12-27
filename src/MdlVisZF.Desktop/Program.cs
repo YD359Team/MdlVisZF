@@ -121,7 +121,7 @@ internal sealed class InspectorForm : Form
                 _meshes = MdxGeometry.Read(file, _index);
                 _levels = _meshes.Select(m => m.LevelOfDetail).Where(l => l >= 0).Distinct().Order().ToArray();
                 _level = 0;
-                RefreshView();
+                RefreshView(reset: true);
                 if (_meshes.Any(m => m.Indices.Length > 0))
                     Title = $"MdlVisZF  •  MDX inspector  •  {Path.GetFileName(path)}";
             }
@@ -139,16 +139,16 @@ internal sealed class InspectorForm : Form
         }
     }
 
-    private void RefreshView()
+    private void RefreshView(bool reset = false)
     {
         int lod = _levels.Length == 0 ? -1 : _levels[_level];
         var visible = _meshes.Where(m => m.LevelOfDetail < 0 || m.LevelOfDetail == lod)
             .Where(m => m.Indices.Length > 0).ToArray();
-        _view.SetMeshes(visible);
+        _view.SetMeshes(visible, _meshes, reset);
         string level = lod < 0 ? "" : $"LOD {lod}   •   ";
         _stats.Text = visible.Length == 0 ? "No triangles at this level." :
             $"{level}{visible.Length} geosets   •   {visible.Sum(m => m.Positions.Length):N0} vertices   •   " +
-            $"{visible.Sum(m => m.Indices.Length) / 3:N0} triangles     |     Drag to orbit   ·   Wheel to zoom";
+            $"{visible.Sum(m => m.Indices.Length) / 3:N0} triangles     |     MMB orbit   ·   Shift + MMB pan   ·   Wheel zoom";
     }
 
     private void ShowPage(int start)

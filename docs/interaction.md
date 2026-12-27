@@ -1,0 +1,29 @@
+# Interaction design
+
+## How we decide
+
+Start with the task a model author is trying to complete. Check how Blender handles the general 3D operation and what MDLvis users need from the Warcraft format. Keep familiar gestures when they work. Prefer a domain-specific interaction when it prevents mistakes or removes repeated steps. Test both a first-time user path and a keyboard-driven path.
+
+## Viewport today
+
+- Drag the middle mouse button to orbit. Shift + middle drag pans. The gesture is fixed on press and ends on release or capture cancellation. The preview also accepts left drag until selection arrives.
+- The wheel keeps the point under the cursor fixed. Fit view restores the full document framing and default orientation.
+- Next LOD keeps the camera and the same reference bounds, including geometry on hidden levels. This makes a misplaced shoulder pad visible even when it changes the silhouette. A remote outlier can make the initial framing loose.
+- Manual check with GeometryDemo.mdx — zoom toward the right octahedron, pan, rotate, cycle twice. The octahedron should return to the same screen location. Release outside the viewport and return to check for stuck drags.
+
+## Proposed interaction contracts
+
+| Task | Visible path | Expert path | Recovery |
+| --- | --- | --- | --- |
+| Select geometry | Click or drag a rectangle, show type and count | Shift to extend, frame selection with Numpad . | Preserve selection while orbiting, provide a visible frame button for laptops |
+| Transform | Gizmo and numeric fields with live preview | G, R, S then X, Y or Z and a value | Esc restores the snapshot, confirm records one undo entry |
+| Find a command | Searchable menu with shortcut hints and disabled reasons | F3 in the viewport | Leave text input and plugin editors in control while typing |
+| Inspect a warning | Click the affected mesh, bone or material in a report | Step through issues | Return to the previous view and selection |
+| Compare detail levels | Pin a reference LOD as a translucent overlay | Hold to blink between levels | Release restores the active level, camera and selection |
+| Convert Reforged to Classic | Preview affected objects and unsupported attributes before export | Reuse a named export profile | Write a separate copy and preserve the source document |
+
+## Warcraft workflow to prototype first
+
+For a missing texture, show the affected faces, material layer, unresolved path and searched locations together. Let the user preview a replacement across every referencing geoset, choose the intended scope and apply once. Keep path changes separate from copying files. Test with two materials sharing one texture and with an unapplied preview canceled halfway through. No path or file should change on cancel.
+
+These contracts are proposals. The README tracks implemented behavior.

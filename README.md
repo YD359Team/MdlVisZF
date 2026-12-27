@@ -22,9 +22,10 @@ to move through sets of ten. Opening a file never writes to disk.
 
 ### Wireframe preview
 
-Try **Open MDX → GeometryDemo.mdx** from the preview ZIP. Drag with the left mouse
-button to orbit, scroll to zoom and use **Fit view** to reset. **Next LOD** cycles
-through the available detail levels. Unassigned geosets remain visible. You can
+Try **Open MDX → GeometryDemo.mdx** from the preview ZIP. Drag with the middle mouse
+button to orbit and hold Shift while starting a drag to pan. Left drag also works in
+this preview. Scroll to zoom toward the pointer. **Fit view** resets the camera.
+**Next LOD** changes detail while preserving the camera and shared model bounds. Unassigned geosets remain visible. You can
 also pass an MDX path as the first command-line argument.
 
 The synthetic demo contains two octahedra at LOD 0 and a tetrahedron at LOD 1.
@@ -32,7 +33,7 @@ It tests the inspector only and lacks the materials and skeleton of a game model
 
 The preview reads static triangle lists in GEOS for versions 800, 900, 1000 and 1100.
 It skips normals, skin weights and UVs. The orthographic grid is centered on the
-visible geometry. Colors distinguish successive geosets. The preview is limited
+document geometry. Colors distinguish successive geosets. The preview is limited
 to 4096 geosets, one million positions and three million indices per file.
 Files beyond these limits or with unsupported geometry remain available in index mode.
 Only synthetic files have been tested so far.
@@ -50,7 +51,7 @@ dotnet run --project tests/Checks -c Release
 
 The checks use synthetic containers. Game files and the Delphi sources are excluded.
 
-[Design notes and roadmap](docs/roadmap.md) · [MIT](LICENSE)
+[Interaction design](docs/interaction.md) · [Design notes and roadmap](docs/roadmap.md) · [MIT](LICENSE)
 
 ## Try the sample C# analyzer
 

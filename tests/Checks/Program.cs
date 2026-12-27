@@ -1,3 +1,4 @@
+using System.Numerics;
 using MdlVisZF.Core;
 
 static MemoryStream Model(uint version)
@@ -69,3 +70,21 @@ if (args.Length >= 1)
     catch (InvalidDataException) { }
     Console.WriteLine("Analyzer DLL checks passed.");
 }
+
+var camera = new OrbitCamera();
+camera.Pan(new(40, -70));
+Vector2 cursor = new(154, -98);
+Vector2 anchor = (cursor - camera.Offset) / camera.Zoom;
+foreach (int steps in new[] { 1, 5, 100, 1, -100, -1 })
+{
+    camera.ZoomAt(cursor, steps);
+    if (Vector2.Distance(anchor * camera.Zoom + camera.Offset, cursor) > 0.001f ||
+        camera.Zoom is < 0.1f or > 20f)
+        throw new Exception("Zoom lost its cursor anchor or exceeded limits.");
+}
+camera.Orbit(new(30, 900));
+if (camera.Pitch != MathF.PI / 2) throw new Exception("Orbit flipped.");
+camera.Reset();
+if (camera.Offset != Vector2.Zero || camera.Zoom != 1 || camera.Yaw != -0.6f || camera.Pitch != 0.35f)
+    throw new Exception("Camera reset failed.");
+Console.WriteLine("Camera checks passed.");

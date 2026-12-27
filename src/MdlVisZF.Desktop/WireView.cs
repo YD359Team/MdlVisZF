@@ -3,6 +3,7 @@ using MdlVisZF.Core;
 using ZeppelinForms.Drawing;
 using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Forms.Controls.Base;
+using ZeppelinForms.Input.Keyboard;
 using ZeppelinForms.Input.Mouse;
 using ZeppelinForms.Input.Pointer;
 
@@ -13,16 +14,18 @@ internal sealed class WireView : InteractiveControl
     private static readonly Color[] Palette = [new(96, 219, 207), new(248, 182, 98), new(155, 172, 255)];
     private readonly List<(Vector3[] Points, Point[] Screen, ReadOnlyMemory<ushort> Indices)> _meshes = [];
     private Point _last;
-    private bool _drag;
-    private float _yaw, _pitch, _zoom;
+    private MouseButton? _drag;
+    private bool _pan;
+    private readonly OrbitCamera _camera = new();
 
-    public void SetMeshes(Geoset[] meshes)
+    public void SetMeshes(Geoset[] meshes, IReadOnlyList<Geoset> document, bool reset)
     {
         _meshes.Clear();
-        ResetCamera();
+        if (reset) ResetCamera();
+        else InvalidateVisual();
         if (meshes.Length == 0) return;
         Vector3 min = new(float.MaxValue), max = new(float.MinValue);
-        foreach (var mesh in meshes)
+        foreach (var mesh in document.Where(m => m.Indices.Length > 0))
             foreach (var vertex in mesh.Positions.Span)
             {
                 min = Vector3.Min(min, vertex);
@@ -49,9 +52,7 @@ internal sealed class WireView : InteractiveControl
 
     public void ResetCamera()
     {
-        _yaw = -0.6f;
-        _pitch = 0.35f;
-        _zoom = 1;
+        _camera.Reset();
         InvalidateVisual();
     }
 
@@ -65,8 +66,10 @@ internal sealed class WireView : InteractiveControl
         g.ClipRect(rect);
         g.FillRectangle(rect, new Color(20, 27, 40));
         float cx = rect.Width / 2f, cy = rect.Height / 2f;
-        float scale = Math.Min(cx, cy) * 0.93f * _zoom;
-        var rotation = Matrix4x4.CreateRotationZ(_yaw) * Matrix4x4.CreateRotationX(-_pitch);
+        float scale = Math.Min(cx, cy) * 0.93f * _camera.Zoom;
+        cx += _camera.Offset.X;
+        cy += _camera.Offset.Y;
+        var rotation = Matrix4x4.CreateRotationZ(_camera.Yaw) * Matrix4x4.CreateRotationX(-_camera.Pitch);
         Point Project(Vector3 p)
         {
             var v = Vector3.Transform(p, rotation);
@@ -100,34 +103,37 @@ internal sealed class WireView : InteractiveControl
 
     protected override void OnMouseDown(MouseButtonEventArgs e)
     {
-        if (e.Button != MouseButton.Left) return;
+        if (_drag.HasValue || e.Button is not (MouseButton.Middle or MouseButton.Left)) return;
+        _pan = (e.Modifiers & KeyModifiers.Shift) != 0;
         _last = e.Location;
-        _drag = true;
+        _drag = e.Button;
         CaptureMouse();
         e.Handled = true;
     }
 
     protected override void OnMouseMove(MouseMoveEventArgs e)
     {
-        if (!_drag) return;
-        _yaw += (e.Location.X - _last.X) * 0.01f;
-        _pitch = Math.Clamp(_pitch + (e.Location.Y - _last.Y) * 0.01f, -MathF.PI / 2, MathF.PI / 2);
+        if (!_drag.HasValue) return;
+        Vector2 delta = new(e.Location.X - _last.X, e.Location.Y - _last.Y);
+        if (_pan) _camera.Pan(delta);
+        else _camera.Orbit(delta);
         _last = e.Location;
         InvalidateVisual();
     }
 
     protected override void OnMouseUp(MouseButtonEventArgs e)
     {
-        if (!_drag || e.Button != MouseButton.Left) return;
-        _drag = false;
+        if (_drag != e.Button) return;
+        _drag = null;
         ReleaseMouseCapture();
     }
 
-    protected override void OnPointerCanceled(PointerCancelEventArgs e) => _drag = false;
+    protected override void OnPointerCanceled(PointerCancelEventArgs e) => _drag = null;
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
-        _zoom = Math.Clamp(_zoom * MathF.Pow(1.15f, Math.Sign(e.Delta)), 0.1f, 20f);
+        var local = ToLocal(e.Location);
+        _camera.ZoomAt(new(local.X - LocalBounds.Width / 2f, local.Y - LocalBounds.Height / 2f), Math.Sign(e.Delta));
         InvalidateVisual();
         e.Handled = true;
     }
