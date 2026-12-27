@@ -47,6 +47,9 @@ model = Path("GeometryDemo.mdx").read_bytes()
 start = model.index(b"ZFTX")
 size = int.from_bytes(model[start+4:start+8], "little")
 Path("Crystal.blp").write_bytes(model[start+8:start+8+size])
+Path("unitUI.slk").write_text(
+    'ID;PWXL;N;E\nC;X1;Y1;K"unitUIID"\nC;X3;K"file"\n'
+    'C;X1;Y2;K"t001"\nC;X3;K"Units\\Test\\Crystal"\nE\n')
 Path("classic-fixture").mkdir()
 handle = c.c_void_p()
 path_type = c.c_wchar_p if windows else c.c_char_p
@@ -60,5 +63,9 @@ archive = "classic-fixture/War3.mpq"
 assert storm.SFileCreateArchive(archive if windows else archive.encode(), 0, 16, c.byref(handle))
 try:
     assert storm.SFileAddFile(handle, "Crystal.blp" if windows else b"Crystal.blp", b"Textures\\Crystal.blp", 0)
+    for source, name in [("GeometryDemo.mdx", b"Units\\Test\\Crystal.mdx"),
+                         ("GeometryDemo.mdx", b"Effects\\Glow.MDX"),
+                         ("unitUI.slk", b"Units\\UnitUI.slk")]:
+        assert storm.SFileAddFile(handle, source if windows else source.encode(), name, 0)
 finally:
     assert storm.SFileCloseArchive(handle)

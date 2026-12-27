@@ -23,6 +23,7 @@ internal sealed partial class InspectorForm
 
     partial void SetupFolders(DockHost host, DockItem outline, Func<string, string?>? nativePicker)
     {
+        var models = SetupCatalog(host, outline);
         var panel = new StackPanel { OverflowY = Overflow.Auto, Padding = new(10), Spacing = 8 };
         try { _folders = GameFolders.Load(GameFolders.SettingsFile); }
         catch (Exception ex) { _lookup.Text = ex.Message; }
@@ -45,6 +46,8 @@ internal sealed partial class InspectorForm
                 folders.Save(GameFolders.SettingsFile);
                 _folders = folders;
                 Display();
+                ReloadCatalog();
+                if (root != null) host.Show(models);
                 ApplyPack();
                 Inspect(_tree.SelectedNode?.Content as Entry);
             }
@@ -72,6 +75,9 @@ internal sealed partial class InspectorForm
             panel.Children.Add(path);
         }
 
+        var browse = new PrimaryButton { Text = "Browse game models" };
+        browse.Click += (_, _) => host.Show(models);
+        panel.Children.Add(browse);
         Section(true);
         Section(false);
         var refresh = new Button { Text = "Refresh textures" };
@@ -79,8 +85,14 @@ internal sealed partial class InspectorForm
         panel.Children.Add(refresh);
         panel.Children.Add(_lookup);
         host.DockTo(new DockItem("games", "Game files", panel) { CanClose = false }, DockPosition.Tabbed, outline);
-        Shown += (_, _) => { _ready = true; StartLookup(); };
-        Closed += (_, _) => { _ready = false; _search?.Cancel(); };
+        Shown += (_, _) =>
+        {
+            _ready = true;
+            StartLookup();
+            ReloadCatalog();
+            if (_index == null && (_folders.Classic != null || _folders.Reforged != null)) host.Show(models);
+        };
+        Closed += (_, _) => { _ready = false; _search?.Cancel(); _scan?.Cancel(); };
     }
 
     partial void CancelLookup()
@@ -96,11 +108,11 @@ internal sealed partial class InspectorForm
         if (!_ready || _assets == null || _index == null ||
             (_folders.Classic == null && _folders.Reforged == null)) return;
         _search = new CancellationTokenSource();
-        _ = FindTexturesAsync(_search, _assets, _folders, _index.Version > 800);
+        _ = FindTexturesAsync(_search, _assets, _folders, _archiveHd ?? (_index.Version > 800), _archiveHd.HasValue);
     }
 
     private async Task FindTexturesAsync(CancellationTokenSource request, Core.ModelAssets assets,
-        GameFolders folders, bool hd)
+        GameFolders folders, bool hd, bool fromCasc)
     {
         _lookup.Text = "Looking for textures…";
         var token = request.Token;
@@ -111,7 +123,7 @@ internal sealed partial class InspectorForm
             GameResult result;
             try
             {
-                result = await Task.Run(() => GameTextures.Resolve(folders, assets, hd, snapshot, token), token);
+                result = await Task.Run(() => GameTextures.Resolve(folders, assets, hd, snapshot, token, fromCasc), token);
             }
             finally { _archiveGate.Release(); }
             if (token.IsCancellationRequested || _assets != assets) return;

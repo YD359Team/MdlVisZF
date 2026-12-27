@@ -3,7 +3,27 @@
 #include <stdbool.h>
 #include <string.h>
 
-static char storage, hd, sd;
+static char storage, hd, sd, hdModel, sdModel, skin, cursor;
+static const char *names[] = {
+    "war3.w3mod:Units\\Test\\Crystal.mdx",
+    "war3.w3mod:_hd.w3mod:Units\\Test\\Crystal.mdx"
+};
+static const char profile[] = "[t002]\nfile=Units\\Test\\Crystal.mdl\n";
+
+void *CascFindFirstFile(void *root, const char *mask, char *data, void *list) {
+    if (root != &storage || strcmp(mask, "*.mdx") || list) return NULL;
+    cursor = 0;
+    strcpy(data, names[0]);
+    return &cursor;
+}
+
+bool CascFindNextFile(void *handle, char *data) {
+    if (handle != &cursor || cursor++) return false;
+    strcpy(data, names[1]);
+    return true;
+}
+
+bool CascFindClose(void *handle) { return handle == &cursor; }
 
 bool CascOpenStorage(const char *path, uint32_t locale, void **out) {
     *out = &storage;
@@ -14,16 +34,33 @@ bool CascOpenFile(void *root, const char *name, uint32_t locale, uint32_t flags,
     if (root != &storage || locale || flags) return false;
     if (!strcmp(name, "war3.w3mod:_hd.w3mod:Textures\\Crystal.dds")) *out = &hd;
     else if (!strcmp(name, "war3.w3mod:Textures\\Crystal.blp")) *out = &sd;
+    else if (!strcmp(name, names[0])) *out = &sdModel;
+    else if (!strcmp(name, names[1])) *out = &hdModel;
+    else if (!strcmp(name, "war3.w3mod:Units\\UnitSkin.txt")) *out = &skin;
     else return false;
     return true;
 }
 
 uint32_t CascGetFileSize(void *file, uint32_t *high) {
     *high = 0;
+    if (file == &skin) return sizeof(profile) - 1;
+    if (file == &hdModel || file == &sdModel) return 16;
     return 2;
 }
 
 bool CascReadFile(void *file, void *buffer, uint32_t size, uint32_t *count) {
+    if (file == &skin && size == sizeof(profile) - 1) {
+        memcpy(buffer, profile, size);
+        *count = size;
+        return true;
+    }
+    if ((file == &hdModel || file == &sdModel) && size == 16) {
+        uint32_t version = file == &hdModel ? 1100 : 800;
+        memcpy(buffer, "MDLXVERS\004\0\0\0", 12);
+        memcpy((char *)buffer + 12, &version, 4);
+        *count = size;
+        return true;
+    }
     if (size != 2) return false;
     memcpy(buffer, file == &hd ? "HD" : "SD", 2);
     *count = 2;
@@ -31,4 +68,4 @@ bool CascReadFile(void *file, void *buffer, uint32_t size, uint32_t *count) {
 }
 
 bool CascCloseStorage(void *root) { return root == &storage; }
-bool CascCloseFile(void *file) { return file == &sd || file == &hd; }
+bool CascCloseFile(void *file) { return file != NULL; }

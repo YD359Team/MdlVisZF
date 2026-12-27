@@ -76,3 +76,16 @@ or both. Switching the source or refreshing must preserve the document, camera,
 selection and edit history. Open a second model during a lookup and check that
 old results never replace its materials. Clear each path and restart. The ZIP
 library and individual overrides should keep working without an installation.
+
+## Desktop model browser
+
+Selecting a game directory reveals a docked catalog. Keep it visible alongside
+the viewport so comparing variants does not require reopening a modal dialog.
+Show the source and path for the selection. Search terms combine with AND.
+Enter in search opens the first result. Enter in the list opens the selected row.
+
+Manual check with local game files: choose both roots, search for a unit such
+as Footman, compare SD and HD, toggle Units only, then clear one root during a
+scan. Check that the other root remains and that cancelling an unsaved-change
+prompt retains the current model. CI uses synthetic MPQ entries and a CascLib
+test double for SD/HD selection. Actual game builds need manual verification.

@@ -4,6 +4,7 @@ on:
     branches: [DEV_0.1.0]
     paths:
       - 'tools/TexturePack/**'
+      - 'src/MdlVisZF.GameFiles/**'
       - '.github/workflows/archives.yml'
       - 'src/MdlVisZF.Core/**'
 permissions:
@@ -42,6 +43,8 @@ jobs:
           dotnet publish tools/TexturePack -c Release -p:UseAppHost=false -o pack-tool
           cp docs/packs.md LICENSE pack-tool/
           python3 tools/TexturePack/smoke.py
+          cp fixture.so tests/Checks/bin/Release/net10.0/libcasc.so
+          MDLVIS_CASC_FIXTURE=empty-storage dotnet tests/Checks/bin/Release/net10.0/Checks.dll
       - uses: actions/upload-artifact@v4
         with:
           name: MdlVisZF-Pack-net10

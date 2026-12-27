@@ -193,8 +193,11 @@ internal sealed partial class InspectorForm : Form
         if (!string.IsNullOrWhiteSpace(initialPath)) LoadModel(initialPath);
     }
 
-    private void LoadModel(string path, Stream? input = null)
+    private bool? _archiveHd;
+
+    private void LoadModel(string path, Stream? input = null, bool? archiveHd = null)
     {
+        _archiveHd = archiveHd;
         Title = "MdlVisZF  •  MDX inspector";
         CancelLookup();
         _document = null;

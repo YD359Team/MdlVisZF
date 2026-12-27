@@ -8,10 +8,20 @@ public sealed record GameResult(Dictionary<int, GameImage> Images, int Requested
 
 public static class GameTextures
 {
-    private static readonly string[] Mpqs = ["War3Patch.mpq", "War3xLocal.mpq", "War3x.mpq", "War3.mpq"];
+    internal static IEnumerable<string> ClassicArchives(string root)
+    {
+        string[] priority = ["War3Patch.mpq", "War3xLocal.mpq", "War3x.mpq", "War3.mpq"];
+        return Directory.EnumerateFiles(root)
+            .Where(path => path.EndsWith(".mpq", StringComparison.OrdinalIgnoreCase))
+            .Where(path => (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0)
+            .OrderBy(path => Array.FindIndex(priority, name =>
+                name.Equals(Path.GetFileName(path), StringComparison.OrdinalIgnoreCase)) is >= 0 and var rank
+                ? rank : priority.Length)
+            .ThenBy(path => path, StringComparer.OrdinalIgnoreCase);
+    }
 
     // Resolve one component at a time. Never concatenate an MDX path to a filesystem root.
-    private static string? Child(string root, string name, bool directory)
+    internal static string? Child(string root, string name, bool directory)
     {
         if (name is "" or "." or ".." || name.EndsWith('.') ||
             name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return null;
@@ -41,7 +51,7 @@ public static class GameTextures
         return root;
     }
 
-    private static string Library(bool casc)
+    internal static string Library(bool casc)
     {
         string name = OperatingSystem.IsWindows() ? (casc ? "CascLib.dll" : "StormLib.dll") :
             (casc ? "libcasc" : "libstorm") + (OperatingSystem.IsMacOS() ? ".dylib" : ".so");
@@ -51,7 +61,7 @@ public static class GameTextures
     }
 
     public static GameResult Resolve(GameFolders folders, ModelAssets assets, bool hd,
-        IReadOnlyDictionary<int, PreviewTexture> existing, CancellationToken token = default)
+        IReadOnlyDictionary<int, PreviewTexture> existing, CancellationToken token = default, bool preferReforged = false)
     {
         var entries = assets.Textures;
         var pending = assets.Uses.Select(u => assets.PreviewTextureId((uint)u.Material)).Distinct()
@@ -135,12 +145,11 @@ public static class GameTextures
                 else
                 {
                     bool found = false;
-                    foreach (var name in Mpqs)
-                        if (Child(root, name, false) is string path)
-                        {
-                            found = true;
-                            ReadArchive(false, path, name);
-                        }
+                    foreach (var path in ClassicArchives(root))
+                    {
+                        found = true;
+                        ReadArchive(false, path, Path.GetFileName(path));
+                    }
                     if (!found) Warn("No Classic MPQ detected.");
                 }
             }
@@ -150,9 +159,9 @@ public static class GameTextures
             }
         }
 
-        if (hd) Visit(folders.Reforged, true);
+        if (hd || preferReforged) Visit(folders.Reforged, true);
         Visit(folders.Classic, false);
-        if (!hd) Visit(folders.Reforged, true);
+        if (!hd && !preferReforged) Visit(folders.Reforged, true);
         return result;
     }
 }

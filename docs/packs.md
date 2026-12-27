@@ -49,10 +49,10 @@ the current model without reopening it. The browser has no game folder controls.
 
 1. Manual overrides and embedded demo images win, then the session ZIP.
 2. For MDX 800 search Classic then Reforged SD. For newer MDX versions search
-   Reforged (including the HD root) then Classic. Version is a heuristic.
+   Reforged (including the HD root) then Classic. For models opened from CASC, the selected SD or HD mount takes priority over this heuristic.
 3. Inside each selected root check loose files first by full game-relative
    path. Skip linked components. Classic checks War3Patch.mpq, War3xLocal.mpq,
-   War3x.mpq and War3.mpq in that order as independent archives. Choose the
+   War3x.mpq and War3.mpq in that order, then other top-level MPQs alphabetically, as independent archives. Choose the
    Reforged root containing .build.info or Data. CASC patching, locale-specific
    overrides and online retrieval are outside the editor's scope.
 4. Only missing static preview textures are fetched. Unsupported images use
@@ -65,3 +65,16 @@ action. Put StormLib.dll and CascLib.dll (both Unicode) or libstorm.so and
 libcasc.so beside the desktop executable. On macOS put universal libstorm.dylib
 and libcasc.dylib in Contents/Frameworks before signing. Readers are loaded
 only from the application, never from a selected game folder.
+
+## Browsing game models
+
+**Game files → Browse game models** shows named MDX entries in local MPQs and
+CASC. **Rescan** refreshes the catalog after updates. The editor reads names
+and unit metadata in the background, then reads the chosen MDX on demand
+(up to 128 MiB). No model is extracted to disk. Save an edited copy separately.
+
+**Units only** includes paths under Units and references from Units/UnitUI.slk
+and Units/UnitSkin.txt when available. Missing MPQ listfile names can sometimes
+be recovered by probing these references. Unnamed entries without a known
+path may be absent. An indexed CASC file may lack local data. An open error
+leaves the existing document in place if archive reading or MDX indexing fails.

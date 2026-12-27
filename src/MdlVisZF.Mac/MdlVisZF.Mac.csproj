@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="../SharedUI.props" />
-  <ItemGroup><Compile Include="../MdlVisZF.Desktop/GameFolders.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../MdlVisZF.Desktop/Game*.cs" /></ItemGroup>
   <PropertyGroup>
     <TargetFramework>net10.0-macos</TargetFramework>
     <RuntimeIdentifiers Condition="'$(Configuration)' == 'Release'">osx-x64;osx-arm64</RuntimeIdentifiers>

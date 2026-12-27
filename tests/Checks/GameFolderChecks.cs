@@ -52,7 +52,25 @@ internal static class GameFolderChecks
                 var match = GameTextures.Resolve(new(path), assets, false, existing);
                 if (!match.Images.TryGetValue(0, out var item) || item.Source != "War3.mpq" || item.Image.Width != 64)
                     throw new Exception("Direct MPQ lookup failed. " + string.Join(", ", match.Warnings));
-                Console.WriteLine("Verified direct folder to MPQ lookup.");
+                var catalog = GameCatalog.Scan(new(path));
+                var units = catalog.Search("t001", true);
+                if (catalog.Models.Length != 2 || catalog.Search("glow", true).Length != 0 ||
+                    catalog.Search("effects/glow", false).Length != 1 || units.Length != 1 ||
+                    units[0].Edition != ModelEdition.Classic || units[0].Name != "Crystal" ||
+                    !units[0].Read().SequenceEqual(File.ReadAllBytes("GeometryDemo.mdx")))
+                    throw new Exception("MPQ catalog mismatch: " + string.Join(", ", catalog.Models.Select(x => x.Path + x.Codes)));
+                Console.WriteLine("Verified direct MPQ textures, enumeration, unit rawcode and exact MDX bytes.");
+            }
+            if (Environment.GetEnvironmentVariable("MDLVIS_CASC_FIXTURE") is string storage)
+            {
+                var catalog = GameCatalog.Scan(new(null, storage));
+                var hd = catalog.Search("HD t002", true).Single();
+                var sd = catalog.Search("SD t002", true).Single();
+                if (catalog.Models.Length != 2 || hd.Edition != ModelEdition.HD || sd.Edition != ModelEdition.SD ||
+                    MdxIndex.Read(new MemoryStream(hd.Read())).Version != 1100 ||
+                    MdxIndex.Read(new MemoryStream(sd.Read())).Version != 800)
+                    throw new Exception("Simulated CASC model lookup failed.");
+                Console.WriteLine("Verified simulated CASC enumeration, UnitSkin links and exact SD/HD selection.");
             }
             Console.WriteLine("Game folder settings, priority and cancellation passed.");
         }

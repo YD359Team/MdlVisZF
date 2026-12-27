@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace MdlVisZF.Pack;
 
 /// <summary>Read-only archive access. The caller supplies a trusted native library path.</summary>
-internal sealed class Archive : IDisposable
+internal sealed partial class Archive : IDisposable
 {
     private delegate byte OpenMpq(IntPtr path, uint priority, uint flags, out IntPtr handle);
     private delegate byte OpenCasc(IntPtr path, uint locale, out IntPtr handle);
@@ -74,23 +74,30 @@ internal sealed class Archive : IDisposable
         foreach (string root in roots)
         {
             string name = root + key.Replace('/', '\\');
-            IntPtr file;
-            if ((_casc ? _cas!(_storage, name, 0, 0, out file) :
-                _mpq!(_storage, name, 0, out file)) == 0) continue;
-            try
-            {
-                uint size = _size(file, out uint high);
-                if (high != 0 || size is 0 or > 33554432) throw new InvalidDataException($"Oversized or empty: {key}");
-                var bytes = new byte[size];
-                uint count;
-                byte ok = _casc ? _readCasc!(file, bytes, size, out count) :
-                    _readMpq!(file, bytes, size, out count, IntPtr.Zero);
-                if (ok == 0 || count != size) throw new IOException($"Incomplete read: {key}");
-                return bytes;
-            }
-            finally { _closeFile(file); }
+            if (ReadExact(name, 33554432) is { } bytes) return bytes;
         }
         return null;
+    }
+
+    private bool OpenEntry(string name, out IntPtr file) =>
+        (_casc ? _cas!(_storage, name, 0, 0, out file) : _mpq!(_storage, name, 0, out file)) != 0;
+
+    internal byte[]? ReadExact(string name, int maximum)
+    {
+        if (!OpenEntry(name, out var file)) return null;
+        try
+        {
+            uint size = _size(file, out uint high);
+            if (high != 0 || size == 0 || size > maximum)
+                throw new InvalidDataException($"Oversized or empty: {name}");
+            var bytes = new byte[size];
+            uint count;
+            byte ok = _casc ? _readCasc!(file, bytes, size, out count) :
+                _readMpq!(file, bytes, size, out count, IntPtr.Zero);
+            if (ok == 0 || count != size) throw new IOException($"Incomplete read: {name}");
+            return bytes;
+        }
+        finally { _closeFile(file); }
     }
 
     public void Dispose()
