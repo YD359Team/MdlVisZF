@@ -1,0 +1,50 @@
+using MdlVisZF.Core;
+
+static MemoryStream Model(uint version)
+{
+    var stream = new MemoryStream();
+    using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true);
+    writer.Write("MDLXVERS"u8);
+    writer.Write(4u);
+    writer.Write(version);
+    writer.Write("UNKN"u8);
+    writer.Write(3u);
+    writer.Write("abc"u8);
+    writer.Write("UNKN"u8);
+    writer.Write(0u);
+    stream.Position = 0;
+    return stream;
+}
+
+static void Reject(byte[] bytes)
+{
+    using var stream = new MemoryStream(bytes);
+    try { MdxIndex.Read(stream); }
+    catch (InvalidDataException) { return; }
+    throw new Exception($"Accepted malformed input of size {bytes.Length}.");
+}
+
+foreach (uint version in new uint[] { 800, 900, 1000, 1100, 9999 })
+{
+    using var stream = Model(version);
+    var index = MdxIndex.Read(stream);
+    if (index.Version != version || index.Chunks.Count != 3 ||
+        index.Chunks[1] != new MdxChunk("UNKN", 24, 3) ||
+        index.Chunks[2] != new MdxChunk("UNKN", 35, 0) ||
+        stream.Position != stream.Length)
+        throw new Exception($"Invalid index for {version}.");
+}
+
+using var valid = Model(1100);
+byte[] data = valid.ToArray();
+for (int length = 0; length < data.Length; length++)
+    if (length is not (16 or 27)) Reject(data[..length]);
+Reject([.. data, .. data[4..16]]);
+Reject([.. data[..4], .. data[16..]]);
+Reject([.. data[..20], 255, 255, 255, 255]);
+data[8] = 3;
+Reject(data);
+data[8] = 4;
+data[0] = 0;
+Reject(data);
+Console.WriteLine("MDX index checks passed.");

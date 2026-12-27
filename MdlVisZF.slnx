@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/MdlVisZF.Core/MdlVisZF.Core.csproj" />
+  <Project Path="src/MdlVisZF.Desktop/MdlVisZF.Desktop.csproj" />
+  <Project Path="tests/Checks/Checks.csproj" />
+</Solution>
