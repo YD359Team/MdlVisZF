@@ -28,7 +28,7 @@ git -C .zf checkout --detach e07bdf2ab096da1d2442e7df5b97df956a347c22
 
 ## Browser
 
-The [live demo](https://yd359team.github.io/MdlVisZF/) updates after a successful CI run on DEV_0.1.0. The Demo workflow in main promotes the browser artifact after checking its commit against the current branch head. The verify job checks version.txt and exercises the same Chromium flow on the deployed site. To retry deployment, run Demo from main after a successful browser build. Pull requests cannot deploy.
+The [live demo](https://yd359team.github.io/MdlVisZF/) updates after a successful Browser preview run on DEV_0.1.0, independently of the desktop builds. The Demo workflow in main promotes the browser artifact after checking its commit against the current branch head. The verify job checks version.txt and exercises the same Chromium flow on the deployed site. To retry deployment, run Demo from main after a successful browser build. Pull requests cannot deploy.
 
 ```sh
 dotnet workload install wasm-tools

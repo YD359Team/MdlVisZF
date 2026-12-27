@@ -11,7 +11,7 @@ Click a crystal to inspect its material, try **Next LOD**, or choose **Open MDX*
 
 ## Preview builds
 
-Download the matching archive from a [CI run](https://github.com/YD359Team/MdlVisZF/actions/workflows/ci.yml).
+Download the matching archive from [desktop CI](https://github.com/YD359Team/MdlVisZF/actions/workflows/ci.yml) or [Browser preview](https://github.com/YD359Team/MdlVisZF/actions/workflows/browser.yml).
 Each build includes GeometryDemo.mdx. See [Build and run](docs/platforms.md) for dependencies and limitations.
 
 | Host | Launch |
