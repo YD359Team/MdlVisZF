@@ -15,6 +15,12 @@ for name, title in [("storm", "StormLib"), ("casc", "CascLib")]:
     options = ["-DSTORM_USE_BUNDLED_LIBRARIES=ON", "-DSTORM_UNICODE=ON"] if name == "storm" else [
         "-DCASC_BUILD_SHARED_LIB=ON", "-DCASC_UNICODE=ON", "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"]
     if mac:
+        if name == "storm":
+            # The pinned target_link_options sends "-framework Carbon" as one
+            # literal argument. Ask CMake to split the option for AppleClang.
+            cmake = src / "CMakeLists.txt"
+            cmake.write_text(cmake.read_text().replace('PRIVATE "-framework Carbon"',
+                                                      'PRIVATE "SHELL:-framework Carbon"'))
         options += ["-DCMAKE_OSX_ARCHITECTURES=x86_64;arm64", "-DCMAKE_OSX_DEPLOYMENT_TARGET=15.0"]
     subprocess.run(["cmake", "-S", src, "-B", build, "-DBUILD_SHARED_LIBS=ON",
                     "-DCMAKE_BUILD_TYPE=Release", *options], check=True)

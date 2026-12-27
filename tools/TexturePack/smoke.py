@@ -44,3 +44,14 @@ result = run("casc-hd", casc, "empty-storage", "invalid.zip")
 assert result.returncode == 1 and "Cannot open" in result.stderr, result.stderr
 assert not Path("invalid.zip").exists()
 print("Verified CascLib binding and missing storage handling.")
+
+# Exercise name lookup and priority independently of the real storage test above.
+fixture = Path("fixture.so").resolve()
+subprocess.run(["cc", "-shared", "-fPIC", "tools/TexturePack/casc-fixture.c", "-o", fixture], check=True)
+for mode, ext, expected in [("casc", "blp", b"SD"), ("casc-hd", "dds", b"HD")]:
+    output = mode + ".zip"
+    result = run(mode, fixture, "empty-storage", output)
+    assert result.returncode == 0, result.stderr
+    with zipfile.ZipFile(output) as pack:
+        assert pack.read("Textures/Crystal." + ext) == expected
+print("Verified TVFS names and HD preference with simulated CASC responses.")

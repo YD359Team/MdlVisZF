@@ -20,6 +20,7 @@ try
     }
     if (paths.Count is 0 or > 8192) throw new InvalidDataException("Expected 1 to 8192 texture paths.");
     using var archive = new Archive(args[0] != "mpq", args[1], args[2]);
+    bool[] tiers = args[0] == "casc-hd" ? [true, false] : [false];
     var written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     using var output = new MemoryStream();
     int remaining = TexturePack.MaxBytes, missing = 0;
@@ -28,10 +29,10 @@ try
         foreach (string path in paths)
         {
             bool found = false;
-            foreach (var key in TexturePack.Candidates(path))
+            foreach (var (hd, key) in tiers.SelectMany(hd => TexturePack.Candidates(path).Select(key => (hd, key))))
             {
                 if (written.Contains(key)) { found = true; break; }
-                var bytes = archive.Read(key, args[0] == "casc-hd");
+                var bytes = archive.Read(key, hd);
                 if (bytes == null) continue;
                 if (bytes.Length > remaining) throw new InvalidDataException("Split this batch into smaller packs.");
                 remaining -= bytes.Length;

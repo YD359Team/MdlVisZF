@@ -105,7 +105,10 @@ public static class GameTextures
             try
             {
                 using var archive = new Archive(casc, Library(casc), path, wideCasc: true);
-                Search(label, key => archive.Read(key, hd) is byte[] bytes ? new MemoryStream(bytes, false) : null);
+                Stream? Read(string key, bool high) => archive.Read(key, high) is byte[] bytes
+                    ? new MemoryStream(bytes, false) : null;
+                if (casc && hd) Search("CASC HD", key => Read(key, true));
+                Search(label, key => Read(key, false));
             }
             catch (Exception e) when (e is IOException or DllNotFoundException or EntryPointNotFoundException
                 or BadImageFormatException or UnauthorizedAccessException)

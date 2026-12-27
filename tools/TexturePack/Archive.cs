@@ -67,9 +67,10 @@ internal sealed class Archive : IDisposable
 
     public byte[]? Read(string key, bool hd)
     {
+        // CascLib TVFS mount points use colons. Also try flattened path layouts.
         string[] roots = !_casc ? [""] : hd
-            ? [@"war3.w3mod\_hd.w3mod\", @"war3.w3mod\", ""]
-            : [@"war3.w3mod\", ""];
+            ? ["war3.w3mod:_hd.w3mod:", @"war3.w3mod:_hd.w3mod\", @"war3.w3mod\_hd.w3mod\"]
+            : ["war3.w3mod:", @"war3.w3mod\", ""];
         foreach (string root in roots)
         {
             string name = root + key.Replace('/', '\\');
