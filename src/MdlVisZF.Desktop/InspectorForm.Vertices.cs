@@ -145,7 +145,7 @@ internal sealed partial class SceneEditor
         _vertexMode.IsEnabled = _document != null && _meshes.Count > 0;
         _vertexMode.Text = _view.VertexMode ? "Object" : "Vertices";
         _delete.IsEnabled = _document != null && _activeMesh >= 0;
-        _newBone.IsEnabled = _document != null && _view.Motion != null;
+        _manageClip.IsEnabled = _newBone.IsEnabled = _document != null && _view.Motion != null;
         UpdateBindingTools();
         _vertexBar.IsVisible = _view.VertexMode;
         if (!_view.VertexMode) { UpdateTopology(); return; }
@@ -166,7 +166,8 @@ internal sealed partial class SceneEditor
         if (id == null) return;
         if (id.Value < 0)
         {
-            if (_document!.LastHistoryWasKey && _view.Motion != null)
+            if (_document!.LastClipChange is int index) RefreshClips(index);
+            else if (_document.LastHistoryWasKey && _view.Motion != null)
             {
                 _view.UpdateKeys(_document.Motion, _view.FrameMs);
                 UpdateEditBar();

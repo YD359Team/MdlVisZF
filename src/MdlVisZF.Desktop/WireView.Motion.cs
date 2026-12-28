@@ -130,6 +130,8 @@ internal sealed partial class WireView
         _clip.Text = _clip.IsEnabled ? motion!.Clips[0].Name + "  ›" : "No clips";
     }
 
+    public event Action<int>? ClipChanged;
+
     public void SelectClip(int index, bool play = false)
     {
         if (Motion == null || index < 0 || index >= Motion.Clips.Count) return;
@@ -139,6 +141,7 @@ internal sealed partial class WireView
         SyncClip(reload: false);
         _clip.Text = Motion.Clips[index].Name + "  ›";
         Seek(0);
+        ClipChanged?.Invoke(index);
         if (resume) _ = PlayAsync();
     }
 

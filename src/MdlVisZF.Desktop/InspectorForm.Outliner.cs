@@ -35,6 +35,7 @@ internal sealed partial class SceneEditor
     {
         if (_assets == null) return;
         _joints.Clear();
+        _clipNodes.Clear();
         _tree.BeginUpdate();
         try
         {
@@ -50,7 +51,11 @@ internal sealed partial class SceneEditor
             {
                 var clips = new TreeNode($"Animations ({rig.Clips.Count})");
                 for (int i = 0; i < rig.Clips.Count; i++)
-                    clips.Children.Add(new TreeNode(new Entry(Kind.Clip, i, Clean(rig.Clips[i].Name))));
+                {
+                    var item = new TreeNode(new Entry(Kind.Clip, i, Clean(rig.Clips[i].Name)));
+                    clips.Children.Add(item);
+                    _clipNodes.Add(item);
+                }
                 if (rig.Clips.Count > 0) _tree.Nodes.Add(clips);
                 var bones = new TreeNode($"Skeleton ({rig.Nodes.Count})");
                 var parents = new Dictionary<int, TreeNode>();
@@ -127,7 +132,8 @@ internal sealed partial class SceneEditor
             {
                 var clip = motion.Clips[entry.Id];
                 Row($"{clip.Start} – {clip.End} ms   ·   {(clip.Loop ? "Loop" : "Once")}");
-                _view.SelectClip(entry.Id);
+                if (_view.ClipIndex != entry.Id || _view.FrameMs < 0) _view.SelectClip(entry.Id);
+                ClipProperties(entry.Id);
             }
             else
             {

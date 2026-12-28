@@ -24,6 +24,31 @@ internal sealed partial class SceneEditor
         void UpdateAuto() => auto.Text = _autoKey ? "Auto Key · On" : "Auto Key · Off";
         UpdateAuto();
         auto.Click += (_, _) => { _autoKey = !_autoKey; UpdateAuto(); _view.Focus(); };
+        var copyPose = new Button { Text = "Copy pose", ToolTip = "Copy all named bones at the current saved frame" };
+        var pastePose = new Button { Text = "Paste pose", ToolTip = "Key matching bones in this frame" };
+        copyPose.Click += (_,_) =>
+        {
+            if (_view.Draft != null) { _editStatus.Text = "Set key or clear the preview before copying"; return; }
+            _owner.PoseCopy = (doc.Motion,_view.ClipIndex,_view.FrameMs);
+            _editStatus.Text = $"Copied rig pose at {_view.FrameMs} ms";
+        };
+        pastePose.Click += (_,_) =>
+        {
+            if (_owner.PoseCopy is not { } copy) { _editStatus.Text = "Copy a pose first"; return; }
+            if (_view.Draft != null) { _editStatus.Text = "Set key or clear the preview before pasting"; return; }
+            try
+            {
+                int count = doc.PasteRigPose(copy.Motion,copy.Clip,copy.Ms,_view.ClipIndex,_view.FrameMs);
+                _view.UpdateKeys(doc.Motion,_view.FrameMs);
+                UpdateEditBar();
+                _editStatus.Text = $"Pose keyed on {count} matching bones · Ctrl+Z to restore";
+                _view.Focus();
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException)
+            {
+                _editStatus.Text = ex.Message;
+            }
+        };
         var status = new Label();
         var hint = new Label();
         var previous = new Button { Text = "‹", ToolTip = "Previous key" };
@@ -58,12 +83,13 @@ internal sealed partial class SceneEditor
             values.Children.Add(fields[i]);
         }
         foreach (var row in new UIElement[] { Line(toggle, auto), channels, Line(previous, status, next), hint, values,
-            Line(insert, remove), Line(time, jump, move) }) _properties.Children.Add(row);
+            Line(insert, remove), Line(time, jump, move), Line(copyPose, pastePose) }) _properties.Children.Add(row);
 
         void RefreshFrame()
         {
             long ms = _view.FrameMs;
             int clip = _view.ClipIndex;
+            copyPose.IsEnabled = pastePose.IsEnabled = ms >= 0 && !_view.Playing;
             for (int i = 0; i < buttons.Count; i++) buttons[i].IsEnabled = i != (int)channelNow;
             bool rotation = channelNow == PoseChannel.Rotate;
             fields[3].IsVisible = rotation;
