@@ -88,6 +88,25 @@ try {
     await choose(-1);
     await click(/^Apply bone$/);
     const authored = await transform();
+    await click(/^Chain$/);
+    await page.mouse.click(390,350);
+    await page.mouse.click(455,300);
+    await page.keyboard.press("Escape");
+    const chained = await transform();
+    const tipBone = chained.indexOf("Bone.002");
+    if (tipBone < 0 || chained.readInt32LE(tipBone+84)!==2 ||
+        chained.readUInt32LE(chained.indexOf("PIVT")+4)!==48)
+        throw new Error("Chain did not extend from previous joint");
+    await click(/^Set pivot$/);
+    await page.mouse.click(530,365);
+    const relocated = await transform();
+    if (chained.subarray(-12).equals(relocated.subarray(-12))) throw new Error("Pivot did not move");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(chained)) throw new Error("Pivot undo failed");
+    await click(/^Undo$/);
+    await click(/^Undo$/);
+    if (!(await transform()).equals(authored)) throw new Error("Chain undo failed");
+    console.log("Verified chain placement, pivot move and undo");
     const jointOffset = authored.indexOf("Helmet");
     if (jointOffset < 0 || authored.readInt32LE(jointOffset+84)!==0 ||
         authored.readUInt32LE(authored.indexOf("PIVT")+4)!==24)
@@ -287,6 +306,22 @@ try {
     const edgeButton = await page.getByRole("button",{name:/2 Edge/}).boundingBox();
     const cx = rail.x + rail.width/2;
     const cy = (rail.y + edgeButton.y + edgeButton.height + 2)/2;
+    await click(/^Weight Paint ›$/);
+    await choose(0);
+    await page.getByRole("button",{name:/^Stop painting$/}).waitFor({state:"attached",timeout:5000});
+    const brushX = cx - (rail.y-cy)*0.537;
+    await page.mouse.move(brushX,cy-(rail.y-cy)*0.85);
+    await page.mouse.down();
+    await page.mouse.move(brushX,cy+(rail.y-cy)*0.85,{steps:5});
+    await page.mouse.up();
+    await page.keyboard.press("Escape");
+    const painted = await transform();
+    const groupStart = painted.indexOf("GNDX")+8;
+    const paintedCount = painted.subarray(groupStart,groupStart+24).filter(v=>v!==0).length;
+    if (paintedCount!==12) throw new Error("Expected 12 painted cube rows, got "+paintedCount);
+    await click(/^Undo$/);
+    if (!(await transform()).equals(cube)) throw new Error("Brush stroke was not atomic");
+    console.log("Verified weight paint through seams and single undo");
     async function checkMesh(vertices, triangles) {
         const bytes = await transform();
         const n = bytes.readUInt32LE(bytes.indexOf("VRTX")+4);
