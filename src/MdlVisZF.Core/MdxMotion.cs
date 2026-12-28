@@ -3,6 +3,7 @@ using System.Text;
 
 namespace MdlVisZF.Core;
 
+public readonly record struct PoseOverride(int Bone, PoseChannel Channel, Vector4 Value);
 public sealed record MotionClip(string Name, uint Start, uint End, bool Loop);
 public sealed record RigNode(string Name, int Id, int Parent, Vector3 Pivot, bool Helper);
 
@@ -74,7 +75,7 @@ public sealed partial class MdxMotion
             .Select(t => t - (int)clip.Start).Distinct().Order().ToArray();
     }
 
-    public Dictionary<int, Matrix4x4> Pose(int clipIndex, long milliseconds, bool wrap = true)
+    public Dictionary<int, Matrix4x4> Pose(int clipIndex, long milliseconds, bool wrap = true, PoseOverride? preview = null)
     {
         var clip = Clips[clipIndex];
         long length = clip.End - clip.Start;
@@ -93,6 +94,17 @@ public sealed partial class MdxMotion
                 if (track.Tag == "KGRT") rotation = Rotation(value);
                 if (track.Tag == "KGSC") scale = new(value.X, value.Y, value.Z);
                 if (track.Tag == "KGTR") translation = new(value.X, value.Y, value.Z);
+            }
+            // Replace one local component before inheriting the parent transform.
+            if (preview is { } edit && edit.Bone == node.Id)
+            {
+                var v = edit.Value;
+                switch (edit.Channel)
+                {
+                    case PoseChannel.Move: translation = new(v.X, v.Y, v.Z); break;
+                    case PoseChannel.Rotate: rotation = Rotation(v); break;
+                    case PoseChannel.Scale: scale = new(v.X, v.Y, v.Z); break;
+                }
             }
             var matrix = Matrix4x4.CreateTranslation(-node.Pivot) * Matrix4x4.CreateScale(scale) *
                 Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(node.Pivot + translation);

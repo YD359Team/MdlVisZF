@@ -13,14 +13,14 @@ internal sealed partial class WireView
     private bool _cancelClick;
 
     protected override List<MenuItem>? GetDefaultContextMenu() =>
-        _cancelClick || _edit != null || _drag.HasValue ? null : AddMenu;
+        _cancelClick || Transforming || _drag.HasValue ? null : AddMenu;
 
     public event Action<Point>? AddRequested;
     public bool EmptyDocument { get; set; }
 
     public bool AddShortcut(KeyEventArgs e)
     {
-        if (e.Key != Key.A || e.Modifiers != KeyModifiers.Shift || _edit != null || _drag.HasValue)
+        if (e.Key != Key.A || e.Modifiers != KeyModifiers.Shift || Transforming || _drag.HasValue)
             return false;
         var origin = GetAbsolutePosition();
         AddRequested?.Invoke(new Point(origin.X + (_cursor.X > 0 ? _cursor.X : LocalBounds.Width/2),

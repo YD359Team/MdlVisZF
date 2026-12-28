@@ -159,8 +159,8 @@ internal sealed partial class WireView : InteractiveControl
     protected override void OnMouseDown(MouseButtonEventArgs e)
     {
         _cursor = At(e.Location);
-        _cancelClick = e.Button == MouseButton.Right && _edit != null;
-        if (_edit != null)
+        _cancelClick = e.Button == MouseButton.Right && Transforming;
+        if (Transforming)
         {
             e.Handled = true;
             if (e.Button == MouseButton.Right) FinishTransform(false);
@@ -195,7 +195,7 @@ internal sealed partial class WireView : InteractiveControl
     protected override void OnMouseMove(MouseMoveEventArgs e)
     {
         _cursor = At(e.Location);
-        if (_edit != null) { UpdateTransform(); return; }
+        if (Transforming) { UpdateTransform(); return; }
         if (!_drag.HasValue) return;
         if (_anchor != null) { _last = Local(e.Location); InvalidateVisual(); return; }
         Vector2 delta = new(e.Location.X - _last.X, e.Location.Y - _last.Y);
@@ -230,7 +230,7 @@ internal sealed partial class WireView : InteractiveControl
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
-        if (_edit != null) { e.Handled = true; return; }
+        if (Transforming) { e.Handled = true; return; }
         var origin = GetAbsolutePosition();
         Point local = new(e.Location.X - origin.X, e.Location.Y - origin.Y);
         _camera.ZoomAt(new(local.X - LocalBounds.Width / 2f, local.Y - LocalBounds.Height / 2f), Math.Sign(e.Delta));

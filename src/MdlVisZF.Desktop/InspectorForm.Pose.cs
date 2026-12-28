@@ -11,12 +11,19 @@ namespace MdlVisZF.Desktop;
 internal sealed partial class SceneEditor
 {
     private bool _poseMode;
-    private PoseChannel _channel;
+    private bool _autoKey;
     private Action? _insertPoseKey;
 
-    private void PoseProperties(int bone)
+    private void PoseProperties(RigNode joint, Button toggle)
     {
         if (_document is not { } doc) return;
+        int bone = joint.Id;
+        _view.SetPoseTarget(joint);
+        var channelNow = (PoseChannel)_view.CurrentTool;
+        var auto = new Button { ToolTip = "Write a key after confirming a viewport transform" };
+        void UpdateAuto() => auto.Text = _autoKey ? "Auto Key · On" : "Auto Key · Off";
+        UpdateAuto();
+        auto.Click += (_, _) => { _autoKey = !_autoKey; UpdateAuto(); _view.Focus(); };
         var status = new Label();
         var hint = new Label();
         var previous = new Button { Text = "‹", ToolTip = "Previous key" };
@@ -42,7 +49,7 @@ internal sealed partial class SceneEditor
         {
             var button = new Button { Text = channel.ToString() };
             buttons.Add(button);
-            button.Click += (_, _) => { _channel = channel; RefreshFrame(); };
+            button.Click += (_, _) => _view.ChooseOperation((WireView.Operation)channel);
             channels.Children.Add(button);
         }
         for (int i = 0; i < fields.Length; i++)
@@ -50,15 +57,15 @@ internal sealed partial class SceneEditor
             fields[i] = new TextBox { Width = 55, ToolTip = i == 3 ? "Angle in degrees" : "XYZ"[i].ToString() };
             values.Children.Add(fields[i]);
         }
-        foreach (var row in new UIElement[] { channels, Line(previous, status, next), hint, values,
+        foreach (var row in new UIElement[] { Line(toggle, auto), channels, Line(previous, status, next), hint, values,
             Line(insert, remove), Line(time, jump, move) }) _properties.Children.Add(row);
 
         void RefreshFrame()
         {
             long ms = _view.FrameMs;
             int clip = _view.ClipIndex;
-            for (int i = 0; i < buttons.Count; i++) buttons[i].IsEnabled = i != (int)_channel;
-            bool rotation = _channel == PoseChannel.Rotate;
+            for (int i = 0; i < buttons.Count; i++) buttons[i].IsEnabled = i != (int)channelNow;
+            bool rotation = channelNow == PoseChannel.Rotate;
             fields[3].IsVisible = rotation;
             hint.Text = rotation ? "Axis X / Y / Z   ·   Degrees" : "Local X / Y / Z";
             keys = [];
@@ -68,11 +75,11 @@ internal sealed partial class SceneEditor
             if (_view.Playing) { status.Text = "Pause to edit"; return; }
             try
             {
-                keys = doc.Motion.LocalKeys(bone, _channel, clip);
+                keys = doc.Motion.LocalKeys(bone, channelNow, clip);
                 previous.IsEnabled = keys.Any(k => k < ms);
                 next.IsEnabled = keys.Any(k => k > ms);
                 if (ms < 0) { status.Text = "Rest · Go to a frame"; return; }
-                Vector4 v = doc.Motion.LocalValue(bone, _channel, clip, ms);
+                Vector4 v = _view.Draft?.Value ?? doc.Motion.LocalValue(bone, channelNow, clip, ms);
                 if (rotation)
                 {
                     if (v.W < 0) v = -v;
@@ -82,7 +89,8 @@ internal sealed partial class SceneEditor
                         2 * MathF.Atan2(length, v.W) * 180 / MathF.PI);
                 }
                 bool exact = Array.BinarySearch(keys, (int)ms) >= 0;
-                status.Text = $"{_channel} · {ms} ms · {(exact ? "Key" : "Sample")}";
+                string state = _view.Draft != null ? "Preview" : exact ? "Key" : "Sample";
+                status.Text = $"{channelNow} · {ms} ms · {state}";
                 for (int i = 0; i < fields.Length; i++)
                 {
                     fields[i].Text = v[i].ToString("R", CultureInfo.InvariantCulture);
@@ -112,21 +120,21 @@ internal sealed partial class SceneEditor
                 if (action == move)
                 {
                     long target = Destination();
-                    doc.MoveKey(bone, _channel, clip, ms, target);
+                    doc.MoveKey(bone, channelNow, clip, ms, target);
                     ms = target;
                 }
-                else if (action == remove) doc.RemoveKey(bone, _channel, clip, ms);
+                else if (action == remove) doc.RemoveKey(bone, channelNow, clip, ms);
                 else
                 {
                     Vector4 v = default;
-                    for (int i = 0; i < (_channel == PoseChannel.Rotate ? 4 : 3); i++)
+                    for (int i = 0; i < (channelNow == PoseChannel.Rotate ? 4 : 3); i++)
                     {
                         if (!float.TryParse(fields[i].Text?.Replace(',', '.'), NumberStyles.Float,
                             CultureInfo.InvariantCulture, out float value) || !float.IsFinite(value))
                             throw new InvalidOperationException("Enter finite numeric values.");
                         v[i] = value;
                     }
-                    if (_channel == PoseChannel.Rotate)
+                    if (channelNow == PoseChannel.Rotate)
                     {
                         var axis = new Vector3(v.X,v.Y,v.Z);
                         if (axis.LengthSquared() < 1e-12f || !float.IsFinite(axis.LengthSquared()))
@@ -134,7 +142,7 @@ internal sealed partial class SceneEditor
                         var q = Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), v.W * (MathF.PI / 180));
                         v = new(q.X,q.Y,q.Z,q.W);
                     }
-                    doc.SetKey(bone, _channel, clip, ms, v);
+                    doc.SetKey(bone, channelNow, clip, ms, v);
                 }
                 _view.UpdateKeys(doc.Motion, ms);
                 UpdateEditBar();
@@ -149,6 +157,31 @@ internal sealed partial class SceneEditor
         next.Click += (_, _) => _view.JumpTo(keys.First(k => k > _view.FrameMs));
         foreach (var b in new[] { insert, remove, move, jump }) b.Click += (_, _) => Edit(b);
         _insertPoseKey = () => Edit(insert);
+        _view.PoseToolChanged = tool =>
+        {
+            channelNow = (PoseChannel)tool;
+            RefreshFrame();
+        };
+        _view.PoseConfirmed = draft =>
+        {
+            RefreshFrame();
+            if (!_autoKey)
+            {
+                _editStatus.Text = "Pose preview · I to key · Esc to reset";
+                return;
+            }
+            try
+            {
+                doc.SetKey(bone, draft.Channel, _view.ClipIndex, _view.FrameMs, draft.Value);
+                _view.UpdateKeys(doc.Motion, _view.FrameMs);
+                UpdateEditBar();
+                _editStatus.Text = $"Keyed {draft.Channel} · {_view.FrameMs} ms";
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException)
+            {
+                _editStatus.Text = ex.Message;
+            }
+        };
         _view.FrameChanged = RefreshFrame;
         RefreshFrame();
     }

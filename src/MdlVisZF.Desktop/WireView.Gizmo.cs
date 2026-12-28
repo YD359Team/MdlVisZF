@@ -16,10 +16,10 @@ internal sealed partial class WireView
     // Use identical projected strokes for drawing and hit testing.
     private int Gizmo(Graphics? g, Vector2 mouse)
     {
-        if (!CanEdit || Tool != PointerTool.Select || _pose != null) return -1;
-        var pivot = _edit != null ? _edit.Pivot + (_valid ? _edit.Shift : default) :
+        if (!CanEdit || Tool != PointerTool.Select || (_pose != null && !CanPose)) return -1;
+        var pivot = CanPose ? default : _edit != null ? _edit.Pivot + (_valid ? _edit.Shift : default) :
             GeometryTransform.Center(_selection!, VertexMode ? Vertices : null);
-        var center = CenterOf(pivot);
+        var center = CanPose ? JointCenter() : CenterOf(pivot);
         if (!float.IsFinite(center.LengthSquared())) return -1;
         float best = 7;
         int hit = -1;
@@ -43,8 +43,8 @@ internal sealed partial class WireView
             Vector2 label;
             if (_operation == Operation.Rotate)
             {
-                Vector2 u = ScreenVector(Axis((i+1)%3));
-                Vector2 v = ScreenVector(Axis((i+2)%3));
+                Vector2 u = ScreenVector(WorldAxis((i+1)%3));
+                Vector2 v = ScreenVector(WorldAxis((i+2)%3));
                 var last = center + u * HandleSize;
                 for (int j = 1; j <= 64; j++)
                 {
@@ -57,7 +57,7 @@ internal sealed partial class WireView
             }
             else
             {
-                var dir = ScreenVector(Axis(i));
+                var dir = ScreenVector(WorldAxis(i));
                 if (dir.LengthSquared() < .01f) continue;
                 var unit = Vector2.Normalize(dir);
                 var end = center + HandleSize * dir;

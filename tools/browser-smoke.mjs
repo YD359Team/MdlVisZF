@@ -534,18 +534,36 @@ try {
     const unkeyed = await transform();
     await click(/^Pose$/);
     await click(/^\+40 ms$/);
+    await click(/^Move G$/);
+    const draft = await transform("g","x","7","Enter");
+    if (!draft.equals(unkeyed)) throw new Error("Uncommitted pose leaked into MDX");
     await click(/^Set key$/);
     const keyed = await transform();
     const added = keyed.indexOf("Bone.001");
     if (added < 0 || keyed.toString("ascii", added+92, added+96) !== "KGTR" ||
-        keyed.readInt32LE(added+108) !== 40)
+        keyed.readInt32LE(added+108) !== 40 || keyed.readFloatLE(added+112) !== 7)
         throw new Error("Missing local translation key at 40 ms");
     await click(/^Delete key$/);
     if (!(await transform()).equals(unkeyed)) throw new Error("Key removal changed unrelated bytes");
     await click(/^Undo$/);
     if (!(await transform()).equals(keyed)) throw new Error("Key undo failed");
     await click(/^Undo$/);
+    await click(/^Auto Key · Off$/);
+    const spinKey = await transform("r","z","9","0","Enter");
+    if (spinKey.toString("ascii",added+92,added+96) !== "KGRT" ||
+        Math.abs(spinKey.readFloatLE(added+120)-Math.SQRT1_2) > 0.0001)
+        throw new Error("Auto Key rotation failed");
     await click(/^Undo$/);
+    await click(/^Scale S$/);
+    if (!(await transform("s","x","2","Escape")).equals(unkeyed)) throw new Error("Scale cancel failed");
+    await click(/^Scale S$/);
+    const scaleKey = await transform("s","x","2","Enter");
+    if (scaleKey.toString("ascii",added+92,added+96) !== "KGSC" || scaleKey.readFloatLE(added+112) !== 2)
+        throw new Error("Auto Key scale failed");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(unkeyed)) throw new Error("Auto Key undo failed");
+    await click(/^Undo$/);
+    console.log("Verified pose preview, Auto Key rotation and scale");
     console.log("Verified pose key insertion, deletion and undo");
     if (errors.length || writes.length) throw new Error(JSON.stringify({errors, writes}));
     console.log("Demo restored at " + url);

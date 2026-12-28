@@ -108,6 +108,7 @@ internal sealed partial class WireView
     public void BindMotion(MdxMotion? motion, string? error = null)
     {
         FrameChanged = null;
+        SetPoseTarget(null);
         Pause();
         Motion = motion;
         _pose = null;
@@ -143,6 +144,7 @@ internal sealed partial class WireView
     private void Seek(long position, bool playing = false)
     {
         if (Motion == null || Motion.Clips.Count == 0) return;
+        _preview = null;
         long duration = Motion.Clips[_sequence].End - Motion.Clips[_sequence].Start;
         bool loop = playing && Motion.Clips[_sequence].Loop && duration > 0;
         long shown = loop ? position % duration : Math.Clamp(position, 0, duration);

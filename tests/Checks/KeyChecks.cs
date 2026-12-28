@@ -14,6 +14,13 @@ internal static class KeyChecks
             catch (InvalidOperationException) when (doc.ExportGeometry().SequenceEqual(bytes)) { return; }
             throw new Exception("Invalid key operation changed document.");
         }
+        var sample = doc.Motion.Pose(0,800,false,new PoseOverride(0,PoseChannel.Move,new(5,2,4,0)));
+        if (sample[1].Translation != new Vector3(5,2,4) || doc.Motion.Pose(0,800)[1].M43 != 8 ||
+            doc.HasEdits || !doc.ExportGeometry().SequenceEqual(source)) throw new Exception("Parent preview leaked.");
+        var rotated = doc.Motion.Pose(0,800,false,new PoseOverride(1,PoseChannel.Rotate,new(0,0,1,0)));
+        var scaled = doc.Motion.Pose(0,800,false,new PoseOverride(1,PoseChannel.Scale,new(2,3,4,0)));
+        if (rotated[1].M11 != -1 || rotated[1].M43 != 8 || scaled[1].M22 != 3 || scaled[1].M43 != 8)
+            throw new Exception("Preview lost parent or channel.");
         var spin = doc.Motion.Pose(1,400)[1];
         doc.SetKey(0, PoseChannel.Move, 0, 800, new(0,0,12,0));
         if (doc.Motion.Pose(0,400)[0].M43 != 6) throw new Exception("Interpolation after replacement failed.");

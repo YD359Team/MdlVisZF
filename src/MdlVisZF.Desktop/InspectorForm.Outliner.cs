@@ -94,6 +94,7 @@ internal sealed partial class SceneEditor
         _activeMesh = active;
         UpdateEditBar();
         _view.FrameChanged = null;
+        _view.SetPoseTarget(null);
         _insertPoseKey = null;
         _properties.Children.Clear();
         int target = TextureTarget(entry);
@@ -138,11 +139,16 @@ internal sealed partial class SceneEditor
                     toggle.Click += (_, _) =>
                     {
                         _poseMode = !_poseMode;
-                        if (_poseMode) _view.JumpTo(Math.Max(0, _view.FrameMs));
+                        if (_poseMode)
+                        {
+                            _view.SetVertexMode(false);
+                            _view.JumpTo(Math.Max(0, _view.FrameMs));
+                        }
                         Inspect(entry);
+                        _view.Focus();
                     };
+                    if (_poseMode) { PoseProperties(joint, toggle); return; }
                     _properties.Children.Add(toggle);
-                    if (_poseMode) { PoseProperties(joint.Id); return; }
                 }
                 BoneProperties(joint, motion);
                 InspectWeights(joint, Row);

@@ -43,27 +43,41 @@ internal sealed partial class WireView
     public void ChooseOperation(Operation operation)
     {
         Tool = PointerTool.Select;
+        FinishTransform(false);
+        if (_operation != operation && _preview != null) Preview(null);
         _operation = operation;
         Pause();
-        if (_pose != null) Seek(-1);
+        if (_poseTarget != null)
+        {
+            if (_position < 0) Seek(0);
+            PoseToolChanged?.Invoke(operation);
+        }
+        else if (_pose != null) Seek(-1);
         OperationChanged?.Invoke(operation);
         Focus();
         InvalidateVisual();
     }
 
-    private bool CanEdit => _edits != null && _selection != null && !_selection.Positions.IsEmpty &&
+    private bool CanEdit => CanPose || _edits != null && _selection != null && !_selection.Positions.IsEmpty &&
         (!VertexMode || Vertices.Count > 0) && _meshes.Any(m => ReferenceEquals(m.Mesh, _selection));
 
     private void StartTransform(Operation operation, int axis, bool handle)
     {
         if (!CanEdit || _drag.HasValue || Pixels <= 0) return;
         ChooseOperation(operation);
-        var document = _edits!;
-        int id = 0;
-        while (id < document.Meshes.Count && !ReferenceEquals(document.Meshes[id], _selection)) id++;
-        if (id == document.Meshes.Count) return;
-        _edit = document.BeginTransform(id, VertexMode ? Vertices : null);
-        _center = CenterOf(_edit.Pivot);
+        if (CanPose)
+        {
+            if (!BeginPose()) return;
+        }
+        else
+        {
+            var document = _edits!;
+            int id = 0;
+            while (id < document.Meshes.Count && !ReferenceEquals(document.Meshes[id], _selection)) id++;
+            if (id == document.Meshes.Count) return;
+            _edit = document.BeginTransform(id, VertexMode ? Vertices : null);
+            _center = CenterOf(_edit.Pivot);
+        }
         _start = _cursor;
         _number = "";
         _axis = axis;
@@ -74,7 +88,7 @@ internal sealed partial class WireView
 
     private void UpdateTransform()
     {
-        if (_edit == null) return;
+        if (!Transforming) return;
         _valid = false;
         float value = 0;
         bool typed = _number.Length > 0;
@@ -90,7 +104,9 @@ internal sealed partial class WireView
         var delta = _cursor - _start;
         var a = _start - _center;
         var b = _cursor - _center;
-        var direction = ScreenVector(axis);
+        var direction = ScreenVector(_axis < 0 ? axis : WorldAxis(_axis));
+        if (_posing && _operation == Operation.Move && _axis >= 0)
+            direction = ScreenVector(Vector3.TransformNormal(axis, ParentBasis));
         float along = direction.LengthSquared() < .01f ? -delta.Y :
             Vector2.Dot(delta, direction) / direction.LengthSquared();
         Vector3 move = default, scale = Vector3.One;
@@ -103,6 +119,15 @@ internal sealed partial class WireView
             else
             {
                 var world = Vector3.TransformNormal(new Vector3(delta.X, 0, -delta.Y), inverse);
+                if (_posing)
+                {
+                    if (!Matrix4x4.Invert(ParentBasis, out var local))
+                    {
+                        TransformStatus?.Invoke("Parent scale is singular · choose an axis");
+                        return;
+                    }
+                    world = Vector3.TransformNormal(world, local);
+                }
                 move = typed ? (world.LengthSquared() > 0 ? Vector3.Normalize(world) : Vector3.UnitX) * value
                     : world * (float)(_radius / Pixels);
             }
@@ -114,6 +139,12 @@ internal sealed partial class WireView
             {
                 value = RotationDegrees(a, b, delta, axis);
             }
+            if (_posing && _axis < 0)
+            {
+                axis = Vector3.TransformNormal(axis, Matrix4x4.Transpose(ParentBasis));
+                if (axis.LengthSquared() < 1e-12f) return;
+                axis = Vector3.Normalize(axis);
+            }
             rotation = Quaternion.CreateFromAxisAngle(axis, value * (MathF.PI / 180));
             label = $"{value:G5}°";
         }
@@ -124,8 +155,12 @@ internal sealed partial class WireView
             scale = _axis < 0 ? new Vector3(value) : Vector3.One + axis * (value - 1);
             label = $"× {value:G5}";
         }
-        _valid = _edit.Preview(move, rotation, scale);
-        ApplyPose();
+        if (_posing) _valid = PreviewTransform(move, rotation, scale);
+        else
+        {
+            _valid = _edit!.Preview(move, rotation, scale);
+            ApplyPose();
+        }
         string constraint = _axis < 0 ? "" : " " + "XYZ"[_axis];
         TransformStatus?.Invoke(_valid
             ? $"{_operation}{constraint}   {label}   ·   X Y Z   ·   Enter applies   ·   Esc cancels"
@@ -141,8 +176,8 @@ internal sealed partial class WireView
         {
             // Recover the polar angles in the ring plane, even when it projects
             // as a narrow ellipse. Edge-on rings have no invertible projection.
-            var u = ScreenVector(Axis((_axis+1)%3));
-            var v = ScreenVector(Axis((_axis+2)%3));
+            var u = ScreenVector(WorldAxis((_axis+1)%3));
+            var v = ScreenVector(WorldAxis((_axis+2)%3));
             if (Math.Abs(Cross(u,v)) < .05f) return delta.X - delta.Y;
             a = new(Cross(a,v), Cross(u,a));
             b = new(Cross(b,v), Cross(u,b));
@@ -153,11 +188,15 @@ internal sealed partial class WireView
 
     private void FinishTransform(bool apply)
     {
-        if (_edit is not { } edit || (apply && !_valid)) return;
+        if (!Transforming || (apply && !_valid)) return;
+        var edit = _edit;
         _edit = null;
-        if (_fromHandle) ReleaseMouseCapture();
+        bool release = _fromHandle;
         _fromHandle = false;
         _axis = -1;
+        if (_posing) FinishPose(apply);
+        if (release) ReleaseMouseCapture();
+        if (edit == null) return;
         ApplyPose();
         if (apply) Transformed?.Invoke(edit);
         SelectionUpdated?.Invoke();
@@ -171,8 +210,15 @@ internal sealed partial class WireView
 
     public bool TransformKey(KeyEventArgs e)
     {
-        if (_edit == null)
+        if (!Transforming)
         {
+            if (e.Key == Key.Escape && _preview != null)
+            {
+                Preview(null);
+                FrameChanged?.Invoke();
+                TransformStatus?.Invoke("Pose preview cleared");
+                return true;
+            }
             if (!CanEdit || e.Modifiers != KeyModifiers.None || e.Key is not (Key.G or Key.R or Key.S))
                 return false;
             StartTransform(e.Key == Key.G ? Operation.Move : e.Key == Key.R ? Operation.Rotate : Operation.Scale, -1, false);
