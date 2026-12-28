@@ -130,6 +130,7 @@ internal sealed partial class SceneEditor
             {
                 var joint = motion.Nodes[entry.Id];
                 _view.ShowWeights(joint.Id);
+                BoneProperties(joint, motion);
                 InspectWeights(joint, Row);
                 Row($"{(joint.Helper ? "Helper" : "Bone")} {joint.Id}   ·   Parent {joint.Parent}");
                 Row($"Pivot   {joint.Pivot.X:G5}   {joint.Pivot.Y:G5}   {joint.Pivot.Z:G5}");

@@ -139,6 +139,7 @@ internal sealed partial class SceneEditor
         _vertexMode.IsEnabled = _document != null && _meshes.Count > 0;
         _vertexMode.Text = _view.VertexMode ? "Object" : "Vertices";
         _delete.IsEnabled = _document != null && _activeMesh >= 0;
+        _newBone.IsEnabled = _document != null && _view.Motion != null;
         _bindBone.IsVisible = !_view.VertexMode && _view.Motion?.Nodes.Any(n => !n.Helper) == true;
         _bindBone.IsEnabled = _delete.IsEnabled && !_meshes[_activeMesh].Positions.IsEmpty;
         _vertexBar.IsVisible = _view.VertexMode;
@@ -158,6 +159,7 @@ internal sealed partial class SceneEditor
     {
         int? id = redo ? _document?.Redo() : _document?.Undo();
         if (id == null) return;
+        if (id.Value < 0) { RefreshRig(~id.Value); return; }
         _view.ClearElements();
         if (_nodesById.Count != _meshes.Count) RebuildScene(_nodesById.Count > _meshes.Count ? -1 : id.Value);
         else RevealMove(id);

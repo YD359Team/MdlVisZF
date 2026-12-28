@@ -186,7 +186,7 @@ internal sealed partial class WireView
     private void DrawBones(Graphics g, Func<Vector3, Point> project)
     {
         _jointHits.Clear();
-        if (!_overlay || Motion == null || _meshes.Count == 0) return;
+        if (!_overlay || Motion == null) return;
         if (_weightBone is int bone)
             foreach (var (mesh, vertices, _, _) in _meshes)
                 for (int i = 0; i < vertices.Length; i++)

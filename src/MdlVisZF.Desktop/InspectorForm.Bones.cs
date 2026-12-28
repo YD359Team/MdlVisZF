@@ -14,6 +14,8 @@ internal sealed partial class SceneEditor
 
     private void SetupBones()
     {
+        _gizmoTools.Children.Add(_newBone);
+        _newBone.Click += (_, _) => AddBone();
         _gizmoTools.Children.Add(_bindBone);
         _view.JointPicked += id =>
         {

@@ -197,6 +197,7 @@ internal sealed partial class SceneEditor
         SetupSurface(host, properties);
         host.DockTo(chunks, DockPosition.Tabbed, properties);
         host.Show(properties);
+        _showProperties = () => host.Show(properties);
         SetupFolders(host, outline, viewport, nativePicker);
         host.Show(outline);
         _showOutline = () => host.Show(outline);
