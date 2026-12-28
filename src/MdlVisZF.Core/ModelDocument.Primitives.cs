@@ -9,9 +9,13 @@ public sealed partial class ModelDocument
 {
     public int AddPrimitive(Primitive kind, uint material = 0)
     {
+        return AppendGeometry(BuildPrimitive(kind,material));
+    }
+
+    private int AppendGeometry(Geoset mesh)
+    {
         if (!_index.Chunks.Any(c => c.Tag == "GEOS"))
             throw new InvalidOperationException("No geometry section. Use New model first.");
-        var mesh = BuildPrimitive(kind,material);
         int id = Meshes.Count;
         if (id >= 4096 || Meshes.Sum(m => m.Positions.Length) + mesh.Positions.Length > 1_000_000 ||
             Meshes.Sum(m => m.Indices.Length) + mesh.Indices.Length > 3_000_000)

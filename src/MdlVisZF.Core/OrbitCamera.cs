@@ -27,6 +27,9 @@ public sealed class OrbitCamera
             1 => (0f,0f),
             2 => (-MathF.PI/2,0f),
             3 => (0f,-MathF.PI/2),
+            4 => (MathF.PI,0f),
+            5 => (MathF.PI/2,0f),
+            6 => (0f,MathF.PI/2),
             _ => (-.6f,.35f)
         };
     }

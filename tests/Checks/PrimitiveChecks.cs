@@ -41,6 +41,27 @@ internal static class PrimitiveChecks
             throw new Exception("Add to imported Reforged model failed.");
         imported.Undo();
         if (!modern.SequenceEqual(imported.ExportGeometry())) throw new Exception("Original model changed.");
+        imported.Translate(0, Vector3.UnitX);
+        imported.TransformUV(0, [0], Matrix3x2.CreateTranslation(.1f, 0));
+        var copy = imported.CopyMesh(0);
+        var face = imported.CopyMesh(0, imported.Meshes[0].Indices.Span[..3].ToArray().Select(i => (int)i), new HashSet<int> { 0 });
+        imported.Undo();
+        imported.Undo();
+        var target = new ModelDocument(new MemoryStream(empty));
+        target.PasteMesh(copy);
+        target.PasteMesh(face);
+        var pasted = new ModelDocument(new MemoryStream(target.ExportGeometry()));
+        if (pasted.Meshes[0].Positions.Span[0] != imported.Meshes[0].Positions.Span[0] + Vector3.UnitX ||
+            pasted.Meshes[0].UV.Span[0].X != .1f || pasted.Meshes[1].Indices.Length != 3 ||
+            pasted.Meshes[1].Positions.Length != 3 || imported.HasEdits)
+            throw new Exception("Cross-scene copy changed or lost data.");
+        target.Undo(); target.Undo();
+        if (!empty.SequenceEqual(target.ExportGeometry())) throw new Exception("Paste undo failed.");
+        target.Redo();
+        imported.PasteMesh(target.CopyMesh(0), 1);
+        if (new ModelDocument(new MemoryStream(imported.ExportGeometry())).Meshes[^1].MaterialId != 1)
+            throw new Exception("Target material mismatch.");
+        Console.WriteLine("Scene clipboard, MDX 1800 to Classic and back, selection and independent history passed.");
         Console.WriteLine("Empty document, primitive winding, export, undo, redo and Reforged insertion passed.");
     }
 }

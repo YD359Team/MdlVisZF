@@ -83,6 +83,15 @@ foreach (int steps in new[] { 1, 5, 100, 1, -100, -1 })
         camera.Zoom is < 0.1f or > 20f)
         throw new Exception("Zoom lost its cursor anchor or exceeded limits.");
 }
+var axes = new[] { -Vector3.UnitY, Vector3.UnitX, Vector3.UnitZ, Vector3.UnitY, -Vector3.UnitX, -Vector3.UnitZ };
+for (int i = 0; i < axes.Length; i++)
+{
+    camera.Align(i+1);
+    var rotation = Matrix4x4.CreateRotationZ(camera.Yaw) * Matrix4x4.CreateRotationX(-camera.Pitch);
+    if (Vector3.Distance(Vector3.Transform(axes[i], rotation), -Vector3.UnitY) > .0001f ||
+        Vector2.Distance(anchor * camera.Zoom + camera.Offset, cursor) > .001f)
+        throw new Exception("Compass direction or framing changed.");
+}
 camera.Orbit(new(30, 900));
 if (camera.Pitch != MathF.PI / 2) throw new Exception("Orbit flipped.");
 camera.Reset();
