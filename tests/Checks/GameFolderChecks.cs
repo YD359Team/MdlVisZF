@@ -59,6 +59,13 @@ internal static class GameFolderChecks
                     units[0].Edition != ModelEdition.Classic || units[0].Name != "Crystal" ||
                     !units[0].Read().SequenceEqual(File.ReadAllBytes("GeometryDemo.mdx")))
                     throw new Exception("MPQ catalog mismatch: " + string.Join(", ", catalog.Models.Select(x => x.Path + x.Codes)));
+                int previews = 0;
+                GameCatalog.VisitMeshes(catalog.Models, (_, visible) =>
+                {
+                    if (visible.Length != 2) throw new Exception("Wrong thumbnail LOD.");
+                    previews++;
+                });
+                if (previews != 2) throw new Exception("Missing MPQ thumbnails.");
                 var shelf = new ModelShelf();
                 shelf.Opened(units[0]);
                 shelf.Opened(units[0]);

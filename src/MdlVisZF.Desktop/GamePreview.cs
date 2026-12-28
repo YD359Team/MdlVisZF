@@ -65,6 +65,7 @@ internal sealed partial class InspectorForm
                 _count.Text = "Variants · change search to return";
             }
             _games.SelectedIndex = Array.IndexOf(_rowsShown, next);
+            _games.ScrollIntoView(_games.SelectedIndex);
         };
         _games.SelectionChanged += (_, _) =>
         {

@@ -78,6 +78,40 @@ public sealed record GameCatalog(GameModel[] Models, string[] Warnings)
             m.Edition.ToString().Contains(word, StringComparison.OrdinalIgnoreCase))).ToArray();
     }
 
+    // Reuse each native handle for a small group of visible rows. The callback
+    // consumes one mesh set at a time, keeping the other archive entries compressed.
+    public static void VisitMeshes(IEnumerable<GameModel> items, Action<GameModel, Geoset[]> visit,
+        CancellationToken token = default)
+    {
+        foreach (var group in items.GroupBy(m => (m.ArchivePath, Casc: m.Edition != ModelEdition.Classic)))
+        {
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                using var reader = new Archive(group.Key.Casc, GameTextures.Library(group.Key.Casc),
+                    group.Key.ArchivePath, wideCasc: true);
+                foreach (var item in group)
+                {
+                    token.ThrowIfCancellationRequested();
+                    Geoset[] visible;
+                    try
+                    {
+                        if (reader.ReadExact(item.EntryName, 16 * 1024 * 1024) is not { } bytes) continue;
+                        using var stream = new MemoryStream(bytes, false);
+                        var meshes = MdxGeometry.Read(stream, MdxIndex.Read(stream));
+                        int lod = meshes.Where(m => m.LevelOfDetail >= 0).Select(m => m.LevelOfDetail).DefaultIfEmpty(-1).Min();
+                        visible = meshes.Where(m => m.Indices.Length > 0 &&
+                            (m.LevelOfDetail < 0 || m.LevelOfDetail == lod)).ToArray();
+                    }
+                    catch (Exception ex) when (ex is IOException or InvalidDataException) { continue; }
+                    visit(item, visible);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DllNotFoundException
+                or EntryPointNotFoundException or BadImageFormatException) { continue; }
+        }
+    }
+
     public static GameCatalog Scan(GameFolders folders, CancellationToken token = default)
     {
         var models = new List<GameModel>();

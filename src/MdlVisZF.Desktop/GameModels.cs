@@ -10,7 +10,7 @@ namespace MdlVisZF.Desktop;
 
 internal sealed partial class InspectorForm
 {
-    private readonly ListBox _games = new();
+    private readonly ModelList _games = new();
     private readonly TextBox _query = new();
     private readonly Label _count = FolderLabel();
     private readonly Label _location = FolderLabel();
@@ -99,6 +99,8 @@ internal sealed partial class InspectorForm
     private void ReloadCatalog()
     {
         _scan?.Cancel();
+        _games.ResetThumbnails();
+        _games.Gate = _archiveGate;
         _catalog = null;
         _rowsShown = [];
         _games.SelectedIndex = -1;

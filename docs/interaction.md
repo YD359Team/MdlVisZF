@@ -114,3 +114,9 @@ The root stays still in the second clip. Return to rest and verify the same
 geometry after export and reopen. Check both the editor and the independent
 desktop asset preview. Native interaction and actual game animations still
 require hands-on validation.
+
+The catalog shows small, solid thumbnails for visible rows only. A 192-entry
+cache is cleared on rescan. Each batch shares archive handles for up to six
+entries. Models over 16 MiB skip this step and remain eligible for full preview.
+Scroll through the game library and switch roots mid-scroll to verify that no
+old thumbnail is attached to a different model.

@@ -92,7 +92,7 @@ internal sealed partial class InspectorForm
             ReloadCatalog();
             if (_index == null && (_folders.Classic != null || _folders.Reforged != null)) host.Show(models);
         };
-        Closed += (_, _) => { _ready = false; _previewRequest?.Cancel(); _search?.Cancel(); _scan?.Cancel(); };
+        Closed += (_, _) => { _ready = false; _games.Gate = null; _games.ResetThumbnails(); _previewRequest?.Cancel(); _search?.Cancel(); _scan?.Cancel(); };
     }
 
     partial void CancelLookup()
