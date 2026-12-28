@@ -16,6 +16,7 @@ internal sealed partial class InspectorForm
 
     private readonly TreeView _tree = new() { ItemText = node => node.Content?.ToString() ?? "" };
     private readonly Dictionary<Geoset, TreeNode> _meshNodes = new(ReferenceEqualityComparer.Instance);
+    private readonly List<TreeNode> _nodesById = [];
     private readonly StackPanel _properties = new()
     {
         OverflowY = Overflow.Auto, Padding = new(10), Spacing = 7, Orientation = Orientation.Vertical
@@ -38,6 +39,7 @@ internal sealed partial class InspectorForm
                 var node = new TreeNode(new Entry(Kind.Mesh, i, $"G{i}   {lod}   ·   M{mesh.MaterialId}"));
                 geometry.Children.Add(node);
                 _meshNodes.Add(mesh, node);
+                _nodesById.Add(node);
             }
             _tree.Nodes.Add(geometry);
             if (_view.Motion is { } rig)
@@ -83,6 +85,9 @@ internal sealed partial class InspectorForm
     private void Inspect(Entry? entry)
     {
         void Row(string text) => _properties.Children.Add(new Label { Text = text, HorizontalContentAlign = HorizontalContentAlignment.Left, TextTrimming = TextTrimming.CharacterEllipsis });
+        int active = entry?.Kind == Kind.Mesh ? entry.Id : -1;
+        if (_activeMesh != active) _view.Vertices.Clear();
+        _activeMesh = active;
         UpdateEditBar();
         _properties.Children.Clear();
         int target = TextureTarget(entry);

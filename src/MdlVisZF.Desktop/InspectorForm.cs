@@ -134,7 +134,7 @@ internal sealed partial class InspectorForm : Form
         {
             Orientation = Orientation.Horizontal, Spacing = 4, Docking = Dock.Top,
             Padding = new(6, 4), OverflowX = Overflow.Auto,
-            Children = { tool, minus, plus, reset, lod, clear, _mode, _view.GridButton() }
+            Children = { tool, _vertexMode, minus, plus, reset, lod, clear, _mode, _view.GridButton() }
         };
         var actions = new StackPanel
         {
@@ -154,7 +154,7 @@ internal sealed partial class InspectorForm : Form
             Children = { new StackPanel { Orientation = Orientation.Horizontal, Children = { previous, next } }, _page, _rows }
         };
         var host = new DockHost();
-        var scene = new DockPanel { Children = { navigation, _view.MotionWorkspace() } };
+        var scene = new DockPanel { Children = { navigation, _vertexBar, _view.MotionWorkspace() } };
         var viewport = new DockItem("viewport", "3D View", scene) { CanClose = false };
         var outline = new DockItem("outline", "Outliner", _tree) { CanClose = false };
         SetupEditing(nativePicker, download);
@@ -219,6 +219,8 @@ internal sealed partial class InspectorForm : Form
     private void LoadModel(string path, Stream? input = null, bool? archiveHd = null)
     {
         ReturnToEditor();
+        _activeMesh = -1;
+        _view.SetVertexMode(false);
         _newModel = false;
         _view.BindMotion(null);
         _archiveHd = archiveHd;
@@ -238,6 +240,7 @@ internal sealed partial class InspectorForm : Form
         _tree.SelectedNode = null;
         _tree.Nodes.Clear();
         _meshNodes.Clear();
+        _nodesById.Clear();
         _properties.Children.Clear();
         _assets = null;
         _loadTexture.IsVisible = false;
@@ -290,7 +293,7 @@ internal sealed partial class InspectorForm : Form
     {
         int lod = _levels.Length == 0 ? -1 : _levels[_level];
         var visible = _meshes.Where(m => m.LevelOfDetail < 0 || m.LevelOfDetail == lod)
-            .Where(m => m.Indices.Length > 0 && (_filter == null || _filter.Contains(m.MaterialId))).ToArray();
+            .Where(m => m.Positions.Length > 0 && (_filter == null || _filter.Contains(m.MaterialId))).ToArray();
         _view.SetMeshes(visible, _meshes, reset, _document);
         string level = lod < 0 ? "" : $"LOD {lod}   •   ";
         _stats.Text = visible.Length == 0 ? "No triangles at this level." :

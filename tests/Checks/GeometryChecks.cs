@@ -288,8 +288,8 @@ internal static class GeometryChecks
             throw new Exception("Wide bone IDs or UV offset lost.");
         foreach (uint revision in new uint[] { 800, 1100, 1800 })
         {
-            byte[] data = [.. Fixture(revision, skin: revision > 800), .. "ZZZZ"u8, 1,0,0,0,42];
-            var doc = new ModelDocument(new MemoryStream(data));
+            byte[] vertexData = [.. Fixture(revision, skin: revision > 800), .. "ZZZZ"u8, 1,0,0,0,42];
+            var doc = new ModelDocument(new MemoryStream(vertexData));
             var source = doc.Meshes[0];
             doc.CopyVertices(0, [0,1,4]);
             doc.DeleteVertices(0, [4]);
@@ -305,7 +305,7 @@ internal static class GeometryChecks
                 mesh.Deform(7, default, pose) != source.Deform(4, default, pose) || exported[^1] != 42)
                 throw new Exception("Paste, attributes or move failed.");
             doc.Undo(); doc.Undo(); doc.Undo();
-            if (doc.HasEdits || !doc.ExportGeometry().SequenceEqual(data)) throw new Exception("Topology undo failed.");
+            if (doc.HasEdits || !doc.ExportGeometry().SequenceEqual(vertexData)) throw new Exception("Topology undo failed.");
             doc.Redo(); doc.Redo(); doc.Redo();
             if (!doc.ExportGeometry().SequenceEqual(exported)) throw new Exception("Topology redo failed.");
             doc.DeleteVertices(0, Enumerable.Range(0,8), cut: true);

@@ -52,7 +52,7 @@ internal sealed partial class WireView : InteractiveControl
         else InvalidateVisual();
         if (meshes.Length == 0) return;
         Vector3 min = new(float.MaxValue), max = new(float.MinValue);
-        foreach (var mesh in document.Where(m => m.Indices.Length > 0))
+        foreach (var mesh in edits?.Original ?? document)
             foreach (var vertex in mesh.Positions.Span)
             {
                 min = Vector3.Min(min, vertex);
@@ -106,7 +106,8 @@ internal sealed partial class WireView : InteractiveControl
             Color color = _selection == null ? Palette[group++ % Palette.Length] :
                 selected ? new Color(255, 194, 75) : new Color(100, 127, 156);
             if (Mode != Shading.Wire && !selected && _drawn.Contains(mesh)) continue;
-            float width = selected ? 2 : 1;
+            if (selected && VertexMode) color = new Color(82, 137, 151);
+            float width = selected && !VertexMode ? 2 : 1;
             for (int i = 0; i < points.Length; i++) screen[i] = Project(points[i]);
             var faces = indices.Span;
             for (int i = 0; i < faces.Length; i += 3)
@@ -120,6 +121,9 @@ internal sealed partial class WireView : InteractiveControl
             }
         }
         DrawBones(g, Project);
+        if (VertexMode && _selection != null)
+            foreach (var m in _meshes)
+                if (ReferenceEquals(m.Mesh, _selection)) DrawVertices(g, m.Screen);
         g.Restore();
     }
 
@@ -152,7 +156,8 @@ internal sealed partial class WireView : InteractiveControl
         if (e.Button == MouseButton.Left && Tool == PointerTool.Select)
         {
             e.Handled = true;
-            Picked?.Invoke(Pick(e.Location));
+            if (VertexMode && _selection != null) StartBox(e);
+            else Picked?.Invoke(Pick(e.Location));
             return;
         }
         if (e.Button is not (MouseButton.Middle or MouseButton.Left)) return;
@@ -166,6 +171,7 @@ internal sealed partial class WireView : InteractiveControl
     protected override void OnMouseMove(MouseMoveEventArgs e)
     {
         if (!_drag.HasValue) return;
+        if (_anchor != null) { _last = Local(e.Location); InvalidateVisual(); return; }
         Vector2 delta = new(e.Location.X - _last.X, e.Location.Y - _last.Y);
         if (_pan) _camera.Pan(delta);
         else _camera.Orbit(delta);
@@ -177,10 +183,15 @@ internal sealed partial class WireView : InteractiveControl
     {
         if (_drag != e.Button) return;
         _drag = null;
+        FinishBox(e.Location);
         ReleaseMouseCapture();
     }
 
-    protected override void OnPointerCanceled(PointerCancelEventArgs e) => _drag = null;
+    protected override void OnPointerCanceled(PointerCancelEventArgs e) {
+        _drag = null;
+        _anchor = null;
+        InvalidateVisual();
+    }
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {

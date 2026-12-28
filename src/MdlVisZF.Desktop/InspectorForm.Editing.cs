@@ -35,14 +35,20 @@ internal sealed partial class InspectorForm
         _transform.IsVisible = _move.IsEnabled;
         _editStatus.Text = _document == null
             ? (_meshes.Count > 0 ? "Read only above 64 MiB" : "")
-            : _newModel && !_document.HasEdits ? "New cube · ready to export" : _document.HasEdits ? "Edited · vertices only, bounds unchanged" :
+            : _newModel && !_document.HasEdits ? "New cube · ready to export" : _document.HasEdits ? "Edited · geometry only, bounds unchanged" :
               _move.IsEnabled ? "Enter a delta in model units" : "Select a geoset to move";
+        UpdateVertices();
     }
 
     private void RevealMove(int? id)
     {
         if (id is not int index) return;
-        var node = _meshNodes[_meshes[index]];
+        var node = _nodesById[index];
+        if (!_meshNodes.ContainsKey(_meshes[index]))
+        {
+            _meshNodes.Remove(_meshNodes.First(pair => ReferenceEquals(pair.Value, node)).Key);
+            _meshNodes.Add(_meshes[index], node);
+        }
         node.ExpandAncestors();
         if (ReferenceEquals(_tree.SelectedNode, node)) Inspect(node.Content as Entry);
         else _tree.SelectedNode = node;
@@ -52,6 +58,7 @@ internal sealed partial class InspectorForm
 
     private void SetupEditing(Func<string, string?>? nativePicker, Action<string, byte[]>? download)
     {
+        SetupVertices();
         static TextBox Axis() => new() { Text = "0", Width = 54 };
         var x = Axis();
         var y = Axis();
@@ -70,7 +77,13 @@ internal sealed partial class InspectorForm
             if (_document == null || _tree.SelectedNode?.Content is not Entry { Kind: Kind.Mesh } entry) return;
             try
             {
-                if (_document.Translate(entry.Id, new Vector3(Number(x), Number(y), Number(z))))
+                var delta = new Vector3(Number(x), Number(y), Number(z));
+                if (_view.VertexMode && _view.Vertices.Count > 0)
+                {
+                    _document.MoveVertices(entry.Id, _view.Vertices, delta);
+                    RevealMove(entry.Id);
+                }
+                else if (!_view.VertexMode && _document.Translate(entry.Id, delta))
                     RevealMove(entry.Id);
                 else _editStatus.Text = "No movement";
             }
@@ -79,8 +92,8 @@ internal sealed partial class InspectorForm
                 _editStatus.Text = "Enter finite X, Y and Z values";
             }
         };
-        _undo.Click += (_, _) => RevealMove(_document?.Undo());
-        _redo.Click += (_, _) => RevealMove(_document?.Redo());
+        _undo.Click += (_, _) => History(false);
+        _redo.Click += (_, _) => History(true);
         _export.Click += async (_, _) =>
         {
             if (_document is not { } document || (!_newModel && !document.HasEdits)) return;
@@ -89,19 +102,19 @@ internal sealed partial class InspectorForm
                 if (download != null)
                 {
                     download("Edited.mdx", document.ExportGeometry());
-                    _editStatus.Text = "Download requested · vertices only";
+                    _editStatus.Text = "Download requested · geometry only";
                     return;
                 }
                 string? path = nativePicker != null ? nativePicker("export") :
                     await FileDialog.SaveFileAsync(this, new FileDialogOptions
                     {
-                        Title = "Export vertices to a new MDX file",
+                        Title = "Export geometry to a new MDX file",
                         FileName = "Edited.mdx", Filters = [new FileFilter("Warcraft III model", "mdx")]
                     });
                 if (string.IsNullOrWhiteSpace(path)) return;
                 if (!path.EndsWith(".mdx", StringComparison.OrdinalIgnoreCase)) path += ".mdx";
                 document.WriteNewFile(path);
-                _editStatus.Text = "Copy exported · vertices only";
+                _editStatus.Text = "Copy exported · geometry only";
             }
             catch (Exception ex) { await MessageBox.ShowAsync(this, ex.Message); }
         };
