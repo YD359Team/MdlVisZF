@@ -10,7 +10,7 @@ internal sealed partial class WireView
 {
     public enum Shading { Textured, Solid, Wire }
     public Shading Mode { get; private set; }
-    private readonly Dictionary<uint, (PreviewTexture Image, uint Flags)> _materials = [];
+    private readonly Dictionary<uint, (PreviewTexture Image, uint Flags, bool Opaque)> _materials = [];
     private readonly HashSet<Geoset> _drawn = new(ReferenceEqualityComparer.Instance);
     private Image? _surface;
     private (float Width, float Height, float Scale, float X, float Y, Matrix4x4 Rotation) _frame;
@@ -35,7 +35,7 @@ internal sealed partial class WireView
             {
                 int id = assets.PreviewTextureId(material);
                 if (textures.TryGetValue(id, out var image))
-                    _materials.Add(material, (image, entries[id].Flags));
+                    _materials.Add(material, (image, entries[id].Flags, assets.IsOpaque(material)));
             }
         }
         InvalidateVisual();
@@ -84,7 +84,7 @@ internal sealed partial class WireView
                     }
                     Raster(projected[a], projected[b], projected[c],
                         uv.IsEmpty ? default : uv[a], uv.IsEmpty ? default : uv[b], uv.IsEmpty ? default : uv[c],
-                        texture, material.Flags, shade, w, h, pixels, depth, ref budget);
+                        texture, material.Flags, shade, w, h, pixels, depth, ref budget, material.Opaque);
                     if (budget < 0) break;
                 }
                 if (budget < 0)
@@ -107,7 +107,7 @@ internal sealed partial class WireView
     }
 
     private static void Raster(Vector3 a, Vector3 b, Vector3 c, Vector2 ta, Vector2 tb, Vector2 tc,
-        PreviewTexture? texture, uint flags, byte shade, int w, int h, byte[] pixels, float[] depth, ref int budget)
+        PreviewTexture? texture, uint flags, byte shade, int w, int h, byte[] pixels, float[] depth, ref int budget, bool opaque = false)
     {
         Vector3 ab = b - a, ac = c - a;
         float det = ab.X * ac.Y - ab.Y * ac.X;
@@ -143,7 +143,7 @@ internal sealed partial class WireView
                 int tx = Texel(uv.X, texture.Width, (flags & 1) != 0);
                 int ty = Texel(uv.Y, texture.Height, (flags & 2) != 0);
                 int index = 4 * (ty * texture.Width + tx);
-                if (source[index + 3] < 128) continue;
+                if (!opaque && source[index + 3] < 128) continue;
                 depth[p] = z;
                 source.Slice(index, 3).CopyTo(pixels.AsSpan(p * 4));
                 pixels[p * 4 + 3] = 255;

@@ -18,7 +18,7 @@ public sealed class PreviewTexture
         _pixels = new byte[width * height * 4];
     }
 
-    public static PreviewTexture Read(Stream stream, long maxDecodedBytes = 16777216)
+    public static PreviewTexture Read(Stream stream, long maxDecodedBytes = 16777216, long preferredBytes = 16777216)
     {
         if (stream.Length is < 128 or > 33554432)
             throw new InvalidDataException("Invalid texture size (32 MiB limit).");
@@ -66,6 +66,33 @@ public sealed class PreviewTexture
 
         bool dx10 = Int(84) == 0x30315844;
         if (dx10 && bytes.Length < 148) throw new InvalidDataException("Short DDS DX10 header.");
+        int dxgi = dx10 ? Int(128) : -1;
+        if (dxgi is 27 or 28 or 29 or 87 or 88 or 90 or 91 or 92 or 93 ||
+            (!dx10 && Int(84) == 0 && (Int(80) & 0x40) != 0))
+        {
+            int pixelBytes = dx10 ? 4 : Int(88) / 8;
+            bool bgra = dx10 ? dxgi >= 87 : Int(92) == 0xff0000;
+            bool alpha = dx10 ? dxgi is not (88 or 92 or 93) : (Int(80) & 1) != 0;
+            if (!dx10 && (Int(88) is not (24 or 32) || Int(96) != 0xff00 ||
+                Int(92) != (bgra ? 0xff0000 : 0xff) || Int(100) != (bgra ? 0xff : 0xff0000) ||
+                (alpha && (pixelBytes != 4 || Int(104) != unchecked((int)0xff000000)))))
+                throw new InvalidDataException("Unsupported DDS RGB masks.");
+            int start = dx10 ? 148 : 128;
+            int pitch = (Int(8) & 8) != 0 ? Int(20) : w * pixelBytes;
+            if (pitch < w * pixelBytes || (long)pitch * h > bytes.Length - start)
+                throw new InvalidDataException("Truncated DDS RGB rows.");
+            if (4L*w*h > Math.Min(maxDecodedBytes, 16777216))
+                throw new InvalidDataException("DDS RGB exceeds preview budget.");
+            var raw = new PreviewTexture(w, h);
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                int i = start + pitch*y + pixelBytes*x;
+                raw.Put(y*w+x, bytes[i+(bgra ? 2 : 0)], bytes[i+1], bytes[i+(bgra ? 0 : 2)],
+                    alpha ? bytes[i+3] : 255);
+            }
+            return raw;
+        }
         int format = dx10 ? Int(128) switch
         {
             70 or 71 or 72 => 1,
@@ -86,7 +113,10 @@ public sealed class PreviewTexture
         {
             mipBytes = ((w + 3) / 4) * ((h + 3) / 4) * stride;
             if (mipBytes > bytes.Length - pos) throw new InvalidDataException("Truncated DDS mip.");
-            if (w*h <= 4194304 && 4L*w*h <= maxDecodedBytes) break;
+            // Prefer a smaller stored mip on models with many diffuse maps.
+            // A file with just one level can still use the remaining hard budget.
+            if (w*h <= 4194304 && 4L*w*h <= maxDecodedBytes &&
+                (4L*w*h <= preferredBytes || level+1 >= mipCount)) break;
             if (level+1 >= mipCount) throw new InvalidDataException("No DDS mip fits the preview budget.");
             pos += mipBytes;
             w = Math.Max(1, w / 2);

@@ -23,6 +23,9 @@ public sealed class ModelAssets
     public IReadOnlyList<TextureEntry> Textures => _textures.AsReadOnly();
     public IReadOnlyList<TextureUse> Uses => _uses.AsReadOnly();
     private readonly Dictionary<uint, int> _preview = [];
+    private readonly Dictionary<(int Material, int Layer), uint> _filters = [];
+    private readonly HashSet<uint> _opaque = [];
+    public bool IsOpaque(uint material) => _opaque.Contains(material);
     public int PreviewTextureId(uint material) => _preview.GetValueOrDefault(material, -1);
     public bool IsPreviewTexture(int texture) => _preview.ContainsValue(texture);
 
@@ -62,12 +65,12 @@ public sealed class ModelAssets
             {
                 if (use.Slot != 0 || (uint)use.Texture >= result._textures.Count) continue;
                 uint material = (uint)use.Material;
-                if (use.Layer == 0) result._preview.TryAdd(material, use.Texture);
-                else if (use.Layer > 0 &&
-                    result._preview.TryGetValue(material, out int first) &&
-                    result._textures[first].ReplaceableId is 1 or 2 &&
-                    result._textures[use.Texture].ReplaceableId == 0)
-                    result._preview[material] = use.Texture;
+                if (result._preview.TryGetValue(material, out int first) &&
+                    (result._textures[first].ReplaceableId is not (1 or 2) ||
+                     result._textures[use.Texture].ReplaceableId != 0)) continue;
+                result._preview[material] = use.Texture;
+                if (result._filters[(use.Material, use.Layer)] == 0) result._opaque.Add(material);
+                else result._opaque.Remove(material);
             }
             int broken = result._uses.Count(u => (uint)u.Texture >= result._textures.Count);
             if (broken > 0) result.Warning = $"{broken} invalid texture references";
@@ -114,7 +117,8 @@ public sealed class ModelAssets
             for (int layer = 0; layer < layers; layer++)
             {
                 long layerEnd = RecordEnd(materialEnd, version >= 1100 ? 60 : 28);
-                file.Position += 8;
+                _filters[(MaterialCount, layer)] = input.ReadUInt32();
+                file.Position += 4;
                 int primary = input.ReadInt32();
                 if (version < 1100) Add(layer, primary, 0);
                 else

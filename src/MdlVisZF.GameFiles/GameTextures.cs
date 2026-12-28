@@ -69,6 +69,7 @@ public static class GameTextures
         var result = new GameResult([], pending.Count, []);
         long remaining = 64L * 1024 * 1024 - existing.Values.Distinct().Sum(i => (long)i.Pixels.Length);
 
+        var failures = new Dictionary<int, string>();
         void Warn(string message)
         {
             if (result.Warnings.Count < 8 && !result.Warnings.Contains(message)) result.Warnings.Add(message);
@@ -80,23 +81,28 @@ public static class GameTextures
             foreach (int id in pending.ToArray())
             {
                 token.ThrowIfCancellationRequested();
-                if (remaining <= 0) { Warn("Texture memory limit reached."); return; }
+
                 foreach (var key in TexturePack.Candidates(entries[id].Path))
                 {
                     if (!cache.TryGetValue(key, out var image))
                     {
+                        if (remaining < 4)
+                        {
+                            failures.TryAdd(id, "Texture memory limit reached.");
+                            continue;
+                        }
                         try
                         {
                             using var stream = open(key);
                             if (stream != null)
                             {
-                                image = PreviewTexture.Read(stream, remaining);
+                                image = PreviewTexture.Read(stream, remaining, remaining / pending.Count);
                                 remaining -= image.Pixels.Length;
                             }
                         }
                         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
                         {
-                            Warn($"{label} / {Path.GetFileName(key)}: {e.Message}");
+                            failures.TryAdd(id, $"{label} / {Path.GetFileName(key)} · {e.Message}");
                         }
                         cache[key] = image;
                     }
@@ -164,7 +170,16 @@ public static class GameTextures
         if (hd || preferReforged) Visit(folders.Reforged, true);
         Visit(folders.Classic, false);
         if (!hd && !preferReforged) Visit(folders.Reforged, true);
-        foreach (int id in pending.Take(3)) Warn($"Missing or unreadable T{id} · {entries[id].Path}");
+        foreach (int id in pending.Take(8))
+        {
+            if (failures.TryGetValue(id, out var error)) Warn($"T{id} · {error}");
+            else
+            {
+                string tried = string.Join(", ", TexturePack.Candidates(entries[id].Path).Select(k => Path.GetExtension(k)));
+                Warn(tried.Length == 0 ? $"T{id} · Unsupported path · {entries[id].Path}" :
+                    $"T{id} · Not found ({tried}) · {entries[id].Path}");
+            }
+        }
         return result;
     }
 }

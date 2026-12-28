@@ -61,6 +61,25 @@ internal static class GeometryChecks
         modern[157] = 248;
         var small = PreviewTexture.Read(new MemoryStream(modern), 16);
         if (small.Width != 2 || small.Pixels.Span[0] != 255) throw new Exception("DX10 mip fallback failed.");
+        if (PreviewTexture.Read(new MemoryStream(modern), 64, 16).Width != 2)
+            throw new Exception("DDS did not share the mip budget.");
+        modern[28] = 1;
+        modern[12] = modern[16] = 1;
+        modern[128] = 87;
+        modern[148] = 9; modern[149] = 20; modern[150] = 122; modern[151] = 77;
+        if (!PreviewTexture.Read(new MemoryStream(modern)).Pixels.Span.SequenceEqual(new byte[] {122,20,9,77}))
+            throw new Exception("DX10 BGRA channel order.");
+        var rgb = new byte[136];
+        "DDS "u8.CopyTo(rgb);
+        rgb[4] = 124; rgb[76] = 32; rgb[8] = 8; rgb[20] = 4;
+        rgb[12] = 2; rgb[16] = 1; rgb[80] = 64; rgb[88] = 24;
+        rgb[94] = rgb[97] = rgb[100] = 255;
+        rgb[132] = 123;
+        if (PreviewTexture.Read(new MemoryStream(rgb)).Pixels.Span[6] != 123)
+            throw new Exception("Padded RGB row stride.");
+        Invalid(rgb[..^1]);
+        rgb[20] = 1;
+        Invalid(rgb);
         foreach (int format in new[] { 1, 3, 5 })
         {
             var dds = new byte[format == 1 ? 136 : 144];
@@ -275,6 +294,13 @@ internal static class GeometryChecks
             layered.PreviewTextureId(1) != 1 || layered.PreviewTextureId(2) != -1 ||
             !layered.IsPreviewTexture(0) || layered.Uses[0].Texture != 1)
             throw new Exception("Classic team base obscures diffuse bitmap.");
+        var missingBase = Fixture(800, teamBase: true);
+        int firstLayer = missingBase.AsSpan().IndexOf("LAYS"u8) + 8;
+        BinaryPrimitives.WriteInt32LittleEndian(missingBase.AsSpan(firstLayer + 12), -1);
+        using var fallback = new MemoryStream(missingBase);
+        var alternate = ModelAssets.Read(fallback, MdxIndex.Read(fallback));
+        if (alternate.PreviewTextureId(0) != 0 || !alternate.IsOpaque(0))
+            throw new Exception("Missing base layer hid a usable opaque bitmap.");
         foreach (uint version in new uint[] { 800, 900, 1000, 1100, 1200, 1400, 1800 })
         {
             CheckEdits(version);

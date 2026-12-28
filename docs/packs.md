@@ -81,9 +81,11 @@ leaves the existing document in place if archive reading or MDX indexing fails.
 
 For recent Reforged files the reader accepts the subtexture layout from 1100
 onward and wide SKIN entries from 1400. See the [MDX format notes](https://github.com/FernandoS27/WhiteoutLib/blob/master/docs/MDX_FILE_FORMAT_SPECIFICATION.md).
-The DDS preview accepts DX10 BC1/2/3 and BC7, with BC7 decoded by
+The DDS preview accepts RGB/BGR24, RGBA/BGRA32, DX10 BC1/2/3 and BC7, with BC7 decoded by
 [BCnEncoder.Net](https://github.com/Nominom/BCnEncoder.NET). Large compressed
 textures can use a smaller stored mip within the existing preview budget.
+Game folders divide remaining memory among pending maps when choosing compressed DDS mips.
+Game files distinguishes missing paths from decode errors and memory limits.
 A TGA or extensionless texture reference can resolve to BLP or DDS by stem.
 
 Reforged model references ending in .tif or .tiff identify source artwork.

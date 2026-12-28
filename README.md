@@ -25,8 +25,8 @@ Each build includes GeometryDemo.mdx. See [Build and run](docs/platforms.md) for
 
 Choose **New cube** on any platform. The editor generates a Classic MDX 800 with
 a UV-mapped mesh, two bones and two example clips. Toggle **Bones**, press
-**Play**, then select **Stand Spin** under **Outliner → Animations** and press
-**Play** again. Select a clip from the left **Animations** list. **Clips** collapses or restores
+**Play**, then select **Stand Spin** under **Outliner → Animations** to switch
+without interrupting playback. Select a clip from the left **Animations** list. **Clips** collapses or restores
 the list. Drag the timeline below the viewport to pause and inspect a pose.
 Gold ticks mark local transform keys. **Rest** returns to the original pose. **+40 ms** steps forward.
 Export a copy immediately or select the cube and move the geoset first.
@@ -38,6 +38,7 @@ See the [development roadmap](docs/roadmap.md) for editing plans and limitations
 
 On desktop open **Game files** beside Outliner to choose Classic and/or Reforged folders. The editor remembers both, reads local MPQ/CASC resources in the background and still works without either game. Choosing a folder opens **Models**. Filter by name, path or unit rawcode (e.g. `hfoo`), then press Enter or double-click a row. Classic, Reforged SD and HD entries open directly from local archives. [Search order and setup](docs/packs.md#desktop-installation-folders).
 
+Use **Categories** for archive folders or **List** for thumbnails.
 Single-click a catalog result to orbit and play it in a separate preview.
 **Variant** switches between matching game-relative paths. **Favorite** saves
 a bookmark. Cycle **Library → Favorites → Recent** to filter. Search also
@@ -96,10 +97,10 @@ Properties lists up to four static links and reports how many more exist.
 T, M, L and S identify the texture, material, layer and slot (zero-based).
 The inspector uses static references only. Animation keys can change a texture
 during playback. An entry without static links may still be used. Select a geoset, material or texture and use **Load texture…** to preview a local
-BLP1 (paletted or single-scan four-channel JPEG) or DDS (DXT1/3/5, DX10 BC1/2/3/7) on all geosets sharing that texture. Files are limited
+BLP1 (paletted or single-scan four-channel JPEG) or DDS (RGB/BGR24, RGBA/BGRA32, DXT1/3/5, DX10 BC1/2/3/7) on all geosets sharing that texture. Files are limited
 to 32 MiB, 4096 per side and 4 megapixels, with 64 MiB decoded per document.
-This preview uses UV0, the first layer and slot zero, nearest filtering and alpha
-cutout. For Classic team-color bases the next layer's ordinary bitmap takes
+This preview uses UV0, the first valid slot-zero reference, nearest filtering and alpha
+cutout on non-opaque layers. For Classic team-color bases the next layer's ordinary bitmap takes
 priority. Team-color blending is still pending. Animated materials and PBR are pending.
 The demo includes synthetic BLPs in private ZFTX chunks for offline testing.
 Cycle **View: Textured → Solid → Wire**. Missing images or UVs use flat shading
@@ -107,8 +108,7 @@ with a camera-relative light. Excessive overdraw falls back to wireframe. Reload
 writes preview overrides or changes texture paths.
 
 The preview reads static triangle lists in GEOS for revisions 800 through 1800 in steps of 100. Newer layouts are experimental.
-It uses Classic matrix groups and four-weight HD SKIN records for playback. The orthographic grid is centered on the
-document geometry. Colors distinguish successive geosets. The preview is limited
+It uses Classic matrix groups and four-weight HD SKIN records for playback. The grid starts at model Z = 0. Cycle **Grid** to place it at the lowest original vertex or hide it. Colors distinguish successive geosets. The preview is limited
 to 4096 geosets, one million positions and three million indices per file.
 Files beyond these limits or with unsupported geometry remain available in index mode.
 Only synthetic files have been tested so far.
