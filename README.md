@@ -163,7 +163,23 @@ increasing direct influence on visible vertices. Properties counts all LODs.
 Select the mesh in object mode and choose **Bind bone → Root**. Play Stand Spin
 to compare, then undo. This replaces all vertex weights of one geoset with a
 100% binding to an existing bone. It does not move the rest pose or create
-new animation tracks. Helpers and per-vertex painting are outside this tool.
+new animation tracks. Helpers remain read-only.
+
+### Edit the skeleton
+
+Choose **+ Bone** to place a joint at the selection center or at the origin
+with no selection. Selecting a joint first creates a child at its pivot.
+Set its name, parent and pivot XYZ in **Properties**, then click **Apply bone**.
+The editor rejects cycles. Reparenting retains local animation keys, so check
+the new motion in world space. Adding joints to models with nonempty BPOS
+is disabled until bind matrices can be extended safely.
+
+In **Vertices**, select points, choose a percentage and use **Bind vertices**
+to pick the target bone. Classic supports 100% and a 50/50 split with one
+other bone. On SKIN meshes the menu offers 0–100% in 25% steps. Remaining
+influences share the balance proportionally, up to four bones per vertex.
+Zero removes an influence only when another remains. Undo restores the previous
+weights. Brush painting is planned.
 
 ### Transform a geoset or selected vertices
 

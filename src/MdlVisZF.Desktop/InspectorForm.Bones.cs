@@ -12,11 +12,42 @@ internal sealed partial class SceneEditor
         Text = "Bind bone ›", ToolTip = "Replace all weights on this mesh with one bone · Undo restores them"
     };
 
+    private readonly Button _weight = new() { Text = "100% ›", ToolTip = "Target weight for selected vertices" };
+    private int _percent = 100;
+
+    private void UpdateBindingTools()
+    {
+        bool available = _view.Motion?.Nodes.Any(n => !n.Helper) == true;
+        bool selected = _document != null && (uint)_activeMesh < _meshes.Count && !_meshes[_activeMesh].Positions.IsEmpty;
+        _bindBone.IsVisible = available;
+        _bindBone.IsEnabled = selected && (!_view.VertexMode || _view.Vertices.Count > 0);
+        _bindBone.Text = _view.VertexMode ? "Bind vertices ›" : "Bind bone ›";
+        _bindBone.ToolTip = _view.VertexMode ? "Assign the displayed weight to the selected vertices" :
+            "Replace all weights on this mesh with one bone · Undo restores them";
+        _weight.IsVisible = available && _view.VertexMode && selected;
+        if (!_weight.IsVisible || (!_meshes[_activeMesh].HasSkin && _percent is not (50 or 100))) _percent = 100;
+        _weight.Text = $"{_percent}% ›";
+    }
+
     private void SetupBones()
     {
         _gizmoTools.Children.Add(_newBone);
         _newBone.Click += (_, _) => AddBone();
+        _gizmoTools.Children.Add(_weight);
         _gizmoTools.Children.Add(_bindBone);
+        _weight.Click += (_, _) =>
+        {
+            if (_activeMesh < 0) return;
+            int[] amounts = _meshes[_activeMesh].HasSkin ? [100,75,50,25,0] : [100,50];
+            var options = new List<MenuItem>();
+            foreach (int value in amounts)
+            {
+                var item = new MenuItem { Text = value == 0 ? "0% · Remove" : $"{value}%" };
+                item.Click += (_, _) => { _percent = value; UpdateBindingTools(); };
+                options.Add(item);
+            }
+            Popup(_weight, options);
+        };
         _view.JointPicked += id =>
         {
             if (!_joints.TryGetValue(id, out var node)) return;
@@ -39,8 +70,17 @@ internal sealed partial class SceneEditor
                     if (_document != doc || _activeMesh != id) return;
                     try
                     {
-                        if (doc.BindMesh(id, joint.Id)) RevealMove(id);
-                        _editStatus.Text = $"G{id} · 100% {Clean(joint.Name)} · Ctrl+Z to undo";
+                        if (_view.VertexMode)
+                        {
+                            doc.BindVertices(id, _view.Vertices, joint.Id, _percent);
+                            RevealMove(id);
+                            _editStatus.Text = $"{_view.Vertices.Count} vertices · {_percent}% {Clean(joint.Name)}";
+                        }
+                        else if (doc.BindMesh(id, joint.Id))
+                        {
+                            RevealMove(id);
+                            _editStatus.Text = $"G{id} · 100% {Clean(joint.Name)} · Ctrl+Z to undo";
+                        }
                     }
                     catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException)
                     {

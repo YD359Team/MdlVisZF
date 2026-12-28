@@ -39,8 +39,9 @@ reader and in game. Preserve unknown chunks and warn before lossy changes.
 
 ## 4. Author rigs and animation
 
-Add bone creation and safe reparenting, weight painting with normalization,
-then key insertion, retiming and curves. Provide a Warcraft-specific export
+The editor supports bone creation, pivot edits, safe reparenting and normalized
+weights on selected vertices. Next add key insertion, retiming, curves,
+bind matrix authoring and brush painting. Provide a Warcraft-specific export
 report for missing textures, unsupported tracks, invalid weights and bounds.
 
 ## Initial review of rel1.40

@@ -117,6 +117,10 @@ public sealed partial class ModelDocument
         if (entry is RigChange rig)
         {
             RestoreRig(rig.Node, rig.Before);
+            // A later creation can reuse this ID for an unrelated bone.
+            if (rig.Before == null && _clipboard is { } clip && !Motion.Nodes.Any(n => n.Id == rig.Node)
+                && clip.Selected.Any(i => clip.Mesh.Weight(i, rig.Node) > 0))
+                _clipboard = null;
             _undo.RemoveLast();
             _cost -= rig.Cost;
             _redo.Push(rig);

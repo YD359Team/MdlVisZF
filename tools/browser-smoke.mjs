@@ -231,6 +231,20 @@ try {
     if (!(await transform()).equals(cube)) throw new Error("Undo did not restore original weights");
     console.log("Verified rigid bone binding and byte-exact undo");
     await click(/^Vertices$/);
+    await click(/^All$/);
+    await click(/^100% ›$/);
+    await choose(-1);
+    await click(/^Bind vertices ›$/);
+    await choose(0);
+    const blend = await transform();
+    const groups = blend.indexOf("MTGC");
+    const matrices = blend.indexOf("MATS");
+    if (groups < 0 || matrices < 0 || blend.readUInt32LE(groups+4)!==2 || blend.readUInt32LE(groups+12)!==2 ||
+        blend.readUInt32LE(matrices+4)!==3 || blend.readUInt32LE(matrices+16)!==0)
+        throw new Error("Classic equal blend missing");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(cube)) throw new Error("Weight undo changed the mesh");
+    console.log("Verified vertex weight assignment, export and undo");
     await click(/^Ortho ›$/);
     await click(/^Front ›$/);
     await click(/^Right ›$/);

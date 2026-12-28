@@ -290,3 +290,15 @@ joints in object mode. Check overlay points during playback. Rigid binding
 replaces all influences on one geoset in one undo step. Cross-scene transfer
 matches unique rigid joint names, never a foreign numeric ID. Verify target
 motion before export because names alone do not ensure equivalent pivots.
+
+### Check skeleton authoring
+
+Open Animated cube, select Cube under Skeleton, then use **+ Bone**.
+Rename the child, change its pivot and apply. Check that the parent menu
+cannot create a cycle. Undo and redo, then export and reopen to verify the
+hierarchy. Parent changes preserve local tracks without world-space compensation.
+
+Select a few vertices on the cube, choose **50%** and **Bind vertices → Root**.
+Inspect both bones and play Stand Spin. Only those points should blend.
+Undo and compare with the original. On SKIN meshes also check 25%, 75%
+and removal at 0%. A failed assignment must leave the entire selection intact.
