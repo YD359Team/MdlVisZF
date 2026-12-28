@@ -45,6 +45,7 @@ internal sealed partial class WireView
         Pause();
         Motion = motion;
         _timeline.Keys = motion.KeyTimes(_sequence);
+        BindSheet();
         Seek(ms);
     }
 
@@ -149,6 +150,7 @@ internal sealed partial class WireView
         bool loop = playing && Motion.Clips[_sequence].Loop && duration > 0;
         long shown = loop ? position % duration : Math.Clamp(position, 0, duration);
         _position = position < 0 ? -1 : shown;
+        if (_sheet.IsVisible) _sheet.Show(_operation, _position);
         _pose = position < 0 ? null : Motion.Pose(_sequence, playing ? position : shown, wrap: playing);
         _sync = true;
         try { _timeline.Value = shown; }

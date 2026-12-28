@@ -73,7 +73,13 @@ internal sealed partial class WireView
             Pause();
             Seek((long)Math.Round(_timeline.Value));
         };
-        return new DockPanel { Children = { MotionControls(), _timeline, _clipPanel, this } };
+        _sheet.SelectKey = (operation, ms) =>
+        {
+            JumpTo(ms);
+            ChooseOperation(operation);
+        };
+        _sheet.MoveKey = (channel, from, to) => Retime?.Invoke(channel, from, to);
+        return new DockPanel { Children = { MotionControls(), _sheet, _timeline, _clipPanel, this } };
     }
 
     private void SyncClip(bool reload)
@@ -93,7 +99,7 @@ internal sealed partial class WireView
             _timeline.Maximum = clip.End - clip.Start;
             _timeline.Keys = Motion.KeyTimes(_sequence);
         }
-        finally { _sync = false; }
+        finally { _sync = false; BindSheet(); }
     }
 
     private sealed class Timeline : TrackBar

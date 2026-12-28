@@ -196,6 +196,19 @@ in clip-relative milliseconds and click **Move key** without clicking Go.
 **Delete key** affects only the current channel. Changing frame or channel
 discards uncommitted fields. Export a copy to save.
 
+In **Pose**, drag a colored axis or use G, R, S with optional X, Y, Z and
+a numeric value. Move and Rotate use the parent's axes. Scale follows the
+bone. Release a handle or press Enter to preview. **Auto Key** starts off.
+Use **Set key** or I to keep the preview. Esc cancels an active drag or
+clears the pending preview. Switching bones, channels or time clears it too.
+With Auto Key on, confirming a viewport transform writes one key immediately.
+Numeric fields in Properties still require Set key.
+
+The three rows beneath the time ruler show keys for the selected bone.
+Click a diamond to visit its channel and time, or drag it to retime it.
+Use the numeric Move key field for millisecond precision. Occupied destinations
+are protected. Each move can be undone separately.
+
 Existing step and linear tracks retain interpolation. New tracks are linear.
 Global sequences, splines, overlapping clips and ambiguous tracks are protected
 from edits. The editor does not recalculate animation bounds.

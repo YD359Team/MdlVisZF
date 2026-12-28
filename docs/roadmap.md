@@ -40,7 +40,7 @@ reader and in game. Preserve unknown chunks and warn before lossy changes.
 ## 4. Author rigs and animation
 
 The editor supports bone creation, pivot edits, safe reparenting and normalized
-weights on selected vertices. Local step and linear keys support insertion, replacement, deletion and retiming. Next add pose gizmos, a dope sheet, curves,
+weights on selected vertices. Local step and linear keys support insertion, replacement, deletion and retiming. Pose gizmos and a single-bone dope sheet support direct edits. Next add multibone selection, clip creation, curves,
 bind matrix authoring and brush painting. Provide a Warcraft-specific export
 report for missing textures, unsupported tracks, invalid weights and bounds.
 

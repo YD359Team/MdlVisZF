@@ -21,7 +21,9 @@ internal sealed partial class WireView
         FinishTransform(false);
         PoseToolChanged = null;
         PoseConfirmed = null;
+        Retime = null;
         _poseTarget = target;
+        BindSheet();
         if (_preview != null) Preview(null);
         InvalidateVisual();
     }

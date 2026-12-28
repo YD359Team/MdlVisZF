@@ -316,3 +316,20 @@ Check Stand on Root at 800 ms. Replace Z with 16 and verify Stand Spin stays
 unchanged. Try moving to 0, then to 720. Delete, undo and redo with the same
 clip selected. Verify a new rotation axis and angle on a child, including
 the final frame. Native input and in-game playback require manual verification.
+
+### Viewport pose editing and timing
+
+Use the mesh toolbar and shortcuts for bones while Pose is active. The handle
+origin follows the animated pivot. Translate in parent coordinates, rotate
+about a parent axis, and scale before local rotation. The preview replaces
+one sampled channel before descendant transforms are evaluated. Confirming
+a drag never changes mesh positions in the source. Keep Auto Key off by
+default so an exploratory drag cannot overwrite a key. Auto Key applies
+only on confirmation, once per gesture. Each pane has its own setting.
+
+Test a child on a moving parent. Preview G X 7, export and compare to the
+untouched file, then use I and reopen. Cancel a rotation with Escape.
+Turn Auto Key on and drag Z, undo once. Check that the selected bone stays
+active. On the three timing rows, drag a diamond, undo, and try a collision.
+Right-click or Escape during the drag cancels the retime. Empty space selects
+a time without inserting a key. Test native pointer capture manually.

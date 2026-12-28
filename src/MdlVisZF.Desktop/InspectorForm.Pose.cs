@@ -162,6 +162,20 @@ internal sealed partial class SceneEditor
             channelNow = (PoseChannel)tool;
             RefreshFrame();
         };
+        _view.Retime = (channel, from, to) =>
+        {
+            try
+            {
+                doc.MoveKey(bone, channel, _view.ClipIndex, from, to);
+                _view.UpdateKeys(doc.Motion, to);
+                UpdateEditBar();
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException)
+            {
+                _editStatus.Text = ex.Message;
+            }
+            _view.Focus();
+        };
         _view.PoseConfirmed = draft =>
         {
             RefreshFrame();

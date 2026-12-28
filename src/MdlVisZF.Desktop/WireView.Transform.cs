@@ -50,6 +50,7 @@ internal sealed partial class WireView
         if (_poseTarget != null)
         {
             if (_position < 0) Seek(0);
+            _sheet.Show(operation, _position);
             PoseToolChanged?.Invoke(operation);
         }
         else if (_pose != null) Seek(-1);

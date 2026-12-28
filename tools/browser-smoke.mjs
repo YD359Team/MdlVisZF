@@ -495,31 +495,34 @@ try {
     // Locate the blue Z shaft by its rendered pixels, independent of dock widths.
     await click(/^Object$/);
     await click(/^Move G$/);
-    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
-    const gizmoShot = await page.screenshot();
-    const handle = await page.evaluate(async base64 => {
-        const bitmap = await createImageBitmap(await (await fetch("data:image/png;base64," + base64)).blob());
-        const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
-        ctx.drawImage(bitmap, 0, 0);
-        const pixels = ctx.getImageData(0,0,bitmap.width,bitmap.height).data;
-        let longest = 0, result;
-        for (let x = 20; x < bitmap.width * .57; x++) {
-            let streak = 0;
-            for (let y = 260; y < bitmap.height - 60; y++) {
-                const i = (y*bitmap.width+x)*4;
-                streak = pixels[i+2]>170 && pixels[i+2]-pixels[i]>95 &&
-                    pixels[i+2]-pixels[i+1]>45 ? streak + 1 : 0;
-                if (streak > longest) { longest = streak; result = {x, y:y-Math.floor(streak/2), longest}; }
+    async function dragZ() {
+        await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+        const gizmoShot = await page.screenshot();
+        const handle = await page.evaluate(async base64 => {
+            const bitmap = await createImageBitmap(await (await fetch("data:image/png;base64," + base64)).blob());
+            const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
+            ctx.drawImage(bitmap, 0, 0);
+            const pixels = ctx.getImageData(0,0,bitmap.width,bitmap.height).data;
+            let longest = 0, result;
+            for (let x = 20; x < bitmap.width * .57; x++) {
+                let streak = 0;
+                for (let y = 260; y < bitmap.height - 60; y++) {
+                    const i = (y*bitmap.width+x)*4;
+                    streak = pixels[i+2]>170 && pixels[i+2]-pixels[i]>95 &&
+                        pixels[i+2]-pixels[i+1]>45 ? streak + 1 : 0;
+                    if (streak > longest) { longest = streak; result = {x, y:y-Math.floor(streak/2), longest}; }
+                }
             }
-        }
-        return result;
-    },gizmoShot.toString("base64"));
-    console.log("Z shaft", handle);
-    if (!handle || handle.longest < 20) throw new Error("Missing Z handle " + JSON.stringify(handle));
-    await page.mouse.move(handle.x,handle.y);
-    await page.mouse.down();
-    await page.mouse.move(handle.x,handle.y-36,{steps:6});
-    await page.mouse.up();
+            return result;
+        },gizmoShot.toString("base64"));
+        console.log("Z shaft", handle);
+        if (!handle || handle.longest < 20) throw new Error("Missing Z handle " + JSON.stringify(handle));
+        await page.mouse.move(handle.x,handle.y);
+        await page.mouse.down();
+        await page.mouse.move(handle.x,handle.y-36,{steps:6});
+        await page.mouse.up();
+    }
+    await dragZ();
     const dragged = await transform();
     if (!(dragged.readFloatLE(pos+8) > 0) || dragged.readFloatLE(pos)!==baseline.readFloatLE(pos))
         throw new Error("Gizmo axis drag failed " + [dragged.readFloatLE(pos), dragged.readFloatLE(pos+8)]);
@@ -543,6 +546,20 @@ try {
     if (added < 0 || keyed.toString("ascii", added+92, added+96) !== "KGTR" ||
         keyed.readInt32LE(added+108) !== 40 || keyed.readFloatLE(added+112) !== 7)
         throw new Error("Missing local translation key at 40 ms");
+    const poseRail = await page.getByRole("slider").first().boundingBox();
+    const keyX = poseRail.x + 7 + (poseRail.width-14)*40/1600;
+    const keyY = poseRail.y + poseRail.height + 11;
+    await page.mouse.move(keyX,keyY);
+    await page.mouse.down();
+    await page.mouse.move(keyX + (poseRail.width-14)/4,keyY,{steps:5});
+    await page.mouse.up();
+    const retimed = await transform();
+    const newTime = retimed.readInt32LE(added+108);
+    if (Math.abs(newTime-440)>4 || retimed.readFloatLE(added+112)!==7)
+        throw new Error("Pose key drag failed " + JSON.stringify({poseRail,newTime,keyX,keyY}));
+    console.log("Verified dope sheet retiming",newTime);
+    await click(/^Undo$/);
+    await click(/^‹$/);
     await click(/^Delete key$/);
     if (!(await transform()).equals(unkeyed)) throw new Error("Key removal changed unrelated bytes");
     await click(/^Undo$/);
@@ -562,7 +579,16 @@ try {
         throw new Error("Auto Key scale failed");
     await click(/^Undo$/);
     if (!(await transform()).equals(unkeyed)) throw new Error("Auto Key undo failed");
+    await click(/^Move G$/);
+    await dragZ();
+    const boneDrag = await transform();
+    if (boneDrag.toString("ascii",added+92,added+96) !== "KGTR" ||
+        !(boneDrag.readFloatLE(added+120)>0) || boneDrag.readFloatLE(added+112)!==0)
+        throw new Error("Bone axis drag failed");
     await click(/^Undo$/);
+    if (!(await transform()).equals(unkeyed)) throw new Error("Bone axis drag undo failed");
+    await click(/^Undo$/);
+    console.log("Verified bone gizmo drag");
     console.log("Verified pose preview, Auto Key rotation and scale");
     console.log("Verified pose key insertion, deletion and undo");
     if (errors.length || writes.length) throw new Error(JSON.stringify({errors, writes}));
