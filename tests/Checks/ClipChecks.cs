@@ -1,0 +1,49 @@
+using System.Numerics;
+using MdlVisZF.Core;
+
+internal static class ClipChecks
+{
+    internal static void Run()
+    {
+        byte[] source = [.. StarterModel.Cube(), .. "TEST"u8, 1,0,0,0,77];
+        var doc = new ModelDocument(new MemoryStream(source));
+        var spin = doc.Motion.Pose(1,400)[1];
+        int copy = doc.AddClip("Jump",800,false,0);
+        if (copy != 2 || doc.Motion.Pose(copy,400)[1].M43 != 8 || doc.Motion.Clips[copy].Loop)
+            throw new Exception("Copy failed.");
+        doc.EditClip(copy,"Прыжок",400,true);
+        if (!doc.Motion.KeyTimes(copy).SequenceEqual(new[]{0,200,400})) throw new Exception("Retime failed.");
+        var safe = doc.ExportGeometry();
+        void Reject(Action action)
+        {
+            try { action(); }
+            catch (InvalidOperationException) when (doc.ExportGeometry().SequenceEqual(safe)) { return; }
+            throw new Exception("Unsafe clip edit accepted.");
+        }
+        Reject(() => doc.EditClip(0,"Stand",2000,true));
+        Reject(() => doc.EditClip(copy,"A",1,true));
+        Reject(() => doc.AddClip("Stand",800));
+        var pose = doc.Motion.CopyPose(0,0,800);
+        doc.PastePose(0,copy,100,pose);
+        if (doc.Motion.Pose(copy,100)[0].M43 != 8) throw new Exception("Paste failed.");
+        doc.Undo();
+        if (!doc.ExportGeometry().SequenceEqual(safe)) throw new Exception("Pose undo failed.");
+        doc.DeleteClip(0);
+        var bytes = doc.ExportGeometry();
+        var read = new ModelDocument(new MemoryStream(bytes));
+        if (read.Motion.Clips.Count != 2 || read.Motion.Clips[1].Name != "Прыжок" ||
+            read.Motion.Pose(0,400)[1] != spin || read.Motion.Pose(1,200)[1].M43 != 8 || bytes[^1] != 77)
+            throw new Exception("Clip roundtrip failed.");
+        while (doc.CanUndo) doc.Undo();
+        if (doc.HasEdits || !doc.ExportGeometry().SequenceEqual(source)) throw new Exception("Clip undo failed.");
+        while (doc.CanRedo) doc.Redo();
+        if (!doc.ExportGeometry().SequenceEqual(bytes)) throw new Exception("Clip redo failed.");
+        var empty = new ModelDocument(new MemoryStream(StarterModel.Empty()));
+        empty.AddClip("Stand",1000);
+        empty.SetKey(0,PoseChannel.Move,0,500,new Vector4(0,2,0,0));
+        if (empty.Motion.Pose(0,500)[0].M42 != 2) throw new Exception("First clip failed.");
+        empty.DeleteClip(0);
+        if (empty.Motion.Clips.Count != 0) throw new Exception("Last clip failed.");
+        Console.WriteLine("Clip creation, duplication, retiming, removal, pose paste and history passed.");
+    }
+}

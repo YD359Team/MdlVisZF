@@ -23,7 +23,7 @@ public sealed partial class ModelDocument
     public bool LastHistoryWasKey { get; private set; }
     public bool CanRedo => _redo.Count > 0;
     private readonly Dictionary<Geoset, Vector3> _offsets = new(ReferenceEqualityComparer.Instance);
-    public bool HasEdits => _keys.Count != 0 || _rig.Count != 0 || _current.Count != _sourceOffsets.Length || _original.Any(m => m.PositionOffset == 0) || _offsets.Count > 0 || _current.Where((mesh,i) => !ReferenceEquals(mesh, Original[i])).Any();
+    public bool HasEdits => _sequences != null || _keys.Count != 0 || _rig.Count != 0 || _current.Count != _sourceOffsets.Length || _original.Any(m => m.PositionOffset == 0) || _offsets.Count > 0 || _current.Where((mesh,i) => !ReferenceEquals(mesh, Original[i])).Any();
 
     public ModelDocument(Stream stream)
     {
@@ -115,7 +115,15 @@ public sealed partial class ModelDocument
     public int? Undo()
     {
         if (_undo.Last?.Value is not { } entry) return null;
-        LastHistoryWasKey = entry is KeyChange;
+        LastHistoryWasKey = entry is KeyChange or BatchChange { ClipsChanged: false };
+        LastClipChange = null;
+        if (entry is BatchChange batch)
+        {
+            RestoreBatch(batch.Before);
+            if (batch.ClipsChanged) LastClipChange = batch.Before.Selected;
+            _undo.RemoveLast(); _cost -= batch.Cost; _redo.Push(batch);
+            return batch.Id;
+        }
         if (entry is KeyChange key)
         {
             RestoreKeys(key.Bone, key.Before);
@@ -152,7 +160,15 @@ public sealed partial class ModelDocument
     public int? Redo()
     {
         if (!_redo.TryPop(out var entry)) return null;
-        LastHistoryWasKey = entry is KeyChange;
+        LastHistoryWasKey = entry is KeyChange or BatchChange { ClipsChanged: false };
+        LastClipChange = null;
+        if (entry is BatchChange batch)
+        {
+            RestoreBatch(batch.After);
+            if (batch.ClipsChanged) LastClipChange = batch.After.Selected;
+            _undo.AddLast(batch); _cost += batch.Cost;
+            return batch.Id;
+        }
         if (entry is KeyChange key)
         {
             RestoreKeys(key.Bone, key.After);
@@ -186,6 +202,8 @@ public sealed partial class ModelDocument
         var index = MdxIndex.Read(check);
         if ((_keys.Count != 0 || _rig.Count != 0) && !MdxMotion.Read(check, index).Nodes.SequenceEqual(Motion.Nodes))
             throw new InvalidDataException("Skeleton verification failed.");
+        if (_sequences != null && !MdxMotion.Read(check, index).Clips.SequenceEqual(Motion.Clips))
+            throw new InvalidDataException("Animation verification failed.");
         var meshes = MdxGeometry.Read(check, index);
         if (meshes.Count != Meshes.Count) throw new InvalidDataException("Geoset count changed.");
         for (int i = 0; i < meshes.Count; i++)

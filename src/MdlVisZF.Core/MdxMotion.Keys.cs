@@ -92,6 +92,11 @@ public sealed partial class MdxMotion
             else tracks[index] = changed;
         }
 
+        return Encode(tracks);
+    }
+
+    private static byte[] Encode(IEnumerable<Track> tracks)
+    {
         using var buffer = new MemoryStream();
         using var w = new BinaryWriter(buffer);
         foreach (var t in tracks)
