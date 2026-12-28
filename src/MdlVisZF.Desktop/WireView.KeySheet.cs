@@ -119,6 +119,7 @@ internal sealed partial class WireView
             if (i < 0) i = ~i;
             if (i > 0 && (i == keys.Length || Math.Abs(X(keys[i-1])-x) < Math.Abs(X(keys[i])-x))) i--;
             bool hit = i < keys.Length && Math.Abs(X(keys[i])-x) <= 7;
+            if (OperatingSystem.IsBrowser()) Console.WriteLine($"Key sheet · row {row} · hit {hit} · {at} ms · {e.Modifiers} · {Selected.Count} selected");
             SelectKey?.Invoke((Operation)row, hit ? keys[i] : x < Start-7 ? (int)Math.Max(0,_position) : at);
             if (!hit) { Selected.Clear(); InvalidateVisual(); return; }
             var key = new SelectedKey((PoseChannel)row,keys[i]);
