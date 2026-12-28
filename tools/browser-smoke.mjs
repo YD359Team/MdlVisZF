@@ -47,6 +47,18 @@ try {
     await choose(0);
     await page.getByRole("button",{name:/^Undo$/,disabled:false}).waitFor({state:"attached",timeout:5000});
     await checkMesh(24,12);
+    await click(/^Rotate R$/);
+    await click(/^Scale S$/);
+    await click(/^Move G$/);
+    await page.keyboard.press("Delete");
+    if ((await transform()).includes("VRTX")) throw new Error("Object Delete left geometry");
+    await click(/^Undo$/);
+    await checkMesh(24,12);
+    await click(/^Delete$/);
+    if ((await transform()).includes("VRTX")) throw new Error("Toolbar Delete left geometry");
+    await click(/^Undo$/);
+    await checkMesh(24,12);
+    console.log("Verified object Delete, toolbar tools and undo");
     // Locate the blue Z endpoint in the rendered canvas, independently of dock sizes.
     const tip = await page.evaluate(async base64 => {
         const bmp = await createImageBitmap(await (await fetch("data:image/png;base64," + base64)).blob());
@@ -185,6 +197,15 @@ try {
     await click(/^Hide bones$/);
     await click(/^Clips$/);
     await click(/^Vertices$/);
+    await click(/^Object$/);
+    await click(/^Bind bone ›$/);
+    await choose(0);
+    const bound = await transform();
+    if (bound.readUInt32LE(bound.indexOf("MATS")+8) !== 0) throw new Error("Bind to root failed");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(cube)) throw new Error("Undo did not restore original weights");
+    console.log("Verified rigid bone binding and byte-exact undo");
+    await click(/^Vertices$/);
     await click(/^Ortho ›$/);
     await click(/^Front ›$/);
     await click(/^Right ›$/);
@@ -296,7 +317,7 @@ try {
     }, shot.toString("base64"));
     console.log("Projected G0", target);
     await page.mouse.click(target.x, target.y);
-    await page.getByRole("button", { name: "Move", disabled: false }).waitFor({state:"attached",timeout:5000});
+    await page.getByRole("button", { name: /^Move$/, disabled: false }).waitFor({state:"attached",timeout:5000});
     await click(/View: Textured/);
     await checkSolid();
     await click(/View: Solid/);
@@ -434,7 +455,7 @@ try {
     console.log("Verified keyboard transforms, axis constraints, Escape and undo");
     // Locate the blue Z shaft by its rendered pixels, independent of dock widths.
     await click(/^Object$/);
-    await click(/Grab G/);
+    await click(/^Move G$/);
     await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
     const gizmoShot = await page.screenshot();
     const handle = await page.evaluate(async base64 => {
