@@ -154,7 +154,7 @@ internal sealed partial class InspectorForm : Form
             Children = { new StackPanel { Orientation = Orientation.Horizontal, Children = { previous, next } }, _page, _rows }
         };
         var host = new DockHost();
-        var scene = new DockPanel { Children = { navigation, _view.MotionControls(), _view } };
+        var scene = new DockPanel { Children = { navigation, _view.MotionWorkspace() } };
         var viewport = new DockItem("viewport", "3D View", scene) { CanClose = false };
         var outline = new DockItem("outline", "Outliner", _tree) { CanClose = false };
         SetupEditing(nativePicker, download);

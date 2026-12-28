@@ -64,12 +64,22 @@ public sealed class MdxMotion
     private static Quaternion Rotation(Vector4 v) => v.LengthSquared() > 1e-12f
         ? Quaternion.Normalize(new(v.X, v.Y, v.Z, v.W)) : Quaternion.Identity;
 
-    public Dictionary<int, Matrix4x4> Pose(int clipIndex, long milliseconds)
+    // Distinct local keys only. Global sequences have their own time origin.
+    public int[] KeyTimes(int clipIndex)
+    {
+        var clip = Clips[clipIndex];
+        return _tracks.Values.SelectMany(tracks => tracks).Where(track => track.Global < 0)
+            .SelectMany(track => track.Keys).Select(k => k.Time)
+            .Where(t => t >= clip.Start && t <= clip.End)
+            .Select(t => t - (int)clip.Start).Distinct().Order().ToArray();
+    }
+
+    public Dictionary<int, Matrix4x4> Pose(int clipIndex, long milliseconds, bool wrap = true)
     {
         var clip = Clips[clipIndex];
         long length = clip.End - clip.Start;
         long local = Math.Max(0, milliseconds);
-        local = clip.Loop && length > 0 ? local % length : Math.Min(local, length);
+        local = wrap && clip.Loop && length > 0 ? local % length : Math.Min(local, length);
         var pose = new Dictionary<int, Matrix4x4>(Nodes.Count);
         foreach (var node in Nodes)
         {

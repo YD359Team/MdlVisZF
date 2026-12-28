@@ -26,7 +26,9 @@ Each build includes GeometryDemo.mdx. See [Build and run](docs/platforms.md) for
 Choose **New cube** on any platform. The editor generates a Classic MDX 800 with
 a UV-mapped mesh, two bones and two example clips. Toggle **Bones**, press
 **Play**, then select **Stand Spin** under **Outliner → Animations** and press
-**Play** again. **Rest** returns to the original pose. **+40 ms** steps forward.
+**Play** again. Select a clip from the left **Animations** list. **Clips** collapses or restores
+the list. Drag the timeline below the viewport to pause and inspect a pose.
+Gold ticks mark local transform keys. **Rest** returns to the original pose. **+40 ms** steps forward.
 Export a copy immediately or select the cube and move the geoset first.
 Playback never bakes the current pose into the exported mesh.
 

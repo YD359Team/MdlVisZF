@@ -41,6 +41,19 @@ try {
     await page.getByRole("button", {name: /^Play$/}).waitFor({state:"attached",timeout:5000});
     await click(/^Stand.*$/);
     await page.getByRole("button",{name:/Stand Spin/}).waitFor({ state:"attached",timeout:5000 });
+    const slider = page.getByRole("slider").first();
+    await slider.waitFor({state:"attached",timeout:10000});
+    const rail = await slider.boundingBox();
+    if (!rail || rail.width < 200) throw new Error("Timeline unavailable");
+    await page.mouse.move(rail.x + 8, rail.y + rail.height/2);
+    await page.mouse.down();
+    await page.mouse.move(rail.x + rail.width/2, rail.y + rail.height/2, {steps: 4});
+    await page.mouse.up();
+    await page.waitForFunction(() => Math.abs(Number(document.querySelector('[role="slider"]')?.getAttribute("aria-valuenow")) - 800) < 20,
+        null, {timeout: 5000});
+    await click(/^Clips$/);
+    await click(/^Clips$/);
+    console.log("Verified timeline scrub and clips panel controls");
     await click(/^Rest$/);
     const [cubeFile] = await Promise.all([
         page.waitForEvent("download", {timeout:15000}), click(/Export MDX copy/)

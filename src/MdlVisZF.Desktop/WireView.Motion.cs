@@ -29,7 +29,7 @@ internal sealed partial class WireView
     private double _x, _y, _z, _radius = 1;
     public MdxMotion? Motion { get; private set; }
 
-    public StackPanel MotionControls()
+    private StackPanel MotionControls()
     {
         var rest = new Button { Text = "Rest" };
         var step = new Button { Text = "+40 ms" };
@@ -40,14 +40,14 @@ internal sealed partial class WireView
             var clip = Motion.Clips[_sequence];
             long length = clip.End - clip.Start;
             if (length == 0) { Seek(0); return; }
-            long start = _position < 0 || (!clip.Loop && _position >= length) ? 0 : _position;
+            long start = _position < 0 || _position >= length ? 0 : _position;
             int run = ++_run;
             _clock.Restart();
             _play.Text = "Pause";
             while (run == _run)
             {
                 long t = start + _clock.ElapsedMilliseconds;
-                Seek(t);
+                Seek(t, playing: true);
                 if (!clip.Loop && t >= length) { Pause(); break; }
                 await Task.Delay(33);
             }
@@ -65,7 +65,7 @@ internal sealed partial class WireView
             _bones.Text = _overlay ? "Hide bones" : "Bones";
             InvalidateVisual();
         };
-        foreach (var b in new[] { _bones, _play, rest, step, _clip }) _bar.Children.Add(b);
+        foreach (var b in new[] { _showClips, _play, rest, step, _bones, _clip }) _bar.Children.Add(b);
         _bar.Children.Add(_time);
         return _bar;
     }
@@ -90,6 +90,7 @@ internal sealed partial class WireView
         _bar.IsVisible = error != null || _bones.IsEnabled || motion?.Clips.Count > 0;
         _time.Text = error ?? "Rest";
         _play.IsEnabled = _clip.IsEnabled = motion?.Clips.Count > 0;
+        SyncClip(reload: true);
         _clip.Text = _clip.IsEnabled ? motion!.Clips[0].Name + "  ›" : "No clips";
     }
 
@@ -98,17 +99,22 @@ internal sealed partial class WireView
         if (Motion == null || index < 0 || index >= Motion.Clips.Count) return;
         Pause();
         _sequence = index;
+        SyncClip(reload: false);
         _clip.Text = Motion.Clips[index].Name + "  ›";
         Seek(0);
     }
 
-    private void Seek(long position)
+    private void Seek(long position, bool playing = false)
     {
         if (Motion == null || Motion.Clips.Count == 0) return;
         long duration = Motion.Clips[_sequence].End - Motion.Clips[_sequence].Start;
-        _position = position;
-        _pose = position < 0 ? null : Motion.Pose(_sequence, position);
-        long shown = Motion.Clips[_sequence].Loop && duration > 0 ? position % duration : Math.Min(duration, position);
+        bool loop = playing && Motion.Clips[_sequence].Loop && duration > 0;
+        long shown = loop ? position % duration : Math.Clamp(position, 0, duration);
+        _position = position < 0 ? -1 : shown;
+        _pose = position < 0 ? null : Motion.Pose(_sequence, playing ? position : shown, wrap: playing);
+        _sync = true;
+        try { _timeline.Value = shown; }
+        finally { _sync = false; }
         _time.Text = position < 0 ? "Rest" : $"{shown} / {duration} ms";
         ApplyPose();
     }

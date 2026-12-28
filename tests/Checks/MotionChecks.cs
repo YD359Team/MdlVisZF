@@ -15,6 +15,9 @@ internal static class MotionChecks
         if (mesh.Indices.Length != 36 || mesh.UV.Length != 24 || rig.Nodes.Count != 2 ||
             rig.Clips.Count != 2 || rig.Nodes[1].Parent != 0 || rig.Nodes[0].Pivot.Z != -16)
             throw new Exception("Invalid starter model.");
+        if (!rig.KeyTimes(0).SequenceEqual(new[] { 0, 800, 1600 }) ||
+            !rig.KeyTimes(1).SequenceEqual(new[] { 0, 400, 800, 1200, 1600 }))
+            throw new Exception("Timeline keys leaked between clips.");
         Vector3 p = mesh.Positions.Span[0];
         if (mesh.Deform(0, p, rig.Pose(0, 400)) != p + Vector3.UnitZ * 4 ||
             mesh.Deform(0, p, rig.Pose(0, 1600)) != p ||

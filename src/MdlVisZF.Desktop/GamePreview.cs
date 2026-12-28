@@ -40,7 +40,7 @@ internal sealed partial class InspectorForm
         _previewInfo.MaxLines = 4;
         _previewInfo.Margin = new(8, 5);
         var preview = new DockItem("preview", "Asset preview",
-            new DockPanel { Children = { bar, _previewInfo, _preview.MotionControls(), _preview } }) { CanClose = false };
+            new DockPanel { Children = { bar, _previewInfo, _preview.MotionWorkspace() } }) { CanClose = false };
         host.DockTo(preview, DockPosition.Tabbed, viewport);
         _returnView = () => { _preview.Pause(); host.Show(viewport); };
         Closed += (_, _) => _preview.Pause();

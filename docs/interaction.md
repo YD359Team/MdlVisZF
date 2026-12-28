@@ -130,3 +130,17 @@ Search Abomination, select both SD and HD, and compare revision, triangle
 count, resolved texture count and any warning in the preview footer.
 The simulated CASC fixture uses synthetic geometry at these paths. No
 installed game or real Abomination asset is included in CI.
+
+## Clip selection and scrubbing
+
+In the editor and Asset preview, use the left Animations list for direct clip
+selection. Clips collapses the list to recover horizontal room. The Outliner
+and next-clip button update the active row. The time ruler shows seconds and
+the status shows milliseconds. Dragging pauses playback. The right edge shows
+the last pose even on looping clips. Gold ticks represent local bone and helper
+keys. Independently timed global tracks are excluded.
+
+Check that an asset without sequences hides the timeline. In New cube, drag
+Stand to 0.8 seconds and switch to Stand Spin, which should reset to zero.
+Scroll through a real desktop archive at several window widths. Each model
+has its own thumbnail, left-aligned name and right-hand edition column.

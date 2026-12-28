@@ -26,12 +26,38 @@ internal sealed class ModelList : ListBox
         OverflowY = Overflow.Scroll;
         OverflowX = Overflow.Hidden;
         ItemHeight = SizePx;
-        ItemTemplate = item => new Label
+        ItemTemplate = value => new ModelRow((GameModel)value, _cache.GetValueOrDefault((GameModel)value));
+    }
+
+    private sealed class ModelRow : DockPanel
+    {
+        public GameModel Model { get; }
+        public PictureBox Icon { get; } = new()
         {
-            Text = item.ToString() ?? "", Margin = new(SizePx + 4, 0, 3, 0),
-            HorizontalContentAlign = HorizontalContentAlignment.Left,
-            TextTrimming = TextTrimming.CharacterEllipsis
+            Docking = Dock.Left, Width = SizePx - 6, Height = SizePx - 6,
+            Margin = new(3, 3, 8, 3), Background = new(28, 33, 41)
         };
+
+        public ModelRow(GameModel model, Image? image)
+        {
+            Model = model;
+            Icon.SetImage(image);
+            Children.Add(Icon);
+            Children.Add(new Label
+            {
+                Docking = Dock.Right, Width = 48, Text = model.Edition.ToString(),
+                TextColor = new(129, 210, 202), HorizontalContentAlign = HorizontalContentAlignment.Center,
+                VerticalContentAlign = VerticalContentAlignment.Center
+            });
+            string name = model.Title.Length > 0 ? model.Title : model.Name;
+            Children.Add(new Label
+            {
+                Text = name + (model.Codes.Length > 0 ? "  ·  " + model.Codes : ""),
+                HorizontalContentAlign = HorizontalContentAlignment.Left,
+                VerticalContentAlign = VerticalContentAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+        }
     }
 
     public void ResetThumbnails()
@@ -47,14 +73,8 @@ internal sealed class ModelList : ListBox
     {
         base.DrawContent(g);
         _pending.Clear();
-        foreach (var row in Children)
-        {
-            int index = IndexFromContainer(row);
-            if ((uint)index >= Items.Count || Items[index] is not GameModel item) continue;
-            if (!_cache.TryGetValue(item, out var image)) _pending.Add(item);
-            else if (image != null)
-                g.DrawImage(new Rectangle(new Point(ContentBounds.X, row.Position.Y), new Size(SizePx, SizePx)), image);
-        }
+        foreach (var row in Children.OfType<ModelRow>())
+            if (!_cache.ContainsKey(row.Model)) _pending.Add(row.Model);
         if (_work == null && Gate != null && _pending.Count > 0)
         {
             _work = new();
@@ -87,6 +107,8 @@ internal sealed class ModelList : ListBox
                     _order.Enqueue(item);
                     _cache[item] = pixels.TryGetValue(item, out var data) ? new Image(SizePx, SizePx, data) : null;
                 }
+                foreach (var row in Children.OfType<ModelRow>().ToArray())
+                    if (batch.Contains(row.Model)) row.Icon.SetImage(_cache[row.Model]);
             }
             finally { gate.Release(); }
         }

@@ -22,7 +22,7 @@ Missing node types, inheritance flags, billboard behavior, animated visibility,
 material tracks, effects and exact in-game spline behavior require more work.
 Compare against reference captures before relying on animation fidelity.
 
-Next add a draggable timeline, previous/next key, loop range, bone picking
+The clip list and draggable timeline show local transform keys. Next add previous/next key, loop range, bone picking
 and a weight overlay. Keep rest pose, posed preview and saved data separate.
 Allow key editing only after undo and byte preservation tests cover tracks.
 
