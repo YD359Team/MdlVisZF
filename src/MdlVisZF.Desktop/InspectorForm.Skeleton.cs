@@ -31,10 +31,7 @@ internal sealed partial class SceneEditor
             else if (_activeMesh >= 0 && !_meshes[_activeMesh].Positions.IsEmpty)
                 pivot = doc.Position(_activeMesh, _view.VertexMode && _view.Vertices.Count > 0 ? _view.Vertices : null);
             _poseMode = false;
-            var names = motion.Nodes.Select(n => n.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            int i = 1;
-            while (names.Contains($"Bone.{i:000}")) i++;
-            int id = doc.AddBone($"Bone.{i:000}", pivot, parent);
+            int id = doc.AddBone(NextBoneName(motion),pivot,parent);
             RefreshRig(id);
             _editStatus.Text = $"Bone #{id} created · edit name and pivot in Properties";
         }
@@ -42,6 +39,44 @@ internal sealed partial class SceneEditor
         {
             _editStatus.Text = ex.Message;
         }
+    }
+
+    private static string NextBoneName(MdxMotion motion)
+    {
+        var names = motion.Nodes.Select(n => n.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        int i = 1;
+        while (names.Contains($"Bone.{i:000}")) i++;
+        return $"Bone.{i:000}";
+    }
+
+    private void StartPlacement(RigNode joint, bool chain)
+    {
+        if (_document is not { } doc) return;
+        _view.PlaceJoint(joint,pivot =>
+        {
+            if (_document != doc) return;
+            try
+            {
+                if (chain)
+                {
+                    int id = doc.AddBone(NextBoneName(doc.Motion),pivot,joint.Id);
+                    RefreshRig(id);
+                    StartPlacement(doc.Motion.Nodes.Single(n => n.Id == id),true);
+                }
+                else
+                {
+                    doc.EditBone(joint.Id,joint.Name,joint.Parent,pivot);
+                    RefreshRig(joint.Id);
+                    _editStatus.Text = $"Moved pivot #{joint.Id} · child pivots unchanged";
+                }
+            }
+            catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException)
+            {
+                _editStatus.Text = ex.Message;
+            }
+        });
+        _editStatus.Text = (chain ? $"Chain from #{joint.Id} · Click to add child" : "Click to place pivot") +
+            " · Middle drag to orbit · Esc to finish";
     }
 
     private void RefreshRig(int id)
@@ -135,6 +170,13 @@ internal sealed partial class SceneEditor
         _properties.Children.Add(name);
         _properties.Children.Add(choose);
         _properties.Children.Add(coords);
-        _properties.Children.Add(apply);
+        var chain = new Button { Text = "Chain", ToolTip = "Click to add successive children at parent depth · Esc to finish" };
+        var move = new Button { Text = "Set pivot", ToolTip = "Place this pivot in the view plane · Leaves child pivots in place" };
+        chain.Click += (_,_) => StartPlacement(joint,true);
+        move.Click += (_,_) => StartPlacement(joint,false);
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4,
+            OverflowX = Overflow.Auto, Children = { apply,chain,move } };
+        StyleToolbar(tools);
+        _properties.Children.Add(tools);
     }
 }

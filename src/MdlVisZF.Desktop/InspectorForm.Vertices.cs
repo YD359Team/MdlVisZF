@@ -93,6 +93,11 @@ internal sealed partial class SceneEditor
         _view.SelectionUpdated += UpdateEditBar;
         _view.KeyDown += (_, e) =>
         {
+            if (_view.RigTool)
+            {
+                _view.EndRigTool();
+                if (e.Key == Key.Escape) { e.Handled = true; return; }
+            }
             if (_view.AddShortcut(e) || _view.TransformKey(e)) { e.Handled = true; return; }
             if (e.Key == Key.I && e.Modifiers == KeyModifiers.None && _insertPoseKey != null)
             {

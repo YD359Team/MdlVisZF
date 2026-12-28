@@ -21,6 +21,7 @@ internal sealed partial class WireView : InteractiveControl
     private Geoset? _selection;
     public void Highlight(Geoset? mesh)
     {
+        EndRigTool();
         FinishTransform(false);
         if (!ReferenceEquals(_selection, mesh)) _surface = null;
         _selection = mesh;
@@ -50,6 +51,7 @@ internal sealed partial class WireView : InteractiveControl
 
     public void SetMeshes(Geoset[] meshes, IReadOnlyList<Geoset> document, bool reset, ModelDocument? edits = null)
     {
+        EndRigTool();
         FinishTransform(false);
         _meshes.Clear();
         _edits = null;
@@ -114,8 +116,8 @@ internal sealed partial class WireView : InteractiveControl
             bool selected = ReferenceEquals(mesh, _selection);
             Color color = _selection == null ? Palette[group++ % Palette.Length] :
                 selected ? new Color(255, 194, 75) : new Color(100, 127, 156);
-            if (Mode != Shading.Wire && !(selected && VertexMode) && _drawn.Contains(mesh)) continue;
-            if (selected && VertexMode) color = new Color(75, 186, 206);
+            if (Mode != Shading.Wire && !(selected && (VertexMode || _paint != null)) && _drawn.Contains(mesh)) continue;
+            if (selected && (VertexMode || _paint != null)) color = new Color(75, 186, 206);
             float width = selected && !VertexMode ? 2 : 1;
             for (int i = 0; i < points.Length; i++) screen[i] = Project(points[i]);
             var faces = indices.Span;
@@ -134,7 +136,8 @@ internal sealed partial class WireView : InteractiveControl
             foreach (var m in _meshes)
                 if (ReferenceEquals(m.Mesh, _selection)) DrawVertices(g, m.Screen);
         DrawEmpty(g);
-        Gizmo(g, default);
+        if (RigTool) DrawRigTool(g);
+        else Gizmo(g, default);
         Compass(g, default);
         g.Restore();
     }
@@ -180,6 +183,7 @@ internal sealed partial class WireView : InteractiveControl
             int view = Compass(null, _cursor);
             if (view != 0) { e.Handled = true; AlignView(view); return; }
         }
+        if (RigDown(e.Button)) { e.Handled = true; return; }
         if (e.Button == MouseButton.Left && Tool == PointerTool.Select)
         {
             e.Handled = true;
@@ -201,6 +205,7 @@ internal sealed partial class WireView : InteractiveControl
     protected override void OnMouseMove(MouseMoveEventArgs e)
     {
         _cursor = At(e.Location);
+        if (RigTool) { ExtendStroke(); InvalidateVisual(); }
         if (Transforming) { UpdateTransform(); return; }
         if (!_drag.HasValue) return;
         if (_anchor != null) { _last = Local(e.Location); InvalidateVisual(); return; }
@@ -213,6 +218,12 @@ internal sealed partial class WireView : InteractiveControl
 
     protected override void OnMouseUp(MouseButtonEventArgs e)
     {
+        if (_brushLast != null && e.Button == MouseButton.Left)
+        {
+            _cursor = At(e.Location);
+            EndStroke();
+            return;
+        }
         if (_fromHandle && e.Button == MouseButton.Left)
         {
             _cursor = At(e.Location);
@@ -228,6 +239,7 @@ internal sealed partial class WireView : InteractiveControl
 
     protected override void OnPointerCanceled(PointerCancelEventArgs e)
     {
+        EndRigTool();
         FinishTransform(false);
         _drag = null;
         _anchor = null;
@@ -236,6 +248,14 @@ internal sealed partial class WireView : InteractiveControl
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
+        if (_brushLast != null) { e.Handled = true; return; }
+        if (_paint != null)
+        {
+            _brushRadius = Math.Clamp(_brushRadius + 4*Math.Sign(e.Delta),4,160);
+            InvalidateVisual();
+            e.Handled = true;
+            return;
+        }
         if (Transforming) { e.Handled = true; return; }
         var origin = GetAbsolutePosition();
         Point local = new(e.Location.X - origin.X, e.Location.Y - origin.Y);

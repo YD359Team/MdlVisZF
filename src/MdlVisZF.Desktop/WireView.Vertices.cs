@@ -17,6 +17,7 @@ internal sealed partial class WireView
 
     public void SetVertexMode(bool enabled)
     {
+        EndRigTool();
         if (VertexMode != enabled) _surface = null;
         VertexMode = enabled;
         ClearElements();

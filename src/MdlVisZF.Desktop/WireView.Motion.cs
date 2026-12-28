@@ -108,6 +108,7 @@ internal sealed partial class WireView
 
     public void BindMotion(MdxMotion? motion, string? error = null)
     {
+        EndRigTool();
         FrameChanged = null;
         SetPoseTarget(null);
         Pause();
@@ -147,6 +148,7 @@ internal sealed partial class WireView
 
     private void Seek(long position, bool playing = false)
     {
+        EndRigTool();
         if (Motion == null || Motion.Clips.Count == 0) return;
         _preview = null;
         long duration = Motion.Clips[_sequence].End - Motion.Clips[_sequence].Start;

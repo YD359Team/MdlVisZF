@@ -31,6 +31,11 @@ internal sealed partial class SceneEditor
 
     private void SetupBones()
     {
+        _view.RigToolEnded += () =>
+        {
+            _paintButton.Text = "Weight Paint ›";
+            _editStatus.Text = "";
+        };
         _rigTools.Children.Add(_newBone);
         SetupClips();
         _newBone.Click += (_, _) => AddBone();
@@ -56,48 +61,86 @@ internal sealed partial class SceneEditor
             node.ExpandAncestors();
             _tree.SelectedNode = node;
         };
-        _bindBone.Click += (_, _) =>
+        _bindBone.Click += (_, _) => ChooseBinding(false);
+        _paintButton.Click += (_, _) =>
         {
-            if (_document is not { } doc || _activeMesh < 0 || _view.Motion == null) return;
-            int id = _activeMesh;
-            var bones = _view.Motion.Nodes.Where(n => !n.Helper).ToArray();
-            List<MenuItem> options = [];
-            for (int i = 0; i < bones.Length; i++)
-            {
-                var joint = bones[i];
-                var item = new MenuItem { Text = $"#{joint.Id}   {Clean(joint.Name)}" };
-                item.Click += (_, _) =>
-                {
-                    if (_document != doc || _activeMesh != id) return;
-                    try
-                    {
-                        if (_view.VertexMode)
-                        {
-                            doc.BindVertices(id, _view.Vertices, joint.Id, _percent);
-                            RevealMove(id);
-                            _editStatus.Text = $"{_view.Vertices.Count} vertices · {_percent}% {Clean(joint.Name)}";
-                        }
-                        else if (doc.BindMesh(id, joint.Id))
-                        {
-                            RevealMove(id);
-                            _editStatus.Text = $"G{id} · 100% {Clean(joint.Name)} · Ctrl+Z to undo";
-                        }
-                    }
-                    catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException)
-                    {
-                        _editStatus.Text = ex.Message;
-                    }
-                    _view.Focus();
-                };
-                if (bones.Length <= 18) options.Add(item);
-                else
-                {
-                    if (i % 18 == 0) options.Add(new MenuItem { Text = $"{Clean(joint.Name)} … {Clean(bones[Math.Min(i+17,bones.Length-1)].Name)}" });
-                    options[^1].Items.Add(item);
-                }
-            }
-            Popup(_bindBone, options);
+            if (_view.RigTool) _view.EndRigTool();
+            else ChooseBinding(true);
         };
+    }
+
+    private readonly Button _paintButton = new()
+    {
+        Text = "Weight Paint ›", ToolTip = "Paint through this mesh · Wheel changes radius · Esc to finish"
+    };
+
+    private void BeginPainting(ModelDocument doc, int id, RigNode joint)
+    {
+        _view.PaintWeights(joint.Id,vertices =>
+        {
+            if (_document != doc || _activeMesh != id) return;
+            try
+            {
+                doc.BindVertices(id,vertices,joint.Id,_percent);
+                RevealMove(id);
+                BeginPainting(doc,id,joint);
+                _editStatus.Text = $"{vertices.Length} vertices · {_percent}% {Clean(joint.Name)} · Esc to finish";
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException)
+            {
+                _editStatus.Text = ex.Message;
+            }
+        });
+        _paintButton.Text = "Stop painting";
+        _editStatus.Text = $"X-ray · {_percent}% {Clean(joint.Name)} · Wheel changes radius · Esc to finish";
+    }
+
+    private void ChooseBinding(bool paint)
+    {
+        if (_document is not { } doc || _activeMesh < 0 || _view.Motion == null) return;
+        int id = _activeMesh;
+        var bones = _view.Motion.Nodes.Where(n => !n.Helper).ToArray();
+        List<MenuItem> options = [];
+        for (int i = 0; i < bones.Length; i++)
+        {
+            var joint = bones[i];
+            var item = new MenuItem { Text = $"#{joint.Id}   {Clean(joint.Name)}" };
+            item.Click += (_, _) =>
+            {
+                if (_document != doc || _activeMesh != id) return;
+                try
+                {
+                    if (paint)
+                    {
+                        BeginPainting(doc,id,joint);
+                        return;
+                    }
+                    if (_view.VertexMode)
+                    {
+                        doc.BindVertices(id, _view.Vertices, joint.Id, _percent);
+                        RevealMove(id);
+                        _editStatus.Text = $"{_view.Vertices.Count} vertices · {_percent}% {Clean(joint.Name)}";
+                    }
+                    else if (doc.BindMesh(id, joint.Id))
+                    {
+                        RevealMove(id);
+                        _editStatus.Text = $"G{id} · 100% {Clean(joint.Name)} · Ctrl+Z to undo";
+                    }
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException)
+                {
+                    _editStatus.Text = ex.Message;
+                }
+                _view.Focus();
+            };
+            if (bones.Length <= 18) options.Add(item);
+            else
+            {
+                if (i % 18 == 0) options.Add(new MenuItem { Text = $"{Clean(joint.Name)} … {Clean(bones[Math.Min(i+17,bones.Length-1)].Name)}" });
+                options[^1].Items.Add(item);
+            }
+        }
+        Popup(paint ? _paintButton : _bindBone, options);
     }
 
     private void InspectWeights(RigNode joint, Action<string> row)

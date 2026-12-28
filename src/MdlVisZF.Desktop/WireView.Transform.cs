@@ -42,6 +42,7 @@ internal sealed partial class WireView
 
     public void ChooseOperation(Operation operation)
     {
+        EndRigTool();
         Tool = PointerTool.Select;
         FinishTransform(false);
         if (_operation != operation && _preview != null) Preview(null);

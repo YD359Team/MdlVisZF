@@ -382,3 +382,14 @@ once. Different parents are flagged for review. Auto map discards manual
 links, and closing the panel discards the mapping. The optional scaling
 requires nonzero rest lengths on both sides. Check native layout and
 real Warcraft rigs manually, especially helpers and dissimilar rest axes.
+
+### Viewport rig tools
+
+Use Chain on a selected bone to keep the last inserted joint selected.
+Click to commit one child and orbit to place the next on a different plane.
+Set pivot is a one-shot rest edit, preserving child pivots and local keys.
+Choose Weight Paint on a mesh to paint a constant weight through all layers
+of that geoset. Testing the whole swept disk keeps fast strokes continuous
+and catches duplicate seam rows. This intentional X-ray behavior matches
+box selection. Escape cancels pending points. Releasing commits one edit.
+Check brush placement on dense native SKIN meshes and high DPI manually.

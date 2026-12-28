@@ -183,6 +183,17 @@ The editor rejects cycles. Reparenting retains local animation keys, so check
 the new motion in world space. Adding joints to models with nonempty BPOS
 is disabled until bind matrices can be extended safely.
 
+In bone Properties, **Chain** places successive children in the view plane
+through the last joint. Orbit between clicks to change depth. **Set pivot**
+moves a single rest pivot. Esc or right-click finishes the tool. Each click
+is undoable. Adding joints to models with BPOS remains disabled.
+
+Select a mesh and use **Weight Paint** in Properties to choose a bone.
+The brush paints through the selected mesh, including hidden vertices.
+Wheel changes radius. Mint marks pending changes, blue to orange shows
+existing influence. Release to commit one stroke or press Esc to cancel.
+Object mode assigns 100%. Choose a percentage in Vertices for blending.
+
 In **Vertices**, select points, choose a percentage and use **Bind vertices**
 to pick the target bone. Classic supports 100% and a 50/50 split with one
 other bone. On SKIN meshes the menu offers 0–100% in 25% steps. Remaining
