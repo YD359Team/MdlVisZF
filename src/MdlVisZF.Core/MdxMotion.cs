@@ -7,7 +7,7 @@ public sealed record MotionClip(string Name, uint Start, uint End, bool Loop);
 public sealed record RigNode(string Name, int Id, int Parent, Vector3 Pivot, bool Helper);
 
 /// <summary>Read-only BONE/HELP hierarchy. Times are milliseconds in the original sequence range.</summary>
-public sealed class MdxMotion
+public sealed partial class MdxMotion
 {
     private readonly record struct Key(int Time, Vector4 Value, Vector4 In, Vector4 Out);
     private sealed record Track(string Tag, uint Mode, int Global, Key[] Keys)

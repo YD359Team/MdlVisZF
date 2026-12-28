@@ -91,13 +91,13 @@ public sealed partial class ModelDocument
 
     private byte[] RewriteRig(byte[] input)
     {
-        if (_rig.Count == 0) return input;
+        if (_rig.Count == 0 && _keys.Count == 0) return input;
         using var stream = new MemoryStream(input, false);
         var chunks = MdxIndex.Read(stream).Chunks;
         var pending = new Dictionary<int,RigNode>(_rig);
         int Int(int p) => BinaryPrimitives.ReadInt32LittleEndian(input.AsSpan(p));
         int pivotCount = checked((int)chunks.Where(c => c.Tag == "PIVT").Sum(c => (long)c.Size) / 12);
-        int extra = Math.Max(0, _rig.Keys.Max() + 1 - pivotCount);
+        int extra = Math.Max(0, _rig.Keys.DefaultIfEmpty(-1).Max() + 1 - pivotCount);
         var bones = chunks.Where(c => c.Tag == "BONE").ToArray();
         var pivots = chunks.Where(c => c.Tag == "PIVT").ToArray();
         using var output = new MemoryStream(input.Length);
@@ -123,15 +123,20 @@ public sealed partial class ModelDocument
                 {
                     if (end-p < 104 || Int(p) < 96 || Int(p) > end-p-8) throw new InvalidDataException("Invalid BONE.");
                     int size = Int(p)+8;
-                    if (pending.Remove(Int(p+84), out var node))
+                    int id = Int(p+84);
+                    var tracks = _keys.GetValueOrDefault(id);
+                    writer.Write(tracks == null ? size-8 : 96+tracks.Length);
+                    if (pending.Remove(id, out var node))
                     {
-                        writer.Write(input,p,4);
                         string oldName = Encoding.UTF8.GetString(input,p+4,80).Split('\0')[0];
                         if (oldName == node.Name) writer.Write(input,p+4,80); else Name(node.Name);
                         writer.Write(node.Id); writer.Write(node.Parent);
-                        writer.Write(input,p+92,size-92);
                     }
-                    else writer.Write(input,p,size);
+                    else writer.Write(input,p+4,88);
+                    writer.Write(input,p+92,4);
+                    if (tracks == null) writer.Write(input,p+96,size-104);
+                    else writer.Write(tracks);
+                    writer.Write(input,p+size-8,8);
                     p += size;
                 }
                 if (c == bones[^1]) AppendBones();
@@ -146,7 +151,7 @@ public sealed partial class ModelDocument
             BinaryPrimitives.WriteInt32LittleEndian(output.GetBuffer().AsSpan((int)start-4), (int)(output.Position-start));
         }
         if (bones.Length == 0) { writer.Write("BONE"u8); writer.Write(pending.Count*104); AppendBones(); }
-        if (pivots.Length == 0) { writer.Write("PIVT"u8); writer.Write(extra*12); AppendPivots(); }
+        if (pivots.Length == 0 && extra > 0) { writer.Write("PIVT"u8); writer.Write(extra*12); AppendPivots(); }
         if (output.Length > MaxEditBytes) throw new InvalidDataException("Skeleton exceeds editing limit.");
         return output.ToArray();
 
@@ -154,8 +159,9 @@ public sealed partial class ModelDocument
         {
             foreach (var node in pending.Values.OrderBy(n => n.Id))
             {
-                writer.Write(96); Name(node.Name); writer.Write(node.Id); writer.Write(node.Parent);
-                writer.Write(256); writer.Write(-1); writer.Write(-1);
+                byte[] tracks = _keys.GetValueOrDefault(node.Id) ?? [];
+                writer.Write(96 + tracks.Length); Name(node.Name); writer.Write(node.Id); writer.Write(node.Parent);
+                writer.Write(256); writer.Write(tracks); writer.Write(-1); writer.Write(-1);
             }
         }
         void AppendPivots()

@@ -22,7 +22,7 @@ public sealed partial class ModelDocument
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
     private readonly Dictionary<Geoset, Vector3> _offsets = new(ReferenceEqualityComparer.Instance);
-    public bool HasEdits => _rig.Count != 0 || _current.Count != _sourceOffsets.Length || _original.Any(m => m.PositionOffset == 0) || _offsets.Count > 0 || _current.Where((mesh,i) => !ReferenceEquals(mesh, Original[i])).Any();
+    public bool HasEdits => _keys.Count != 0 || _rig.Count != 0 || _current.Count != _sourceOffsets.Length || _original.Any(m => m.PositionOffset == 0) || _offsets.Count > 0 || _current.Where((mesh,i) => !ReferenceEquals(mesh, Original[i])).Any();
 
     public ModelDocument(Stream stream)
     {
@@ -114,6 +114,12 @@ public sealed partial class ModelDocument
     public int? Undo()
     {
         if (_undo.Last?.Value is not { } entry) return null;
+        if (entry is KeyChange key)
+        {
+            RestoreKeys(key.Bone, key.Before);
+            _undo.RemoveLast(); _cost -= key.Cost; _redo.Push(key);
+            return key.Id;
+        }
         if (entry is RigChange rig)
         {
             RestoreRig(rig.Node, rig.Before);
@@ -144,6 +150,12 @@ public sealed partial class ModelDocument
     public int? Redo()
     {
         if (!_redo.TryPop(out var entry)) return null;
+        if (entry is KeyChange key)
+        {
+            RestoreKeys(key.Bone, key.After);
+            _undo.AddLast(key); _cost += key.Cost;
+            return key.Id;
+        }
         if (entry is RigChange rig)
         {
             RestoreRig(rig.Node, rig.After);
@@ -169,7 +181,7 @@ public sealed partial class ModelDocument
         byte[] copy = Rebuild();
         using var check = new MemoryStream(copy, false);
         var index = MdxIndex.Read(check);
-        if (_rig.Count != 0 && !MdxMotion.Read(check, index).Nodes.SequenceEqual(Motion.Nodes))
+        if ((_keys.Count != 0 || _rig.Count != 0) && !MdxMotion.Read(check, index).Nodes.SequenceEqual(Motion.Nodes))
             throw new InvalidDataException("Skeleton verification failed.");
         var meshes = MdxGeometry.Read(check, index);
         if (meshes.Count != Meshes.Count) throw new InvalidDataException("Geoset count changed.");
