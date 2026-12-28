@@ -199,6 +199,14 @@ selected clip. Duplicate uses the displayed settings, copying local bone and
 helper keys and scaling their times to the new duration. Delete clip removes
 its local keys. Undo restores the whole operation.
 
+For visual retargeting, select a clip in scene A and click **Retarget…**
+in B. Review the links, use **Skip** to release an occupied bone, then
+choose a new destination. **Preview** plays both rigs together. **Import clip**
+adds a uniquely named clip in B with one undo step. Swap A and B to reverse
+the direction. **Scale moves** adjusts local translation keys and tangents
+by the ratio of matched parent distances. Root motion stays at original scale.
+The tool assumes compatible local axes and does not solve IK or bind poses.
+
 In Split View, use **Copy clip** in A and **Clip… → Paste clip** in B. This
 creates a new animation from matching local bone tracks. To transfer a single
 frame, enter **Pose** on a bone, pause and use **Copy pose**. Choose a clip

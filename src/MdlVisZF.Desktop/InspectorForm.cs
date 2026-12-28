@@ -196,7 +196,7 @@ internal sealed partial class SceneEditor
         var actions = _actions = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 4, Docking = Dock.Right,
-            OverflowX = Overflow.Auto, Children = { _copyMesh, _pasteMesh, _undo, _redo, _export, _packButton, _detach }
+            OverflowX = Overflow.Auto, Children = { _copyMesh, _pasteMesh, _retarget, _undo, _redo, _export, _packButton, _detach }
         };
         var more = new Button { Text = "More ›" };
         var example = new MenuItem { Text = "Animated cube sample" };
@@ -214,6 +214,7 @@ internal sealed partial class SceneEditor
         more.Click += (_,_) => Popup(more,options);
         EditorIcons.Set(more, EditorIcons.More, "More ›", "More commands");
         actions.Children.Add(more);
+        _retarget.Click += (_,_) => _owner.BeginRetarget(this);
         var details = new StackPanel
         {
             Orientation = Orientation.Vertical, Spacing = 8, Padding = new(12),

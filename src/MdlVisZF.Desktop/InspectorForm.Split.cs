@@ -40,11 +40,12 @@ internal sealed partial class InspectorForm : Form
         _left = new SceneEditor(this, false, initialPath, nativePicker, download);
         _right = new(() => new SceneEditor(this, true, null, nativePicker, download));
         _workspace.Children.Add(_left.Root);
-        Content = _workspace;
+        Content = new DockPanel { Children = { RetargetPanel, _workspace } };
     }
 
     internal void ToggleSplit()
     {
+        CloseRetarget?.Invoke();
         var right = _right.Value;
         if (_split.First == null)
         {
@@ -91,7 +92,7 @@ internal sealed partial class SceneEditor
         EditorIcons.Set(_splitButton, split ? EditorIcons.Single : EditorIcons.Split,
             split ? "Single" : "Split", split ? "Single view · Hide scene B" : "Split view · Show scene B");
         EditorIcons.Active(_splitButton, split);
-        _copyMesh.IsVisible = _pasteMesh.IsVisible = split;
+        _retarget.IsVisible = _copyMesh.IsVisible = _pasteMesh.IsVisible = split;
         if (split)
         {
             _header.Children.Remove(_actions);

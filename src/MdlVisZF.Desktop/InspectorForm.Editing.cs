@@ -37,6 +37,7 @@ internal sealed partial class SceneEditor
 
     private void UpdateEditBar()
     {
+        _owner.CloseRetarget?.Invoke();
         _add.IsEnabled = _document != null;
         _view.AddMenu = _add.IsEnabled ? _primitives : null;
         _undo.IsEnabled = _document?.CanUndo == true;

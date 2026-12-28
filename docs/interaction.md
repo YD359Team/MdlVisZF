@@ -370,3 +370,15 @@ an oblique view to Front and check that grid lines do not pile up at the
 horizon. The studio background and solid lighting never alter exported data.
 Browser smoke tests sample rendered controls, hover text and the selection
 boundary. Native tooltip placement and high DPI need manual inspection.
+
+## Split View retargeting
+
+Start in the destination so the source clip remains selected. Keep both
+cameras visible above the shared mapping panel. Pause regular playback
+during comparison and restore the original frames on Stop or Cancel.
+Review exact and normalized names, then repeated names under matched parents.
+Use Find and the page arrows on larger rigs. A destination can only appear
+once. Different parents are flagged for review. Auto map discards manual
+links, and closing the panel discards the mapping. The optional scaling
+requires nonzero rest lengths on both sides. Check native layout and
+real Warcraft rigs manually, especially helpers and dissimilar rest axes.

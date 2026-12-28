@@ -62,3 +62,9 @@ Follow the [interaction design guide](interaction.md) when evaluating editor wor
 3. **C# extensions**. The prototype accepts a trusted analyzer DLL receiving a read-only chunk index. Extend the contract to typed model data. Keep UI types out of the contract. Route edits through the same command history as built-in tools. Loading a DLL executes code with the user's permissions.
 
 Format references for future verification include [war3-model](https://classic.yarnpkg.com/en/package/war3-model) and the [MDX layout notes](https://github.com/Lyraedan/openwarcraft3/blob/main/games/warcraft-3/docs/file-formats/mdx.md).
+
+## Retargeting
+
+Split View supports local clip preview and import with editable one-to-one
+bone links. Next steps include reusable mappings, rest-axis compensation
+and validation on rigs with helper chains and Reforged bind poses.
