@@ -75,14 +75,17 @@ internal sealed partial class WireView
             _clips.ScrollIntoView(_sequence);
             _timeline.Maximum = clip.End - clip.Start;
             _timeline.Keys = Motion.KeyTimes(_sequence);
-            _timeline.InvalidateVisual();
         }
         finally { _sync = false; }
     }
 
     private sealed class Timeline : TrackBar
     {
-        internal int[] Keys { get; set; } = [];
+        internal int[] Keys
+        {
+            get;
+            set { field = value; InvalidateVisual(); }
+        } = [];
 
         protected override void DrawContent(Graphics g)
         {
