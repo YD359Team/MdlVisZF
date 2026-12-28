@@ -1,5 +1,6 @@
 using ZeppelinForms.Drawing;
 using ZeppelinForms.Drawing.Primitives;
+using ZeppelinForms.Forms.Controls;
 using ZeppelinForms.Forms.Enums;
 using ZeppelinForms.Input.Keyboard;
 
@@ -7,6 +8,13 @@ namespace MdlVisZF.Desktop;
 
 internal sealed partial class WireView
 {
+    public List<MenuItem>? AddMenu { get; set; }
+    // A right click that cancels a transform must not also open Add.
+    private bool _cancelClick;
+
+    protected override List<MenuItem>? GetDefaultContextMenu() =>
+        _cancelClick || _edit != null || _drag.HasValue ? null : AddMenu;
+
     public event Action<Point>? AddRequested;
     public bool EmptyDocument { get; set; }
 

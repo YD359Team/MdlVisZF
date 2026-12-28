@@ -11,7 +11,7 @@ namespace MdlVisZF.Desktop;
 
 internal sealed partial class WireView
 {
-    private readonly Button _play = new() { Text = "Play", Width = 72 };
+    private readonly Button _play = new PrimaryButton() { Text = "Play", Width = 72 };
     private readonly Button _bones = new() { Text = "Bones", Width = 104 };
     private readonly Button _clip = new();
     private readonly Label _time = new();
@@ -53,6 +53,7 @@ internal sealed partial class WireView
         };
         foreach (var b in new[] { _showClips, _play, rest, step, _bones, _clip }) _bar.Children.Add(b);
         _bar.Children.Add(_time);
+        InspectorForm.StyleToolbar(_bar);
         return _bar;
     }
 
@@ -95,6 +96,9 @@ internal sealed partial class WireView
         _bar.IsVisible = error != null || _bones.IsEnabled || motion?.Clips.Count > 0;
         _time.Text = error ?? "Rest";
         _play.IsEnabled = _clip.IsEnabled = motion?.Clips.Count > 0;
+        foreach (var button in _bar.Children.OfType<Button>())
+            button.IsVisible = button == _bones ? _bones.IsEnabled : _play.IsEnabled;
+        _time.IsVisible = error != null || _play.IsEnabled;
         SyncClip(reload: true);
         _clip.Text = _clip.IsEnabled ? motion!.Clips[0].Name + "  ›" : "No clips";
     }

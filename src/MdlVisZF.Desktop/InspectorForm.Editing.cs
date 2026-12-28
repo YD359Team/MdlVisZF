@@ -29,7 +29,7 @@ internal sealed partial class InspectorForm
     private void UpdateEditBar()
     {
         _add.IsEnabled = _document != null;
-        _view.ContextMenu = _add.IsEnabled ? _primitives : null;
+        _view.AddMenu = _add.IsEnabled ? _primitives : null;
         _undo.IsEnabled = _document?.CanUndo == true;
         _redo.IsEnabled = _document?.CanRedo == true;
         _export.IsEnabled = _newModel || _document?.HasEdits == true;

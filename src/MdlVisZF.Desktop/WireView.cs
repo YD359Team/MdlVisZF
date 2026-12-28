@@ -158,6 +158,7 @@ internal sealed partial class WireView : InteractiveControl
     protected override void OnMouseDown(MouseButtonEventArgs e)
     {
         _cursor = At(e.Location);
+        _cancelClick = e.Button == MouseButton.Right && _edit != null;
         if (_edit != null)
         {
             e.Handled = true;

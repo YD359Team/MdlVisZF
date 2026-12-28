@@ -93,3 +93,11 @@ The editor and importer try the same path with .dds and then .blp. This does
 not require a TIFF decoder. An SD asset opened from CASC searches SD first,
 then the HD mount for unresolved textures. Game files reports the matched
 filename and source. ZIP packs should contain the compiled DDS or BLP files.
+
+On desktop a failed direct CASC lookup triggers a cached inventory of DDS and
+BLP names. The editor checks mount-relative paths, then distinct filenames,
+preferring the selected edition at each stage. Ambiguous names within one
+edition are skipped. Rescan rebuilds the inventory on the next miss. Hover
+the asset preview footer for resolved entries and remaining errors.
+The synthetic FleshGolem test uses a relocated file and an ambiguous sample
+name. It cannot establish what a particular Warcraft build stores locally.

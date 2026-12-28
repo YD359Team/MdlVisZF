@@ -30,7 +30,7 @@ internal sealed partial class WireView
         ItemHeight = 24, OverflowY = Overflow.Auto, OverflowX = Overflow.Hidden,
         ItemTemplate = item => new Label
         {
-            Height = 24, Margin = new(0), Text = ((MotionClip)item).Name, Padding = new(8, 0),
+            Width = 148, Height = 24, Margin = new(0), Text = ((MotionClip)item).Name, Padding = new(8, 0),
             HorizontalContentAlign = HorizontalContentAlignment.Left,
             VerticalContentAlign = VerticalContentAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis

@@ -34,6 +34,7 @@ internal sealed partial class InspectorForm
             button.Click += (_,_) => { _scope = scope; FilterCatalog(); };
             collections.Children.Add(button);
         }
+        StyleToolbar(collections);
         _query.Watermark = "Name, race or rawcode";
         _unitsOnly.CheckedChanged += (_,_) => FilterCatalog();
         _resetCatalog.Click += (_,_) =>
@@ -67,6 +68,10 @@ internal sealed partial class InspectorForm
             RevealGame(_rowsShown[0]);
             await OpenGameAsync();
         };
+        refresh.Docking = _resetCatalog.Docking = Dock.Right;
+        refresh.Padding = _resetCatalog.Padding = new(7, 4);
+        _resetCatalog.TextColor = new(103, 226, 206);
+        _resetCatalog.Margin = new(4, 0, 0, 0);
         var header = new StackPanel
         {
             Docking = Dock.Top, Spacing = 5, Padding = new(6),
@@ -74,7 +79,7 @@ internal sealed partial class InspectorForm
             {
                 collections,
                 new DockPanel { Children = { categories, _query } },
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, OverflowX = Overflow.Auto, Children = { _unitsOnly, refresh, _resetCatalog } },
+                new DockPanel { Children = { _resetCatalog, refresh, _unitsOnly } },
                 _count
             }
         };

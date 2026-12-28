@@ -56,10 +56,14 @@ try {
     await click(/^Undo$/);
     await checkMesh(24,12);
     await click(/^Undo$/);
+    await page.mouse.click(390,350,{button:"right"});
+    await choose(-1);
+    await checkMesh(4,2);
+    await click(/^Undo$/);
     const empty = await transform();
     if (empty.includes("VRTX") || empty.includes("SEQS") || empty.readUInt32LE(empty.indexOf("GEOS")+4))
         throw new Error("New model must be empty");
-    console.log("Verified new model, Shift+A, Add menu, cube, sphere, undo and empty export");
+    console.log("Verified new model, Shift+A, Add menu, right-click, cube, sphere, plane, undo and empty export");
     await Promise.all([oneMesh(), more(0)]);
     await checkSolid();
     await click(/^Grid: Z = 0$/);

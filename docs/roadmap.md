@@ -28,7 +28,7 @@ Allow key editing only after undo and byte preservation tests cover tracks.
 
 ## 3. Create and change geometry
 
-New cube is an editable starter, with a basic rig to demonstrate motion.
+New model starts empty. Add inserts a cube, sphere, plane or cylinder. More includes an animated sample.
 Geosets and vertices support interactive translation, rotation and scaling,
 axis constraints, numeric entry, undo, redo and copy export. Edge and face
 selection, triangle creation, merge, duplicate and face extrusion are available.

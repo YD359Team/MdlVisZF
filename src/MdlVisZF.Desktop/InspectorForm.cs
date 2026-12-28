@@ -16,6 +16,19 @@ internal sealed partial class InspectorForm : Form
     internal static ZeppelinForms.Theming.Theme EditorTheme =>
         ZeppelinForms.Theming.Themes.FluentDark.WithAccent(new Color(63, 196, 185));
 
+    internal static void StyleToolbar(StackPanel strip)
+    {
+        foreach (var button in strip.Children.OfType<Button>())
+        {
+            button.Padding = new(8, 4);
+            if (button is PrimaryButton) continue;
+            button.BackgroundColor = new(38, 44, 53);
+            button.HoverBackgroundColor = new(55, 67, 79);
+            button.PressedBackgroundColor = new(49, 80, 82);
+            button.BorderColor = new(0, 0, 0, 0);
+        }
+    }
+
     private readonly Label _summary = new() { Text = "Open a Warcraft III model", TextTrimming = TextTrimming.CharacterEllipsis, HorizontalContentAlign = HorizontalContentAlignment.Left };
     private readonly StackPanel _rows = new() { Orientation = Orientation.Vertical, Spacing = 4 };
     private readonly Label _page = new() { Docking = Dock.Top };
@@ -159,6 +172,8 @@ internal sealed partial class InspectorForm : Form
         var viewport = new DockItem("viewport", "3D View", scene) { CanClose = false };
         var outline = new DockItem("outline", "Outliner", _tree) { CanClose = false };
         SetupEditing(nativePicker, download);
+        foreach (var strip in new[] { navigation, actions, _vertexBar, _gizmoTools })
+            StyleToolbar(strip);
         _loadTexture.Docking = Dock.Top;
         _loadTexture.Margin = new(8, 4);
         _resource.Margin = new(8, 2);

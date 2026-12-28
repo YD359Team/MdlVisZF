@@ -7,7 +7,7 @@ The editor shares one ZeppelinForms 0.22.0 UI across Windows, Linux, macOS and W
 
 The [development build](https://github.com/YD359Team/MdlVisZF/tree/DEV_0.1.0) opens a synthetic crystal model.
 Click a crystal to inspect its material, try **Next LOD**, or choose **Open MDX** for a local file.
-**Reload demo** brings back the example. Browser files stay local and the browser host does not load DLLs.
+**More → Reload demo** brings back the example. Browser files stay local and the browser host does not load DLLs.
 
 ## Preview builds
 
@@ -21,9 +21,18 @@ Each build includes GeometryDemo.mdx. See [Build and run](docs/platforms.md) for
 | macOS 15+ (Intel and Apple Silicon, experimental) | Unpack the inner archive and open MdlVisZF.app |
 | Browser (WebAssembly) | Serve the extracted files over HTTP and open index.html |
 
-## Start with a moving cube
+## Start a model
 
-Choose **New cube** on any platform. The editor generates a Classic MDX 800 with
+**New model** opens an empty Classic MDX 800 document with a root, default
+material and no meshes or sequences. Use **+ Add**, **Shift+A** in the viewport
+or the viewport context menu. Each cube, UV sphere, cylinder or plane becomes
+a new geoset at the origin. Press **G** to move it. Undo removes the addition.
+In an existing model the new geoset uses the active material (otherwise M0),
+shared LOD and a basic binding to node 0. Verify the binding before use in game.
+
+## Try the animated example
+
+Choose **More → Animated cube sample** on any platform. The editor generates a Classic MDX 800 with
 a UV-mapped mesh, two bones and two example clips. Toggle **Bones**, press
 **Play**, then select **Stand Spin** under **Outliner → Animations** to switch
 without interrupting playback. Double-click a row in **Animations** to play it from the start. **Clips** collapses or restores
@@ -41,7 +50,7 @@ On desktop open **Game files** beside Outliner to choose Classic and/or Reforged
 Use **Categories** for archive folders or **List** for thumbnails.
 Single-click a catalog result to orbit and play it in a separate preview.
 **Variant** switches between matching game-relative paths. **Favorite** saves
-a bookmark. Cycle **Library → Favorites → Recent** to filter. Search also
+a bookmark. Choose **Library**, **Favorites** or **Recent** directly. **Show all** in Models clears the search, unit filter and collection together. Search also
 matches available unit names and inferred categories such as Heroes or Doodads.
 
 Choose **Open MDX** and select a binary model. The inspector shows the raw format version,
@@ -50,7 +59,7 @@ to move through sets of ten. Opening a file never writes to disk.
 
 ### 3D preview
 
-Try **Open MDX → GeometryDemo.mdx** from the preview ZIP. Click **Pointer: Select** to cycle through Orbit, Pan and Select. Drag with the primary
+Try **Open MDX → GeometryDemo.mdx** from the preview ZIP. Click **Select** to cycle through Orbit, Pan and Select. Drag with the primary
 button in Orbit or Pan mode. Use + and − for centered zoom. Alternatively drag with the middle mouse
 button to orbit and hold Shift while starting a drag to pan. Scroll to zoom toward the pointer. **Fit view** resets the camera.
 **Next LOD** changes detail while preserving the camera and shared model bounds. Unassigned geosets remain visible. You can
@@ -73,8 +82,8 @@ and a **Chunks** tab. Drag a splitter to resize a panel or move a tab to rearran
 
 ### Edit vertices
 
-Select a mesh and choose **Vertices**. **New cube** selects its only mesh on entry.
-Use **Pointer: Select**. Click a corner, Shift-click to toggle it, or drag a box
+Select a mesh and choose **Vertices**. **More → Animated cube sample** selects its only mesh on entry.
+Use **Select**. Click a corner, Shift-click to toggle it, or drag a box
 through the mesh. Shift-drag adds to the selection. Coincident seam vertices
 are selected together. **All** (A) selects the mesh, Esc clears the selection.
 The counter shows MDX vertex records, including UV and normal splits.
@@ -185,7 +194,7 @@ The checks use synthetic containers. Game files and the Delphi sources are exclu
 
 ## Try the sample C# analyzer
 
-On desktop only, after building Release, open an MDX and click **Run trusted analyzer DLL…**.
+On desktop only, after building Release, open an MDX and click **More → Analyzer DLL…**.
 Select `samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll` to see tag counts and the eight
 largest groups by total payload size. Only select DLLs you trust. They run synchronously
 with your permissions and can freeze or terminate the application.
@@ -202,7 +211,7 @@ dotnet run --project tests/Checks -c Release --no-build -- samples/ChunkStats/bi
 
 ### Portable texture packs
 
-**Textures ZIP…** attaches a session library, even before opening a model.
+**More → Textures ZIP…** attaches a session library, even before opening a model.
 Keep game-relative paths inside the ZIP, e.g. `Textures/Crystal.blp`. Match full
 paths case-insensitively with either slash. If absent, try the same path with
 the other extension (BLP/DDS). Duplicate keys are rejected. The counter shows

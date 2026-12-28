@@ -36,6 +36,7 @@ internal sealed partial class InspectorForm
             Docking = Dock.Top, Orientation = Orientation.Horizontal, Spacing = 5, Padding = new(6),
             OverflowX = Overflow.Auto, Children = { back, _favorite, _variant, _openGame, _preview.GridButton() }
         };
+        StyleToolbar(bar);
         _previewInfo.Docking = Dock.Bottom;
         _previewInfo.MaxLines = 4;
         _previewInfo.Margin = new(8, 5);

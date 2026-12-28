@@ -92,10 +92,10 @@ test double for SD/HD selection. Actual game builds need manual verification.
 
 ## Asset preview
 
-Single-click to orbit a candidate in Asset preview. Back to editor retains the
+Single-click to orbit a candidate in Asset preview. Back retains the
 document, selection and undo stack. Double-click commits to opening a model
 after the usual discard prompt. Compare matching relative paths with Variant.
-Cycle Library → Favorites → Recent to narrow the results. Only successful opens
+Choose Library, Favorites or Recent to narrow the results. Only successful opens
 enter the local history (32 unique entries). Metadata uses available faction
 UnitStrings files. Race and category are path hints. Rapidly change selections
 and verify the last item wins even during a texture read. Check the preview on
@@ -140,7 +140,7 @@ the status shows milliseconds. Dragging pauses playback. The right edge shows
 the last pose even on looping clips. Gold ticks represent local bone and helper
 keys. Independently timed global tracks are excluded.
 
-Check that an asset without sequences hides the timeline. In New cube, drag
+Check that an asset without sequences hides the timeline. In the animated cube sample, drag
 Stand to 0.8 seconds and switch to Stand Spin, which should reset to zero.
 Scroll through a real desktop archive at several window widths. Each model
 has its own thumbnail, left-aligned name and right-hand edition column.
@@ -160,11 +160,11 @@ start. Paused changes remain paused. Scrubbing still pauses playback.
 
 ## Vertex editing and animation rows
 
-Double-click either clip row in New cube, including its top or bottom pixel.
+Double-click either clip row in the animated cube sample, including its top or bottom pixel.
 Playback starts even for an already selected clip. Single-click still preserves
 the play state. The asset preview uses the same list.
 
-Choose Vertices on New cube. Entry returns to the rest pose. Click a corner to
+Choose Vertices on the animated cube sample. Entry returns to the rest pose. Click a corner to
 select all three coincident records. Grouping by position avoids tearing seams
 when moving flat-shaded corners. Box selection is always through the mesh.
 Shift-click toggles and Shift-drag adds. Check orbit and pan retain selection.
@@ -212,7 +212,7 @@ UV seams. Click selects the nearest projected triangle or edge. Shift toggles.
 A box includes triangle centers or edge midpoints through the mesh. Switching
 component type clears selection to avoid silently expanding the next edit.
 
-On New cube go to Top and choose Edge. Delete the diagonal. Only the two top
+On the animated cube sample go to Top and choose Edge. Delete the diagonal. Only the two top
 triangles disappear. Undo, choose Face and Shift-select both triangles. With
 X/Y/Z zero, Extrude should produce 28 vertices and 20 triangles. Check the
 sides by orbiting. Undo restores 24 vertices and 12 triangles. Duplicate a
@@ -224,3 +224,16 @@ One command creates the cap and boundary walls together, so no intermediate
 zero-height extrusion is recorded. Duplicate is separate from movement so
 a user can rotate, scale or move the copy. Edge deletion leaves the vertex
 rows available for repair, since MDX cannot store an independent loose edge.
+
+## Creation and catalog filters
+
+New model starts without a sample mesh or playback controls. Add and the
+viewport menu share one set of primitive commands. Compare Shift+A and the
+button on an empty document. Insert two shapes, move one and undo three times.
+The first shape should disappear last. Undoing a replacement is not supported,
+so opening another model still prompts before discarding edits.
+
+In Models switch to Recent and Categories. The counter must say Recent and
+include the total library size. Add a query and enable Units only. Show all
+must restore the unfiltered library without a rescan or changing the tree
+layout. Compare the count in List. Check this manually with local archives.
