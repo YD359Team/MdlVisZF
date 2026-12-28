@@ -185,7 +185,14 @@ internal sealed partial class SceneEditor
         SetupTextures(nativePicker);
         SetupPacks(nativePicker);
         Button[] navigation = [tool, reset, _lod, _clear, _mode, _view.GridButton(), _view.ViewButton()];
-        tool.Margin = new(10,0,0,0);
+        var viewTools = ToolGroup();
+        foreach (var button in navigation) viewTools.Children.Add(button);
+        var viewportTools = new WrapPanel
+        {
+            Docking = Dock.Top, Orientation = Orientation.Horizontal, Spacing = 14, LineSpacing = 5,
+            LineAlignment = CrossAxisAlignment.Center, Background = new(26,35,49), Padding = new(8,5),
+            Children = { _gizmoTools, _rigTools, viewTools }
+        };
         var actions = _actions = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 4, Docking = Dock.Right,
@@ -213,12 +220,11 @@ internal sealed partial class SceneEditor
             Children = { new StackPanel { Orientation = Orientation.Horizontal, Children = { previous, next } }, _page, _rows }
         };
         var host = new DockHost();
-        var scene = new DockPanel { Children = { _gizmoTools, _vertexBar, _view.MotionWorkspace() } };
+        var scene = new DockPanel { Children = { viewportTools, _vertexBar, _view.MotionWorkspace() } };
         var viewport = new DockItem("viewport", "3D View", scene) { CanClose = false };
         var outline = new DockItem("outline", "Outliner", _tree) { CanClose = false };
         SetupEditing(nativePicker, download);
-        foreach (var button in navigation) _gizmoTools.Children.Add(button);
-        foreach (var strip in new[] { actions, _vertexBar, _gizmoTools })
+        foreach (var strip in new[] { actions, _vertexBar, _gizmoTools, _rigTools, viewTools })
             StyleToolbar(strip);
         var surface = new StackPanel
         {
@@ -265,6 +271,8 @@ internal sealed partial class SceneEditor
             Margin = new(4, 0, 14, 0)
         };
         open.Docking = Dock.Left;
+        _splitButton.Margin = new(0,0,8,0);
+        create.Margin = new(0,0,4,0);
         _summary.TextColor = new(204,218,235);
         _summary.Margin = new(12, 0);
         var header = _header = new DockPanel

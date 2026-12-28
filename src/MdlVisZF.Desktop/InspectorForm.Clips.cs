@@ -19,7 +19,7 @@ internal sealed partial class SceneEditor
 
     private void SetupClips()
     {
-        _gizmoTools.Children.Add(_manageClip);
+        _rigTools.Children.Add(_manageClip);
         _manageClip.Click += (_, _) => InspectClip(_view.ClipIndex);
         _view.ClipChanged += index =>
         {

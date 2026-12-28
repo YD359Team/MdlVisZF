@@ -31,11 +31,11 @@ internal sealed partial class SceneEditor
 
     private void SetupBones()
     {
-        _gizmoTools.Children.Add(_newBone);
+        _rigTools.Children.Add(_newBone);
         SetupClips();
         _newBone.Click += (_, _) => AddBone();
-        _gizmoTools.Children.Add(_weight);
-        _gizmoTools.Children.Add(_bindBone);
+        _rigTools.Children.Add(_weight);
+        _rigTools.Children.Add(_bindBone);
         _weight.Click += (_, _) =>
         {
             if (_activeMesh < 0) return;

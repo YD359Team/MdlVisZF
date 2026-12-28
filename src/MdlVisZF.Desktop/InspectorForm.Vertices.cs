@@ -20,11 +20,13 @@ internal sealed partial class SceneEditor
         CrossAxisAlignment = CrossAxisAlignment.Center, OverflowX = Overflow.Auto,
         Padding = new(6, 2), IsVisible = false
     };
-    private readonly StackPanel _gizmoTools = new()
+    private static StackPanel ToolGroup() => new()
     {
-        Docking = Dock.Top, Orientation = Orientation.Horizontal, Spacing = 4,
-        Padding = new(8, 5), Background = new(26,35,49), OverflowX = Overflow.Auto
+        Orientation = Orientation.Horizontal, Spacing = 4, CrossAxisAlignment = CrossAxisAlignment.Center,
+        OverflowX = Overflow.Auto
     };
+    private readonly StackPanel _gizmoTools = ToolGroup();
+    private readonly StackPanel _rigTools = ToolGroup();
     private int _activeMesh = -1;
 
     private void SetupVertices()
@@ -33,7 +35,7 @@ internal sealed partial class SceneEditor
         EditorIcons.Set(_delete, EditorIcons.Delete, "Delete", "Delete selection · Del");
         _delete.TextColor = new(255,144,139);
         _delete.HoverBackgroundColor = new(121,46,57);
-        _delete.Margin = new(6,0,8,0);
+        _delete.Margin = new(6,0,0,0);
         EditorIcons.Set(_all, EditorIcons.All, "All", "Select all · A");
         EditorIcons.Set(_copy, EditorIcons.Copy, "Copy", "Copy selection · Ctrl+C");
         EditorIcons.Set(_cut, EditorIcons.Cut, "Cut", "Cut selection · Ctrl+X");

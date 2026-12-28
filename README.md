@@ -72,6 +72,15 @@ It contains synthetic materials and no skeleton or image files.
 
 ### Inspect the model
 
+Hover over a toolbar icon to see its action and shortcut. The names in this
+guide are also available to screen readers. Mint marks the active transform
+tool. Editing, rigging and camera controls share a row and wrap in narrow
+panes. Animation commands retain their text labels.
+
+Solid and textured views outline the visible portion of the selected object
+in amber. Enter vertex mode or choose Wire to inspect triangle edges. The
+grid changes spacing with zoom and tilt. Red and green mark the world axes.
+
 The docked workspace has a **3D View**, an **Outliner**, **Properties**
 and a **Chunks** tab. Drag a splitter to resize a panel or move a tab to rearrange it.
 

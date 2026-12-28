@@ -353,3 +353,20 @@ pending paste. Copy a pose from Stand at 800 ms to a new animation in B.
 Check the destination count, then undo and compare the file bytes. Repeat
 with Copy clip and a different numeric ID for Root. Confirm the result on
 real game models manually before using it in a map.
+
+### Compact tools and viewport contrast
+
+File, transform, component and navigation commands use vector icons with
+accessible names. Hover for the action and shortcut. Keep values such as
+the current view and binding weight readable, and retain animation captions.
+Group tools by task. In Split View, wrap groups to preserve pointer targets.
+The active transform has a solid mint background. Delete uses a coral glyph.
+
+Check Rotate with a pointer and a screen reader. Switching tools by key or
+button should change the same active highlight. Select a textured object and
+inspect its amber boundary. Occluded fragments and alpha holes do not count
+as visible selection. In vertex mode check that topology returns. Orbit from
+an oblique view to Front and check that grid lines do not pile up at the
+horizon. The studio background and solid lighting never alter exported data.
+Browser smoke tests sample rendered controls, hover text and the selection
+boundary. Native tooltip placement and high DPI need manual inspection.

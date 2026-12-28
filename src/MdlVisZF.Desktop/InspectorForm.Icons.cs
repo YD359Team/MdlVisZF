@@ -67,6 +67,8 @@ internal static class EditorIcons
         b.Height = 32;
         b.IconSize = 18;
         b.Padding = new(0);
+        b.DisabledTextColor = new(112,129,150);
+        b.DisabledBackgroundColor = new(30,40,54);
         Active(b, false);
     }
 
