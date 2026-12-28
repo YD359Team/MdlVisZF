@@ -78,3 +78,10 @@ and Units/UnitSkin.txt when available. Missing MPQ listfile names can sometimes
 be recovered by probing these references. Unnamed entries without a known
 path may be absent. An indexed CASC file may lack local data. An open error
 leaves the existing document in place if archive reading or MDX indexing fails.
+
+For recent Reforged files the reader accepts the subtexture layout from 1100
+onward and wide SKIN entries from 1400. See the [MDX format notes](https://github.com/FernandoS27/WhiteoutLib/blob/master/docs/MDX_FILE_FORMAT_SPECIFICATION.md).
+The DDS preview accepts DX10 BC1/2/3 and BC7, with BC7 decoded by
+[BCnEncoder.Net](https://github.com/Nominom/BCnEncoder.NET). Large compressed
+textures can use a smaller stored mip within the existing preview budget.
+A TGA or extensionless texture reference can resolve to BLP or DDS by stem.

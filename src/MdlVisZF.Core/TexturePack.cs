@@ -19,6 +19,8 @@ public sealed class TexturePack
 
     public static IEnumerable<string> Candidates(string path)
     {
+        if (path.EndsWith(".tga", StringComparison.OrdinalIgnoreCase)) path = path[..^4] + ".blp";
+        else if (Path.GetExtension(path).Length == 0 && path.Length > 0) path += ".blp";
         if (Key(path) is not string key) yield break;
         yield return key;
         yield return key[..^4] + (key.EndsWith(".blp", StringComparison.OrdinalIgnoreCase) ? ".dds" : ".blp");

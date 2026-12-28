@@ -9,6 +9,7 @@ public readonly record struct MdxChunk(string Tag, long DataOffset, uint Size);
 public sealed class MdxIndex
 {
     public uint Version { get; }
+    public bool SupportsMeshLayout => Version is 800 or 900 or 1000 or 1100 or 1200 or 1300 or 1400 or 1500 or 1600 or 1700 or 1800;
     public IReadOnlyList<MdxChunk> Chunks { get; }
 
     private MdxIndex(uint version, List<MdxChunk> chunks)

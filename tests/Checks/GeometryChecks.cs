@@ -48,6 +48,19 @@ internal static class GeometryChecks
         Invalid(bytes[..^1]);
         bytes[31] = 127;
         Invalid(bytes);
+        byte[] modern = new byte[164];
+        "DDS "u8.CopyTo(modern);
+        modern[4] = 124; modern[76] = 32; modern[12] = modern[16] = 4;
+        "DX10"u8.CopyTo(modern.AsSpan(84));
+        modern[128] = 98;
+        modern[148] = 64; // BC7 mode 6 with identical black endpoints
+        if (PreviewTexture.Read(new MemoryStream(modern)).Pixels.Length != 64) throw new Exception("BC7 failed.");
+        Invalid(modern[..^1]);
+        modern[128] = 71;
+        modern[28] = 2;
+        modern[157] = 248;
+        var small = PreviewTexture.Read(new MemoryStream(modern), 16);
+        if (small.Width != 2 || small.Pixels.Span[0] != 255) throw new Exception("DX10 mip fallback failed.");
         foreach (int format in new[] { 1, 3, 5 })
         {
             var dds = new byte[format == 1 ? 136 : 144];
@@ -118,7 +131,9 @@ internal static class GeometryChecks
             if (skin)
             {
                 Header("SKIN", 48);
-                for (int i = 0; i < 6; i++) w.Write(new byte[] { 1, 2, 0, 0, 85, 170, 0, 0 });
+                for (int i = 0; i < 6; i++)
+                    foreach (int value in new[] { version >= 1400 ? 301 : 1, 2, 0, 0, 85, 170, 0, 0 })
+                        if (version >= 1400) w.Write((ushort)value); else w.Write((byte)value);
             }
             Header("UVAS", 1);
             Header("UVBS", 6);
@@ -164,13 +179,13 @@ internal static class GeometryChecks
             }
             long layer = stream.Position;
             w.Write(new byte[12]);
-            w.Write(version == 1100 ? -1 : i);
+            w.Write(version >= 1100 ? -1 : i);
             w.Write(-1);
             w.Write(0);
             w.Write(1f);
             if (version >= 900) w.Write(1f);
             if (version >= 1000) w.Write(new byte[20]);
-            if (version == 1100)
+            if (version >= 1100)
             {
                 w.Write(0);
                 w.Write(1);
@@ -247,6 +262,11 @@ internal static class GeometryChecks
         };
         if (skinned.Deform(0, Vector3.Zero, pose) != new Vector3(1, 2, 0))
             throw new Exception("HD skin did not override Classic groups.");
+        pose[301] = pose[1];
+        pose.Remove(1);
+        var wide = Parse(Fixture(1800, skin: true))[0];
+        if (wide.Deform(0, Vector3.Zero, pose) != new Vector3(1, 2, 0) || wide.UV.Length != 6)
+            throw new Exception("Wide bone IDs or UV offset lost.");
         TextureChecks();
         PackChecks.Run(Fixture(800));
         using var classic = new MemoryStream(Fixture(800, teamBase: true));
@@ -255,7 +275,7 @@ internal static class GeometryChecks
             layered.PreviewTextureId(1) != 1 || layered.PreviewTextureId(2) != -1 ||
             !layered.IsPreviewTexture(0) || layered.Uses[0].Texture != 1)
             throw new Exception("Classic team base obscures diffuse bitmap.");
-        foreach (uint version in new uint[] { 800, 900, 1000, 1100 })
+        foreach (uint version in new uint[] { 800, 900, 1000, 1100, 1200, 1400, 1800 })
         {
             CheckEdits(version);
             using var sample = new MemoryStream(Fixture(version));

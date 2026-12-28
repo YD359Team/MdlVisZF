@@ -13,7 +13,6 @@ internal sealed partial class InspectorForm
     private readonly ModelList _games = new();
     private readonly TextBox _query = new();
     private readonly Label _count = FolderLabel();
-    private readonly Label _location = FolderLabel();
     private readonly Button _openGame = new PrimaryButton { Text = "Open model", IsEnabled = false };
     private GameCatalog? _catalog;
     private CancellationTokenSource? _scan;
@@ -45,7 +44,6 @@ internal sealed partial class InspectorForm
         {
             var item = _games.SelectedItem as GameModel;
             _openGame.IsEnabled = item != null && !_opening;
-            _location.Text = item == null ? "" : $"{item.Source}   ·   {item.Path}";
         };
         _openGame.Click += async (_, _) => await OpenGameAsync();
         _games.DoubleClick += async (_, _) => await OpenGameAsync();
@@ -72,14 +70,9 @@ internal sealed partial class InspectorForm
                 _count
             }
         };
-        _location.MaxLines = 3;
-        _count.MaxLines = 3;
-        var footer = new StackPanel
-        {
-            Docking = Dock.Bottom, Spacing = 4, Padding = new(6), Children = { _location }
-        };
+        _count.MaxLines = 2;
         var tab = new DockItem("models", "Models",
-            new DockPanel { Children = { header, footer, _games } }) { CanClose = false };
+            new DockPanel { Children = { header, _games } }) { CanClose = false };
         host.DockTo(tab, DockPosition.Tabbed, outline);
         return tab;
     }

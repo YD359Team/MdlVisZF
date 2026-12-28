@@ -55,3 +55,16 @@ for mode, ext, expected in [("casc", "blp", b"SD"), ("casc-hd", "dds", b"HD")]:
     with zipfile.ZipFile(output) as pack:
         assert pack.read("Textures/Crystal." + ext) == expected
 print("Verified TVFS names and HD preference with simulated CASC responses.")
+
+# The test model deliberately lacks embedded images. All preview images must
+# be read from simulated CASC. Use the same MDX revision on both mounts.
+modern = bytearray(model[:pos])
+assert modern[4:8] == b"VERS"
+modern[12:16] = (1200).to_bytes(4, "little")
+Path("modern.mdx").write_bytes(modern)
+dds = bytearray(156)
+dds[:4] = b"DDS "
+dds[4], dds[76], dds[12], dds[16] = 124, 32, 4, 4
+dds[84:88] = b"DX10"
+dds[128], dds[149] = 71, 248
+Path("modern.dds").write_bytes(dds)

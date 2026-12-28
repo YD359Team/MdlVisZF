@@ -81,12 +81,24 @@ internal static class GameFolderChecks
             if (Environment.GetEnvironmentVariable("MDLVIS_CASC_FIXTURE") is string storage)
             {
                 var catalog = GameCatalog.Scan(new(null, storage));
-                var hdModel = catalog.Search("HD t002", true).Single();
-                var sdModel = catalog.Search("SD t002", true).Single();
-                if (catalog.Variants(sdModel).Length != 2 || catalog.Models.Length != 2 || hdModel.Edition != ModelEdition.HD || sdModel.Edition != ModelEdition.SD ||
-                    MdxIndex.Read(new MemoryStream(hdModel.Read())).Version != 1100 ||
-                    MdxIndex.Read(new MemoryStream(sdModel.Read())).Version != 800)
+                var hdModel = catalog.Search("HD Abomination t002", true).Single();
+                var sdModel = catalog.Search("SD Abomination t002", true).Single();
+                if (catalog.Variants(sdModel).Length != 2 || catalog.Models.Length != 2 || hdModel.Edition != ModelEdition.HD || sdModel.Edition != ModelEdition.SD)
                     throw new Exception("Simulated CASC model lookup failed.");
+                foreach (var model in new[] { hdModel, sdModel })
+                {
+                    bool high = model.Edition == ModelEdition.HD;
+                    using var fileStream = new MemoryStream(model.Read(), false);
+                    var index = MdxIndex.Read(fileStream);
+                    var materials = ModelAssets.Read(fileStream, index);
+                    var mesh = MdxGeometry.Read(fileStream, index)[0];
+                    var result = GameTextures.Resolve(new(null, storage), materials, high, existing, preferReforged: true);
+                    if (index.Version != 1200 || mesh.Indices.Length == 0 || mesh.UV.IsEmpty ||
+                        !result.Images.TryGetValue(materials.PreviewTextureId(mesh.MaterialId), out var map) ||
+                        map.Source != (high ? "CASC HD" : "CASC") || map.Image.Width != (high ? 4 : 64))
+                        throw new Exception("CASC preview failed: " + string.Join(", ", result.Warnings));
+                }
+                Console.WriteLine("Verified synthetic Abomination path, MDX 1200 geometry, SD BLP and HD DX10 DDS.");
                 Console.WriteLine("Verified simulated CASC enumeration, UnitSkin links and exact SD/HD selection.");
             }
             Console.WriteLine("Game folder settings, priority and cancellation passed.");

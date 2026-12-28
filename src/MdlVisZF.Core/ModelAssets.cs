@@ -49,7 +49,7 @@ public sealed class ModelAssets
                     result._textures.Add(new(id, path, reader.ReadUInt32()));
                 }
             }
-            if (index.Version is not (800 or 900 or 1000 or 1100))
+            if (!index.SupportsMeshLayout)
                 throw new InvalidDataException("Unknown material layout.");
             foreach (var chunk in index.Chunks.Where(c => c.Tag == "MTLS"))
             {
@@ -63,9 +63,9 @@ public sealed class ModelAssets
                 if (use.Slot != 0 || (uint)use.Texture >= result._textures.Count) continue;
                 uint material = (uint)use.Material;
                 if (use.Layer == 0) result._preview.TryAdd(material, use.Texture);
-                else if (index.Version == 800 && use.Layer == 1 &&
+                else if (use.Layer > 0 &&
                     result._preview.TryGetValue(material, out int first) &&
-                    result._textures[first].ReplaceableId == 1 &&
+                    result._textures[first].ReplaceableId is 1 or 2 &&
                     result._textures[use.Texture].ReplaceableId == 0)
                     result._preview[material] = use.Texture;
             }
@@ -113,7 +113,7 @@ public sealed class ModelAssets
             if (layers > 256) throw new InvalidDataException("Too many layers.");
             for (int layer = 0; layer < layers; layer++)
             {
-                long layerEnd = RecordEnd(materialEnd, version == 1100 ? 60 : 28);
+                long layerEnd = RecordEnd(materialEnd, version >= 1100 ? 60 : 28);
                 file.Position += 8;
                 int primary = input.ReadInt32();
                 if (version < 1100) Add(layer, primary, 0);
@@ -137,7 +137,15 @@ public sealed class ModelAssets
                                 uint interpolation = input.ReadUInt32();
                                 long bytes = 4L + keys * (interpolation > 1 ? 16L : 8L);
                                 if (bytes > layerEnd - file.Position) throw new InvalidDataException("Invalid KMTF.");
-                                file.Position += bytes;
+                                // Use the first animated texture when no static bitmap is supplied.
+                                long trackEnd = file.Position + bytes;
+                                if (texture == -1 && keys != 0)
+                                {
+                                    file.Position += 8;
+                                    texture = input.ReadInt32();
+                                }
+                                file.Position = trackEnd;
+                                Add(layer, texture, slot);
                                 continue;
                             }
                             file.Position -= 4;

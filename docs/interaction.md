@@ -120,3 +120,13 @@ cache is cleared on rescan. Each batch shares archive handles for up to six
 entries. Models over 16 MiB skip this step and remain eligible for full preview.
 Scroll through the game library and switch roots mid-scroll to verify that no
 old thumbnail is attached to a different model.
+
+## Reforged regression checks
+
+The model list reserves a vertical scrollbar and clips overscan highlights.
+Keep the path in Asset preview so selection never changes the list height.
+Scroll by mouse and keyboard to the top and bottom and check the search area.
+Search Abomination, select both SD and HD, and compare revision, triangle
+count, resolved texture count and any warning in the preview footer.
+The simulated CASC fixture uses synthetic geometry at these paths. No
+installed game or real Abomination asset is included in CI.

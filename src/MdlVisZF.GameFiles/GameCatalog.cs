@@ -99,7 +99,7 @@ public sealed record GameCatalog(GameModel[] Models, string[] Warnings)
                         if (reader.ReadExact(item.EntryName, 16 * 1024 * 1024) is not { } bytes) continue;
                         using var stream = new MemoryStream(bytes, false);
                         var meshes = MdxGeometry.Read(stream, MdxIndex.Read(stream));
-                        int lod = meshes.Where(m => m.LevelOfDetail >= 0).Select(m => m.LevelOfDetail).DefaultIfEmpty(-1).Min();
+                        int lod = meshes.Where(m => m.Indices.Length > 0 && m.LevelOfDetail >= 0).Select(m => m.LevelOfDetail).DefaultIfEmpty(-1).Min();
                         visible = meshes.Where(m => m.Indices.Length > 0 &&
                             (m.LevelOfDetail < 0 || m.LevelOfDetail == lod)).ToArray();
                     }

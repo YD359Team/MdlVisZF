@@ -162,6 +162,7 @@ public static class GameTextures
         if (hd || preferReforged) Visit(folders.Reforged, true);
         Visit(folders.Classic, false);
         if (!hd && !preferReforged) Visit(folders.Reforged, true);
+        foreach (int id in pending.Take(3)) Warn($"Missing or unreadable T{id} · {entries[id].Path}");
         return result;
     }
 }

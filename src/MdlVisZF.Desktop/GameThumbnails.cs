@@ -22,6 +22,9 @@ internal sealed class ModelList : ListBox
 
     public ModelList()
     {
+        // Scroll also clips the selection and overscan rows to the viewport.
+        OverflowY = Overflow.Scroll;
+        OverflowX = Overflow.Hidden;
         ItemHeight = SizePx;
         ItemTemplate = item => new Label
         {

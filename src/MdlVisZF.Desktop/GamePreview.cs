@@ -37,6 +37,7 @@ internal sealed partial class InspectorForm
             Children = { back, _favorite, _variant, _openGame }
         };
         _previewInfo.Docking = Dock.Bottom;
+        _previewInfo.MaxLines = 4;
         _previewInfo.Margin = new(8, 5);
         var preview = new DockItem("preview", "Asset preview",
             new DockPanel { Children = { bar, _previewInfo, _preview.MotionControls(), _preview } }) { CanClose = false };
@@ -112,26 +113,29 @@ internal sealed partial class InspectorForm
                     string? warning = null;
                     try { rig = MdxMotion.Read(file, index); }
                     catch (InvalidDataException ex) { warning = ex.Message; }
-                    return (meshes, rig, warning, assets: ModelAssets.Read(file, index));
+                    return (index.Version, meshes, rig, warning, assets: ModelAssets.Read(file, index));
                 }, token);
                 token.ThrowIfCancellationRequested();
-                int lod = data.meshes.Where(m => m.LevelOfDetail >= 0).Select(m => m.LevelOfDetail).DefaultIfEmpty(-1).Min();
+                int lod = data.meshes.Where(m => m.Indices.Length > 0 && m.LevelOfDetail >= 0).Select(m => m.LevelOfDetail).DefaultIfEmpty(-1).Min();
                 var visible = data.meshes.Where(m => m.Indices.Length > 0 &&
                     (m.LevelOfDetail < 0 || m.LevelOfDetail == lod)).ToArray();
                 _preview.BindMotion(data.rig, data.warning);
                 _preview.SetMeshes(visible, visible, true);
-                _previewInfo.Text = $"{item.Source}   ·   {item.Category} {item.Race}   ·   {item.RelativePath}   ·   " +
+                string geometry = visible.Length == 0 ? "No mesh triangles" :
                     $"{visible.Sum(m => m.Indices.Length / 3):N0} triangles";
+                _previewInfo.Text = $"{item.Source}   ·   MDX {data.Version}   ·   {geometry}   ·   {item.RelativePath}";
                 var result = await Task.Run(() => GameTextures.Resolve(folders, data.assets,
                     item.Edition == ModelEdition.HD, new Dictionary<int, PreviewTexture>(), token,
                     item.Edition != ModelEdition.Classic), token);
                 token.ThrowIfCancellationRequested();
+                _previewInfo.Text += $"\nTextures {result.Images.Count}/{result.Requested}" +
+                    ((data.assets.Warning ?? result.Warnings.FirstOrDefault()) is { } message ? "   ·   " + message : "");
                 _preview.Bind(data.assets, result.Images.ToDictionary(p => p.Key, p => p.Value.Image));
             }
             finally { _archiveGate.Release(); }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (Exception ex) { if (!token.IsCancellationRequested) _previewInfo.Text = ex.Message; }
+        catch (Exception ex) { if (!token.IsCancellationRequested) _previewInfo.Text = $"{item.Source}   ·   {item.Name}   ·   {ex.Message}"; }
         finally
         {
             if (_previewRequest == request) _previewRequest = null;

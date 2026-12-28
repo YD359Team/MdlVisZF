@@ -62,9 +62,11 @@ try {
     ]);
     const model = await readFile("GeometryDemo.mdx");
     const end = model.indexOf("ZFTX");
+    const modern = Buffer.from(model.subarray(0, end));
+    modern.writeUInt32LE(1200, 12);
     if (end < 0) throw new Error("Missing synthetic texture fixtures");
     await Promise.all([loaded(), picker.setFiles({
-        name: "WithoutImages.mdx", mimeType: "application/octet-stream", buffer: model.subarray(0,end)
+        name: "Modern1200.mdx", mimeType: "application/octet-stream", buffer: modern
     })]);
     async function checkSolid() {
         await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -83,7 +85,7 @@ try {
         console.log("Solid pixels",count);
     }
     await checkSolid();
-    console.log("Local MDX opened");
+    console.log("MDX 1200 rendered without embedded images");
     // Synthetic 8x8 raw BGRA JPEG BLP1 stored at textures/CRYSTAL.blp.
     const pack = Buffer.from("UEsDBBQAAAAIAIgCnF2LVBNxNgEAAAICAAAUAAAAdGV4dHVyZXMvQ1JZU1RBTC5ibHBz8gkwZIACDiiGARZGBorAP8q0M6QA8f8b/98x8Dmm5CelgvlAkdsMzgyMFIL/BxhEOICe5WBxFmTwFWSIFGTwFmT4f4RBnoGBkRWiBuYMRiZmFlY2dg5OLm6ggq0CDEyMzMxMLMysrCwsQNlaoDwDiyCrkKKhI5twYCK7UqGIUePEhRzKThsPigZd/KBinFTUxMklJi4hKaWqpq6hqWViamZuYWnl7OLq5u7h6RUcEhoWHhEZlZySmpaekZlVXFJaVl5RWdXc0trW3tHZNWnylKnTps+YOWvR4iVLly1fsXLVps1btm7bvmPnrkOHjxw9dvzEyVOXLl+5eu36jZu3Hj56/OTps+cvXr76+Onzl6/fvv/4+ev/LQY+FmcGX4ZIBm8GBnuGf9avf95f/5Jp//6u/zcBUEsBAhQDFAAAAAgAiAKcXYtUE3E2AQAAAgIAABQAAAAAAAAAAAAAAIABAAAAAHRleHR1cmVzL0NSWVNUQUwuYmxwUEsFBgAAAAABAAEAQgAAAGgBAAAAAA==","base64");
     const [packs] = await Promise.all([page.waitForEvent("filechooser",{timeout:15000}),click(/Textures ZIP/)]);

@@ -1,14 +1,16 @@
 // Test double for the Linux CascLib ABI. No game assets or storage required.
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <stdbool.h>
 #include <string.h>
 
 static char storage, hd, sd, hdModel, sdModel, skin, cursor;
 static const char *names[] = {
-    "war3.w3mod:Units\\Test\\Crystal.mdx",
-    "war3.w3mod:_hd.w3mod:Units\\Test\\Crystal.mdx"
+    "war3.w3mod:Units\\Undead\\Abomination\\Abomination.mdx",
+    "war3.w3mod:_hd.w3mod:Units\\Undead\\Abomination\\Abomination.mdx"
 };
-static const char profile[] = "[t002]\nfile=Units\\Test\\Crystal.mdl\n";
+static const char profile[] = "[t002]\nfile=Units\\Undead\\Abomination\\Abomination.mdl\n";
 
 void *CascFindFirstFile(void *root, const char *mask, char *data, void *list) {
     if (root != &storage || strcmp(mask, "*.mdx") || list) return NULL;
@@ -41,14 +43,38 @@ bool CascOpenFile(void *root, const char *name, uint32_t locale, uint32_t flags,
     return true;
 }
 
+// Only the catalog check opts into the generated full model and texture.
+static const char *fixture(void *file) {
+    if (!getenv("MDLVIS_CASC_FIXTURE")) return NULL;
+    if (file == &hdModel || file == &sdModel) return "modern.mdx";
+    if (file == &sd) return "Crystal.blp";
+    if (file == &hd) return "modern.dds";
+    return NULL;
+}
+
 uint32_t CascGetFileSize(void *file, uint32_t *high) {
     *high = 0;
+    if (fixture(file)) {
+        FILE *input = fopen(fixture(file), "rb");
+        if (!input) return 0;
+        fseek(input, 0, SEEK_END);
+        long size = ftell(input);
+        fclose(input);
+        return (uint32_t)size;
+    }
     if (file == &skin) return sizeof(profile) - 1;
     if (file == &hdModel || file == &sdModel) return 16;
     return 2;
 }
 
 bool CascReadFile(void *file, void *buffer, uint32_t size, uint32_t *count) {
+    if (fixture(file)) {
+        FILE *input = fopen(fixture(file), "rb");
+        if (!input) return false;
+        *count = fread(buffer, 1, size, input);
+        fclose(input);
+        return *count == size;
+    }
     if (file == &skin && size == sizeof(profile) - 1) {
         memcpy(buffer, profile, size);
         *count = size;

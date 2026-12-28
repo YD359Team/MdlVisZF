@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="BCnEncoder.Net" Version="[2.3.0]" />
     <PackageReference Include="BitMiracle.LibJpeg.NET" Version="[1.5.324]" />
   </ItemGroup>
 </Project>

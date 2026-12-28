@@ -255,7 +255,7 @@ internal sealed partial class InspectorForm : Form
                 if (file.Length <= ModelDocument.MaxEditBytes)
                     _document = new ModelDocument(file);
                 _meshes = _document?.Meshes ?? MdxGeometry.Read(file, _index);
-                _levels = _meshes.Select(m => m.LevelOfDetail).Where(l => l >= 0).Distinct().Order().ToArray();
+                _levels = _meshes.Where(m => m.Indices.Length > 0).Select(m => m.LevelOfDetail).Where(l => l >= 0).Distinct().Order().ToArray();
                 _level = 0;
                 RefreshView(reset: true);
                 if (_meshes.Any(m => m.Indices.Length > 0))

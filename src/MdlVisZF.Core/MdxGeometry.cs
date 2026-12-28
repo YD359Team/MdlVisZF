@@ -9,7 +9,7 @@ public sealed record Geoset(ReadOnlyMemory<Vector3> Positions, ReadOnlyMemory<us
     public ReadOnlyMemory<Vector2> UV { get; init; }
     internal byte[] Groups { get; init; } = [];
     internal int[][] Matrices { get; init; } = [];
-    internal byte[] Skin { get; init; } = [];
+    internal ushort[] Skin { get; init; } = [];
 
     public Vector3 Deform(int vertex, Vector3 p, IReadOnlyDictionary<int, Matrix4x4> pose)
     {
@@ -46,7 +46,7 @@ public static class MdxGeometry
 {
     public static IReadOnlyList<Geoset> Read(Stream source, MdxIndex index)
     {
-        if (index.Version is not (800 or 900 or 1000 or 1100))
+        if (!index.SupportsMeshLayout)
             throw new InvalidDataException($"No geometry reader for version {index.Version}.");
 
         using var reader = new BinaryReader(source, Encoding.UTF8, leaveOpen: true);
@@ -157,7 +157,15 @@ public static class MdxGeometry
                     return actual == tag;
                 }
                 if (Next("TANG")) Skip("TANG", 16);
-                byte[] skin = Next("SKIN") ? reader.ReadBytes(Count("SKIN", 1, vertices * 8)) : [];
+                ushort[] skin = [];
+                if (Next("SKIN"))
+                {
+                    bool wide = index.Version >= 1400;
+                    int count = Count("SKIN", wide ? 2 : 1, vertices * 8);
+                    skin = new ushort[count];
+                    for (int i = 0; i < count; i++)
+                        skin[i] = wide ? reader.ReadUInt16() : reader.ReadByte();
+                }
                 Vector2[] uv = [];
                 if (Next("UVAS") && Count("UVAS", 8, 32) > 0)
                 {

@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 
 namespace MdlVisZF.Core;
 
-/// <summary>Top mip, RGBA8. The preview uses binary alpha coverage.</summary>
+/// <summary>Largest supported mip, RGBA8. The preview uses binary alpha coverage.</summary>
 public sealed class PreviewTexture
 {
     public int Width { get; }
@@ -27,11 +27,11 @@ public sealed class PreviewTexture
         int Int(int offset) => BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(offset));
         bool blp = bytes.AsSpan(0, 4).SequenceEqual("BLP1"u8);
         if (!blp && (!bytes.AsSpan(0, 4).SequenceEqual("DDS "u8) || Int(4) != 124 || Int(76) != 32))
-            throw new InvalidDataException("Expected BLP1 or DXT1/3/5 DDS.");
+            throw new InvalidDataException("Expected BLP1 or DDS.");
         int w = Int(blp ? 12 : 16), h = Int(blp ? 16 : 12);
-        if (w is < 1 or > 4096 || h is < 1 or > 4096 || w * h > 4194304)
+        if (w is < 1 or > 4096 || h is < 1 or > 4096 || (blp && w * h > 4194304))
             throw new InvalidDataException("Texture exceeds preview limits (4096 per side, 4 MP).");
-        if (4L * w * h > maxDecodedBytes) throw new InvalidDataException("Texture memory budget exceeded.");
+        if (blp && 4L * w * h > maxDecodedBytes) throw new InvalidDataException("Texture memory budget exceeded.");
         if (blp)
         {
             if (Int(4) == 0)
@@ -64,16 +64,51 @@ public sealed class PreviewTexture
             return result;
         }
 
-        int format = Int(84) switch
+        bool dx10 = Int(84) == 0x30315844;
+        if (dx10 && bytes.Length < 148) throw new InvalidDataException("Short DDS DX10 header.");
+        int format = dx10 ? Int(128) switch
+        {
+            70 or 71 or 72 => 1,
+            73 or 74 or 75 => 3,
+            76 or 77 or 78 => 5,
+            97 or 98 or 99 => 7,
+            _ => throw new InvalidDataException($"Unsupported DDS DXGI {Int(128)}.")
+        } : Int(84) switch
         {
             0x31545844 => 1, 0x33545844 => 3, 0x35545844 => 5,
-            _ => throw new InvalidDataException("Only DXT1, DXT3 and DXT5 DDS are supported.")
+            _ => throw new InvalidDataException($"Unsupported DDS FourCC {Int(84):X8}.")
         };
         int stride = format == 1 ? 8 : 16;
-        if ((w + 3) / 4 * ((h + 3) / 4) * stride > bytes.Length - 128)
-            throw new InvalidDataException("Truncated DDS mip.");
+        int pos = dx10 ? 148 : 128;
+        int mipCount = Math.Clamp(Int(28), 1, 13);
+        int size;
+        for (int level = 0; ; level++)
+        {
+            size = ((w + 3) / 4) * ((h + 3) / 4) * stride;
+            if (size > bytes.Length - pos) throw new InvalidDataException("Truncated DDS mip.");
+            if (w*h <= 4194304 && 4L*w*h <= maxDecodedBytes) break;
+            if (level+1 >= mipCount) throw new InvalidDataException("No DDS mip fits the preview budget.");
+            pos += size;
+            w = Math.Max(1, w / 2);
+            h = Math.Max(1, h / 2);
+        }
         var image = new PreviewTexture(w, h);
-        int pos = 128;
+        if (format == 7)
+        {
+            try
+            {
+                var decoder = new BCnEncoder.Decoder.BcDecoder();
+                decoder.Options.IsParallel = false;
+                using var input = new MemoryStream(bytes, pos, size, false);
+                var rgba = decoder.DecodeRaw(input, w, h, BCnEncoder.Shared.CompressionFormat.Bc7);
+                for (int i = 0; i < w*h; i++) image.Put(i, rgba[i].r, rgba[i].g, rgba[i].b, rgba[i].a);
+                return image;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                throw new InvalidDataException("Invalid BC7 mip.", ex);
+            }
+        }
         for (int y = 0; y < h; y += 4)
             for (int x = 0; x < w; x += 4, pos += stride)
                 image.Block(bytes.AsSpan(pos, stride), x, y, format);
