@@ -86,7 +86,8 @@ internal sealed partial class InspectorForm
     {
         var mesh = (uint)_activeMesh < _meshes.Count ? _meshes[_activeMesh] : null;
         _material.IsVisible = mesh != null;
-        _material.IsEnabled = _document != null && _assets?.MaterialCount > 1;
+        _material.IsEnabled = _document != null && mesh != null && _assets is { MaterialCount: > 0 } assets &&
+            (assets.MaterialCount > 1 || mesh.MaterialId != 0);
         _material.Text = $"M{mesh?.MaterialId} ›";
         _material.ToolTip = "Assign an existing material to this geoset";
         _openUV.IsVisible = mesh != null && !mesh.UV.IsEmpty;

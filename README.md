@@ -151,6 +151,21 @@ are preserved without recomputation. Bounds, collision shapes, skeleton, animati
 This can cause culling or animation mismatches in game. The exported bytes are
 reparsed before writing. Only synthetic files have been tested.
 
+### Assign materials and edit UVs
+
+Select a geoset and open **M0 ›** in **Properties** (the number is its current
+material). Pick another existing material by ID and preview texture name.
+This changes the whole geoset at its own LOD. Other users of the old material
+keep their assignment. A material without a preview may render solid.
+
+Open **UV** to see UV0 over the preview image or grid. In object mode, drag
+to move the whole layout. In vertex mode, select points in the 3D view first.
+Orange points mark the affected UVs. Right-click during a drag to cancel.
+**Flip U**, **Flip V**, **90°**, **½** and **2×** operate around the center of
+the unit tile. Values outside 0–1 are allowed. **Done** returns to Properties.
+Each operation is one undo step. **Export MDX copy** saves assignments and UVs.
+Loading a local replacement image still changes only the preview.
+
 ### Inspect texture references
 
 Expand **Textures** in the Outliner and choose **T0** to isolate the left crystal at LOD 0.
@@ -180,7 +195,7 @@ Only synthetic files have been tested so far.
 The inspector checks the MDLX signature, chunk boundaries and a single four-byte VERS.
 It accepts unknown version numbers and repeated opaque chunks. A successful scan says
 nothing about the validity of geometry, animation or materials. MDL text import,
-topology editing and animation editing are pending.
+material creation and animation editing are pending.
 
 ## Checks
 

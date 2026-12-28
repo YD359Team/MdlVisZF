@@ -237,3 +237,17 @@ In Models switch to Recent and Categories. The counter must say Recent and
 include the total library size. Add a query and enable Units only. Show all
 must restore the unfiltered library without a rescan or changing the tree
 layout. Compare the count in List. Check this manually with local archives.
+
+## Materials and UV0
+
+The geoset material workflow from War3 Model Editor and the texture coordinate
+tools in MDLvis (rel1.40/unTex.pas) share the active 3D selection here.
+A dock beside the viewport keeps the model visible. Vertex mode with an empty
+selection cannot transform the entire UV layout. Material assignment is always
+per geoset. Load texture is a temporary image override shared by texture ID.
+
+Manual check with GeometryDemo.mdx: select G0, assign M1, verify the Outliner
+and preview, then undo. Open UV, drag the layout and cancel with right click.
+Select vertices in 3D and flip U. Check the orange points, export, reopen and
+compare with G1. Additional UV layers are preserved during UV0 edits. No
+tangents are recalculated. Check shading in game after changing the mapping.

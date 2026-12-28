@@ -98,7 +98,7 @@ internal static class GeometryChecks
         }
     }
 
-    private static byte[] Fixture(uint version, bool teamBase = false, bool skin = false)
+    private static byte[] Fixture(uint version, bool teamBase = false, bool skin = false, bool secondUV = false)
     {
         using var stream = new MemoryStream();
         using var w = new BinaryWriter(stream, Encoding.UTF8, true);
@@ -154,10 +154,15 @@ internal static class GeometryChecks
                     foreach (int value in new[] { version >= 1400 ? 301 : 1, 2, 0, 0, 85, 170, 0, 0 })
                         if (version >= 1400) w.Write((ushort)value); else w.Write((byte)value);
             }
-            Header("UVAS", 1);
+            Header("UVAS", secondUV ? 2 : 1);
             Header("UVBS", 6);
             foreach (float value in new float[] { 0, .5f, .5f, .5f, 1, .5f, .5f, .5f, .5f, 0, .5f, 1 })
                 w.Write(value);
+            if (secondUV)
+            {
+                Header("UVBS", 6);
+                for (int i = 0; i < 6; i++) { w.Write(10f+i); w.Write(-1f); }
+            }
             Finish(start);
         }
 
@@ -288,7 +293,7 @@ internal static class GeometryChecks
             throw new Exception("Wide bone IDs or UV offset lost.");
         foreach (uint revision in new uint[] { 800, 1100, 1800 })
         {
-            byte[] vertexData = [.. Fixture(revision, skin: revision > 800), .. "ZZZZ"u8, 1,0,0,0,42];
+            byte[] vertexData = [.. Fixture(revision, skin: revision > 800, secondUV: true), .. "ZZZZ"u8, 1,0,0,0,42];
             var doc = new ModelDocument(new MemoryStream(vertexData));
             var source = doc.Meshes[0];
             doc.AssignMaterial(0, 1);
@@ -302,7 +307,13 @@ internal static class GeometryChecks
             doc.DeleteVertices(0, [4]);
             int duplicate = doc.PasteVertices(0)[0];
             doc.TransformUV(0, [duplicate], Matrix3x2.CreateScale(2));
-            var edited = Parse(doc.ExportGeometry())[0];
+            byte[] updated = doc.ExportGeometry();
+            int layer = updated.AsSpan().IndexOf("UVBS"u8) + 8 + 6*8;
+            if (!updated.AsSpan(layer, 4).SequenceEqual("UVBS"u8) ||
+                BinaryPrimitives.ReadSingleLittleEndian(updated.AsSpan(layer + 8 + 4*8)) != 15 ||
+                BinaryPrimitives.ReadSingleLittleEndian(updated.AsSpan(layer + 8 + 5*8)) != 14)
+                throw new Exception("UV1 lost during UV0 editing and topology remap.");
+            var edited = Parse(updated)[0];
             if (edited.MaterialId != 1 || edited.UV.Span[duplicate] != new Vector2(1.5f,-1))
                 throw new Exception("UV or material lost after topology changes.");
             while (doc.CanUndo) doc.Undo();

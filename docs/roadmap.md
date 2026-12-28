@@ -33,8 +33,9 @@ Geosets and vertices support interactive translation, rotation and scaling,
 axis constraints, numeric entry, undo, redo and copy export. Edge and face
 selection, triangle creation, merge, duplicate and face extrusion are available.
 Next add more primitives and configurable pivots. Update extents, normals and skin bindings when
-geometry changes. Add UV editing and material assignment alongside
-seam-aware editing and splitting. Validate exports in an independent
+geometry changes. The UV dock edits the first channel and Properties assigns existing materials.
+Next add seam-aware point picking, UV island selection, splitting, and creation
+of texture references and material layers. Validate exports in an independent
 reader and in game. Preserve unknown chunks and warn before lossy changes.
 
 ## 4. Author rigs and animation
