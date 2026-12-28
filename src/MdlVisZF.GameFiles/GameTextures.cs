@@ -6,7 +6,7 @@ namespace MdlVisZF.GameFiles;
 public sealed record GameImage(PreviewTexture Image, string Source, string Path);
 public sealed record GameResult(Dictionary<int, GameImage> Images, int Requested, List<string> Warnings);
 
-public static class GameTextures
+public static partial class GameTextures
 {
     internal static IEnumerable<string> ClassicArchives(string root)
     {
@@ -69,21 +69,24 @@ public static class GameTextures
         var result = new GameResult([], pending.Count, []);
         long remaining = 64L * 1024 * 1024 - existing.Values.Distinct().Sum(i => (long)i.Pixels.Length);
 
+        var ambiguousNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var failures = new Dictionary<int, string>();
         void Warn(string message)
         {
             if (result.Warnings.Count < 8 && !result.Warnings.Contains(message)) result.Warnings.Add(message);
         }
 
-        void Search(string label, Func<string, Stream?> open)
+        void Search(string label, Func<string, Stream?> open, Func<string,string?>? locate = null)
         {
             var cache = new Dictionary<string, PreviewTexture?>(StringComparer.OrdinalIgnoreCase);
             foreach (int id in pending.ToArray())
             {
                 token.ThrowIfCancellationRequested();
 
-                foreach (var key in TexturePack.Candidates(entries[id].Path))
+                foreach (var candidate in TexturePack.Candidates(entries[id].Path))
                 {
+                    string? key = locate == null ? candidate : locate(candidate);
+                    if (key == null) continue;
                     if (!cache.TryGetValue(key, out var image))
                     {
                         if (remaining < 4)
@@ -125,8 +128,25 @@ public static class GameTextures
                     ? new MemoryStream(bytes, false) : null;
                 if (casc && hd) Search("CASC HD", key => Read(key, true));
                 Search(label, key => Read(key, false));
-                if (casc && !hd && preferReforged && pending.Count > 0)
+                if (casc && !hd && pending.Count > 0)
                     Search("CASC HD fallback", key => Read(key, true));
+                if (casc && pending.Count > 0)
+                {
+                    var index = IndexFor(path, archive, token);
+                    Stream? Exact(string name) => archive.ReadExact(name, 33554432) is byte[] data
+                        ? new MemoryStream(data, false) : null;
+                    foreach (bool byName in new[] { false, true })
+                    foreach (bool high in new[] { hd, !hd })
+                    {
+                        if (pending.Count == 0) return;
+                        Search(high ? "CASC HD index" : "CASC SD index", Exact, key =>
+                        {
+                            string? match = index.Find(key, high, byName, out bool ambiguous);
+                            if (ambiguous && byName) ambiguousNames.Add(key);
+                            return match;
+                        });
+                    }
+                }
             }
             catch (Exception e) when (e is IOException or DllNotFoundException or EntryPointNotFoundException
                 or BadImageFormatException or UnauthorizedAccessException)
@@ -173,6 +193,8 @@ public static class GameTextures
         foreach (int id in pending.Take(8))
         {
             if (failures.TryGetValue(id, out var error)) Warn($"T{id} · {error}");
+            else if (TexturePack.Candidates(entries[id].Path).Any(ambiguousNames.Contains))
+                Warn($"T{id} · Multiple CASC matches · {entries[id].Path}");
             else
             {
                 string tried = string.Join(", ", TexturePack.Candidates(entries[id].Path).Select(k => Path.GetExtension(k)));

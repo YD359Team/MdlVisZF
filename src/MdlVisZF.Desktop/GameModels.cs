@@ -89,6 +89,7 @@ internal sealed partial class InspectorForm
     private void ReloadCatalog()
     {
         _scan?.Cancel();
+        GameTextures.ClearIndex();
         _games.ResetThumbnails();
         _games.Gate = _archiveGate;
         _catalog = null;

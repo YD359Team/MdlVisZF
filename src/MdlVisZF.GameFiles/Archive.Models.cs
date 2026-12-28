@@ -16,7 +16,9 @@ internal sealed partial class Archive
         return true;
     }
 
-    internal IEnumerable<string> Models(CancellationToken token)
+    internal IEnumerable<string> Models(CancellationToken token) => Entries(".mdx", token);
+
+    internal IEnumerable<string> Entries(string extension, CancellationToken token)
     {
         string prefix = _casc ? "Casc" : "SFile";
         var first = Export<First>(prefix + "FindFirstFile");
@@ -30,7 +32,7 @@ internal sealed partial class Archive
         IntPtr search = IntPtr.Zero;
         try
         {
-            search = first(_storage, "*.mdx", data, IntPtr.Zero);
+            search = first(_storage, "*" + extension, data, IntPtr.Zero);
             if (search == IntPtr.Zero || search == new IntPtr(-1)) yield break;
             do
             {
@@ -39,7 +41,7 @@ internal sealed partial class Archive
                 int length = Array.IndexOf(bytes, (byte)0);
                 if (length <= 0) continue;
                 string name = Encoding.UTF8.GetString(bytes, 0, length);
-                if (name.EndsWith(".mdx", StringComparison.OrdinalIgnoreCase) &&
+                if (name.EndsWith(extension, StringComparison.OrdinalIgnoreCase) &&
                     !name.Contains('\uFFFD') && !name.Any(char.IsControl)) yield return name;
             } while (next(search, data) != 0);
         }

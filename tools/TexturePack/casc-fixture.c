@@ -10,17 +10,27 @@ static const char *names[] = {
     "war3.w3mod:Units\\Undead\\Abomination\\Abomination.mdx",
     "war3.w3mod:_hd.w3mod:Units\\Undead\\Abomination\\Abomination.mdx"
 };
+static const char *textures[] = {
+    "war3.w3mod:_hd.w3mod:units\\other\\golems\\fleshgolem_main_diffuse.dds",
+    "war3.w3mod:units\\a\\shared_diffuse.dds",
+    "war3.w3mod:units\\b\\shared_diffuse.dds"
+};
 static const char profile[] = "[t002]\nfile=Units\\Undead\\Abomination\\Abomination.mdl\n";
 
 void *CascFindFirstFile(void *root, const char *mask, char *data, void *list) {
-    if (root != &storage || strcmp(mask, "*.mdx") || list) return NULL;
+    if (root != &storage || list) return NULL;
+    if (!strcmp(mask,"*.dds")) { cursor=2; strcpy(data,textures[0]); return &cursor; }
+    if (strcmp(mask, "*.mdx")) return NULL;
     cursor = 0;
     strcpy(data, names[0]);
     return &cursor;
 }
 
 bool CascFindNextFile(void *handle, char *data) {
-    if (handle != &cursor || cursor++) return false;
+    if (handle != &cursor) return false;
+    if (cursor >= 2 && cursor < 4) { strcpy(data,textures[cursor++ - 1]); return true; }
+    if (cursor != 0) return false;
+    cursor++;
     strcpy(data, names[1]);
     return true;
 }
@@ -40,6 +50,7 @@ bool CascOpenFile(void *root, const char *name, uint32_t locale, uint32_t flags,
              !strcmp(name, "war3.w3mod:_hd.w3mod:Textures\\Portrait_BG_Diffuse.dds")) *out = &hd;
     else if (!strcmp(name, "war3.w3mod:Units\\Creeps\\GolemStatue\\GolemStatue_Diffuse.blp") ||
              !strcmp(name, "war3.w3mod:Textures\\Portrait_BG_Diffuse.blp")) *out = &sd;
+    else if (!strcmp(name, textures[0]) || !strcmp(name, textures[1]) || !strcmp(name, textures[2])) *out = &hd;
     else if (!strcmp(name, names[0])) *out = &sdModel;
     else if (!strcmp(name, names[1])) *out = &hdModel;
     else if (!strcmp(name, "war3.w3mod:Units\\UnitSkin.txt")) *out = &skin;

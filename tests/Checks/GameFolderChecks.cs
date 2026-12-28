@@ -109,6 +109,24 @@ internal static class GameFolderChecks
                         map.Source != (high ? "CASC HD" : "CASC") || map.Image.Width != (high ? 4 : 64))
                         throw new Exception("CASC preview failed: " + string.Join(", ", result.Warnings));
                 }
+                var boss = sdModel.Read();
+                System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(boss.AsSpan(12),1800);
+                using var fixture = new MemoryStream(boss);
+                var bossIndex = MdxIndex.Read(fixture);
+                int slot = 0;
+                foreach (var chunk in bossIndex.Chunks.Where(c => c.Tag == "TEXS"))
+                {
+                    var path = boss.AsSpan((int)chunk.DataOffset + 4,260);
+                    path.Clear();
+                    System.Text.Encoding.ASCII.GetBytes(slot++ == 0
+                        ? "Units/Other/FleshGolemBoss/FleshGolem_Main_Diffuse.tif"
+                        : "Textures/Shared_Diffuse.tif",path);
+                }
+                var resolved = GameTextures.Resolve(new(null, storage), ModelAssets.Read(fixture,bossIndex), false, existing, preferReforged:true);
+                if (resolved.Images.Count != 1 || resolved.Images[0].Source != "CASC HD index" ||
+                    !resolved.Warnings.Any(w => w.Contains("Multiple CASC matches")))
+                    throw new Exception("FleshGolem lookup or ambiguity handling failed.");
+                Console.WriteLine("Verified synthetic MDX 1800 FleshGolem path fallback and ambiguous name rejection.");
                 Console.WriteLine("Verified synthetic MDX 1200 with both GolemStatue TIF references, 2/2 SD BLP and 2/2 HD DX10 DDS.");
                 Console.WriteLine("Verified simulated CASC enumeration, UnitSkin links and exact SD/HD selection.");
             }
