@@ -591,7 +591,9 @@ try {
     await click(/^\+40 ms$/);
     await click(/^Paste pose$/);
     const posePaste = await transform();
-    if (posePaste.readInt32LE(added+108)!==80 || !posePaste.includes("KGSC"))
+    // A whole-rig paste also grows the preceding records. Resolve the edited bone again.
+    const poseBone = posePaste.indexOf("Bone.001");
+    if (poseBone < 0 || posePaste.readInt32LE(poseBone+108)!==80 || !posePaste.includes("KGSC",poseBone))
         throw new Error("Missing pasted pose");
     const poseX = poseRail.x + 7 + (poseRail.width-14)*80/1600;
     await page.mouse.click(poseX,keyY);
@@ -602,7 +604,10 @@ try {
     await page.mouse.up();
     await page.keyboard.up("Shift");
     const movedGroup = await transform();
-    const movedAt = tag => movedGroup.readInt32LE(movedGroup.indexOf(tag,added)+16);
+    const movedBone = movedGroup.indexOf("Bone.001");
+    if (movedBone !== poseBone || !movedGroup.subarray(0,movedBone).equals(posePaste.subarray(0,poseBone)))
+        throw new Error("Group drag changed a different bone");
+    const movedAt = tag => movedGroup.readInt32LE(movedGroup.indexOf(tag,movedBone)+16);
     if (Math.abs(movedAt("KGTR")-480)>4 || movedAt("KGTR")!==movedAt("KGRT") || movedAt("KGSC")!==80)
         throw new Error("Multi-key drag affected wrong rows " + ["KGTR","KGRT","KGSC"].map(movedAt));
     await click(/^Undo$/);
