@@ -88,18 +88,21 @@ public sealed partial class ModelDocument
         return new(bytes,source.Source);
     }
 
+    private Sequence BlankSequence()
+    {
+        var source = new Sequence(new byte[132],-1);
+        var model = _index.Chunks.FirstOrDefault(c => c.Tag == "MODL" && c.Size >= 372);
+        if (model.Size > 0) _source.AsSpan((int)model.DataOffset+344,28).CopyTo(source.Data.AsSpan(104));
+        return source;
+    }
+
     public int AddClip(string name, int duration, bool loop = true, int duplicate = -1)
     {
         var list = Sequences();
         if (list.Count >= 4096) throw new InvalidOperationException("Clip limit reached.");
         CheckTiming();
         var clip = MakeClip(-1,name,Motion.NextStart,duration,loop);
-        var source = duplicate >= 0 ? list[duplicate] : new Sequence(new byte[132],-1);
-        if (duplicate < 0)
-        {
-            var model = _index.Chunks.FirstOrDefault(c => c.Tag == "MODL" && c.Size >= 372);
-            if (model.Size > 0) _source.AsSpan((int)model.DataOffset+344,28).CopyTo(source.Data.AsSpan(104));
-        }
+        var source = duplicate >= 0 ? list[duplicate] : BlankSequence();
         list.Add(Record(source,clip));
         CommitBatch([..list],duplicate < 0 ? [] : Motion.RemapClip(duplicate,clip,true),duplicate,list.Count-1);
         return list.Count-1;

@@ -44,6 +44,15 @@ internal static class ClipChecks
         if (empty.Motion.Pose(0,500)[0].M42 != 2) throw new Exception("First clip failed.");
         empty.DeleteClip(0);
         if (empty.Motion.Clips.Count != 0) throw new Exception("Last clip failed.");
+        var sample = new ModelDocument(new MemoryStream(StarterModel.Cube()));
+        var imported = empty.ImportBoneClip(sample.Motion,0,"Imported");
+        if (imported.Matched != 1 || empty.Motion.Pose(imported.Clip,800)[0].M43 != 8)
+            throw new Exception("Named clip import failed.");
+        var snapshot = empty.ExportGeometry();
+        if (empty.PasteRigPose(sample.Motion,0,800,0,0) != 1 || empty.Motion.Pose(0,0)[0].M43 != 8)
+            throw new Exception("Rig pose transfer failed.");
+        empty.Undo();
+        if (!empty.ExportGeometry().SequenceEqual(snapshot)) throw new Exception("Pose transfer undo failed.");
         Console.WriteLine("Clip creation, duplication, retiming, removal, pose paste and history passed.");
     }
 }

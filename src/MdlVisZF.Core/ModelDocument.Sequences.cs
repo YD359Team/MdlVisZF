@@ -55,7 +55,7 @@ public sealed partial class ModelDocument
                         writer.Write(input,clip.Source >= 0 && clip.Source < count ? countPos+4+28*clip.Source : countPos-28,28);
                     int rest = countPos+4+count*28;
                     writer.Write(input,rest,limit-rest);
-                    Size(size);
+                    BinaryPrimitives.WriteInt32LittleEndian(output.GetBuffer().AsSpan(size),(int)output.Position-size);
                     p = limit;
                 }
                 Size(chunkSize);
