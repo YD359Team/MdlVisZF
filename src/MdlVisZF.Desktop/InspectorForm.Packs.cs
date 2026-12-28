@@ -24,6 +24,7 @@ internal sealed partial class InspectorForm
             _packButton.Text = $"ZIP {matched}/{requested}" + (failed == 0 ? "…" : $" · {failed} failed…");
         }
         _view.Bind(_assets, _images);
+        RefreshSurface();
         StartLookup();
     }
 

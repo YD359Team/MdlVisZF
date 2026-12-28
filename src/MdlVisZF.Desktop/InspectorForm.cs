@@ -174,16 +174,21 @@ internal sealed partial class InspectorForm : Form
         SetupEditing(nativePicker, download);
         foreach (var strip in new[] { navigation, actions, _vertexBar, _gizmoTools })
             StyleToolbar(strip);
-        _loadTexture.Docking = Dock.Top;
-        _loadTexture.Margin = new(8, 4);
+        var surface = new StackPanel
+        {
+            Docking = Dock.Top, Orientation = Orientation.Horizontal, Spacing = 3,
+            OverflowX = Overflow.Auto, Children = { _material, _openUV, _loadTexture }
+        };
+        StyleToolbar(surface);
         _resource.Margin = new(8, 2);
         _resource.TextTrimming = TextTrimming.CharacterEllipsis;
-        var inspector = new DockPanel { Children = { _gizmoTools, _transform, _topology, _loadTexture, _resource, _properties } };
+        var inspector = new DockPanel { Children = { _gizmoTools, _transform, _topology, surface, _resource, _properties } };
         var properties = new DockItem("properties", "Properties", inspector) { CanClose = false };
         var chunks = new DockItem("chunks", "Chunks", details) { CanClose = false };
         host.DockTo(viewport);
         host.DockTo(outline, DockPosition.Right, size: 0.275f);
         host.DockTo(properties, DockPosition.Bottom, outline, 0.42f);
+        SetupSurface(host, properties);
         host.DockTo(chunks, DockPosition.Tabbed, properties);
         host.Show(properties);
         SetupFolders(host, outline, viewport, nativePicker);

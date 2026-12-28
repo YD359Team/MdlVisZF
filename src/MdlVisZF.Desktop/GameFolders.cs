@@ -137,6 +137,7 @@ internal sealed partial class InspectorForm
                 string.Concat(result.Images.Take(6).Select(pair =>
                     $"\nT{pair.Key} · {pair.Value.Source} · {Path.GetFileName(pair.Value.Path)}"));
             _view.Bind(assets, _images);
+            RefreshSurface();
             if (_tree.SelectedNode?.Content is Entry { Kind: Kind.Mesh or Kind.Texture or Kind.Material } entry) Inspect(entry);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }

@@ -37,15 +37,17 @@ internal sealed partial class InspectorForm
         _transform.IsVisible = _move.IsEnabled;
         _editStatus.Text = _document == null
             ? (_meshes.Count > 0 ? "Read only above 64 MiB" : "")
-            : _newModel && !_document.HasEdits ? (_meshes.Count == 0 ? "Shift + A · Add mesh" : "Ready to export") : _document.HasEdits ? "Edited · geometry only, bounds unchanged" :
+            : _newModel && !_document.HasEdits ? (_meshes.Count == 0 ? "Shift + A · Add mesh" : "Ready to export") : _document.HasEdits ? "Edited · bounds unchanged" :
               _move.IsEnabled ? "Enter a delta in model units" : "Select a geoset to move";
         UpdateVertices();
+        RefreshSurface();
     }
 
     private void RevealMove(int? id)
     {
         if (id is not int index) return;
         var node = _nodesById[index];
+        node.Content = MeshEntry(index);
         node.ExpandAncestors();
         if (ReferenceEquals(_tree.SelectedNode, node)) Inspect(node.Content as Entry);
         else _tree.SelectedNode = node;
@@ -100,7 +102,7 @@ internal sealed partial class InspectorForm
                 if (download != null)
                 {
                     download("Edited.mdx", document.ExportGeometry());
-                    _editStatus.Text = "Download requested · geometry only";
+                    _editStatus.Text = "Download requested";
                     return;
                 }
                 string? path = nativePicker != null ? nativePicker("export") :
@@ -112,7 +114,7 @@ internal sealed partial class InspectorForm
                 if (string.IsNullOrWhiteSpace(path)) return;
                 if (!path.EndsWith(".mdx", StringComparison.OrdinalIgnoreCase)) path += ".mdx";
                 document.WriteNewFile(path);
-                _editStatus.Text = "Copy exported · geometry only";
+                _editStatus.Text = "Copy exported";
             }
             catch (Exception ex) { await MessageBox.ShowAsync(this, ex.Message); }
         };

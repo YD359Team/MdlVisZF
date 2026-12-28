@@ -24,6 +24,13 @@ internal sealed partial class InspectorForm
     private static string Clean(string value) =>
         new(value.Select(c => char.IsControl(c) ? '?' : c).ToArray());
 
+    private Entry MeshEntry(int i)
+    {
+        var mesh = _meshes[i];
+        string lod = mesh.LevelOfDetail < 0 ? "Shared" : $"LOD {mesh.LevelOfDetail}";
+        return new Entry(Kind.Mesh, i, $"G{i}   {lod}   ·   M{mesh.MaterialId}");
+    }
+
     private void PopulateTree()
     {
         if (_assets == null) return;
@@ -33,9 +40,7 @@ internal sealed partial class InspectorForm
             var geometry = new TreeNode($"Geosets ({_meshes.Count})") { IsExpanded = true };
             for (int i = 0; i < _meshes.Count; i++)
             {
-                var mesh = _meshes[i];
-                string lod = mesh.LevelOfDetail < 0 ? "Shared" : $"LOD {mesh.LevelOfDetail}";
-                var node = new TreeNode(new Entry(Kind.Mesh, i, $"G{i}   {lod}   ·   M{mesh.MaterialId}"));
+                var node = new TreeNode(MeshEntry(i));
                 geometry.Children.Add(node);
                 _nodesById.Add(node);
             }
