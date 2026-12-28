@@ -64,7 +64,7 @@ public sealed partial class ModelDocument
         {
             if (!remove.Contains(f)) Triangle(list,a,b,c);
         });
-        StoreTopology(id, SourceRows(mesh), mesh.Positions.ToArray(), counts, faces);
+        StoreTopology(id, SourceRows(mesh), mesh.Positions.ToArray(), counts, faces, mesh.UV.ToArray());
         if (fragment != null) _clipboard = fragment;
     }
 
@@ -89,7 +89,7 @@ public sealed partial class ModelDocument
         Triangle(faces,keys[0],keys[1],keys[2]);
         var counts = mesh.PrimitiveCounts.ToArray();
         counts[^1] += 3;
-        StoreTopology(id, SourceRows(mesh), mesh.Positions.ToArray(), counts, faces);
+        StoreTopology(id, SourceRows(mesh), mesh.Positions.ToArray(), counts, faces, mesh.UV.ToArray());
     }
 
     public int MergeVertices(int id, IEnumerable<int> selection)
@@ -110,7 +110,8 @@ public sealed partial class ModelDocument
         });
         var positions = keep.Select(i => mesh.Positions.Span[i]).ToArray();
         positions[keys[0]] = center;
-        StoreTopology(id, keep.Select(i => mesh.Rows?[i] ?? i).ToArray(), positions, counts, faces);
+        StoreTopology(id, keep.Select(i => mesh.Rows?[i] ?? i).ToArray(), positions, counts, faces,
+            mesh.UV.IsEmpty ? [] : keep.Select(i => mesh.UV.Span[i]).ToArray());
         return keys[0];
     }
 
@@ -166,12 +167,15 @@ public sealed partial class ModelDocument
         var positions = new Vector3[rows.Length];
         SourceRows(mesh).CopyTo(rows,0);
         p.CopyTo(positions);
+        Vector2[] uv = mesh.UV.IsEmpty ? [] : new Vector2[rows.Length];
+        mesh.UV.Span.CopyTo(uv);
         foreach (var (source,target) in top)
         {
             positions[target] = p[source]+delta;
             rows[target] = rows[source];
+            if (uv.Length > 0) uv[target] = uv[source];
         }
-        StoreTopology(id,rows,positions,counts,faces);
+        StoreTopology(id,rows,positions,counts,faces,uv);
         return top.Values.ToArray();
     }
 }

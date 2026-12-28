@@ -291,6 +291,30 @@ internal static class GeometryChecks
             byte[] vertexData = [.. Fixture(revision, skin: revision > 800), .. "ZZZZ"u8, 1,0,0,0,42];
             var doc = new ModelDocument(new MemoryStream(vertexData));
             var source = doc.Meshes[0];
+            doc.AssignMaterial(0, 1);
+            if (doc.ExportGeometry().Zip(vertexData).Count(p => p.First != p.Second) != 1)
+                throw new Exception("Assignment changed unrelated bytes.");
+            doc.TransformUV(0, [4], Matrix3x2.CreateTranslation(.25f, -.5f));
+            var moved = Parse(doc.ExportGeometry())[0];
+            if (moved.UV.Span[4] != new Vector2(.75f, -.5f) || moved.UV.Span[0] != source.UV.Span[0])
+                throw new Exception("UV selection mismatch.");
+            doc.CopyVertices(0, [4]);
+            doc.DeleteVertices(0, [4]);
+            int duplicate = doc.PasteVertices(0)[0];
+            doc.TransformUV(0, [duplicate], Matrix3x2.CreateScale(2));
+            var edited = Parse(doc.ExportGeometry())[0];
+            if (edited.MaterialId != 1 || edited.UV.Span[duplicate] != new Vector2(1.5f,-1))
+                throw new Exception("UV or material lost after topology changes.");
+            while (doc.CanUndo) doc.Undo();
+            if (!doc.ExportGeometry().SequenceEqual(vertexData)) throw new Exception("Surface undo mismatch.");
+            doc.Redo();
+            if (doc.Meshes[0].MaterialId != 1) throw new Exception("Material redo mismatch.");
+            doc.Undo();
+            try { doc.AssignMaterial(0, 2); throw new Exception("Invalid material accepted."); }
+            catch (ArgumentOutOfRangeException) { }
+            try { doc.TransformUV(0, null, Matrix3x2.CreateScale(float.NaN)); throw new Exception("Invalid UV accepted."); }
+            catch (ArgumentOutOfRangeException) { }
+            Console.WriteLine($"Verified material, UV selection, clipboard and undo on MDX {revision}.");
             doc.CopyVertices(0, [0,1,4]);
             doc.DeleteVertices(0, [4]);
             var deleted = Parse(doc.ExportGeometry());

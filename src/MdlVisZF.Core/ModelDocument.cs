@@ -125,6 +125,8 @@ public sealed partial class ModelDocument
         for (int i = 0; i < meshes.Count; i++)
         {
             var offset = Offset(Meshes[i]);
+            if (meshes[i].MaterialId != Meshes[i].MaterialId || !meshes[i].UV.Span.SequenceEqual(Meshes[i].UV.Span))
+                throw new InvalidDataException($"Material or UV mismatch in geoset {i}.");
             var actual = meshes[i].Positions.Span;
             var original = Meshes[i].Positions.Span;
             if (!meshes[i].Indices.Span.SequenceEqual(Meshes[i].Indices.Span)) throw new InvalidDataException("Face mismatch.");

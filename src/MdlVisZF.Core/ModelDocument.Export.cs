@@ -42,7 +42,28 @@ public sealed partial class ModelDocument
                     for (int axis = 0; axis < 3; axis++)
                         writer.Write(delta[axis] == 0 ? p[axis] : p[axis] + delta[axis]);
                 cursor += old.Positions.Length * 12;
-                if (mesh.Rows is not { } rows) { CopyTo(limit); continue; }
+                void Material()
+                {
+                    CopyTo(record + old.MaterialOffset);
+                    writer.Write(mesh.MaterialId);
+                    cursor += 4;
+                }
+                void UV()
+                {
+                    foreach (var point in mesh.UV.Span) { writer.Write(point.X); writer.Write(point.Y); }
+                }
+                if (mesh.Rows is not { } rows)
+                {
+                    Material();
+                    if (!mesh.UV.Equals(old.UV))
+                    {
+                        CopyTo(record + old.UVOffset);
+                        UV();
+                        cursor += old.UV.Length * 8;
+                    }
+                    CopyTo(limit);
+                    continue;
+                }
 
                 bool At(ReadOnlySpan<byte> tag) => cursor <= limit - 8 && _source.AsSpan(cursor, 4).SequenceEqual(tag);
                 InvalidDataException Unsupported() => new("Unsupported vertex attributes. Geometry unchanged.");
@@ -70,6 +91,7 @@ public sealed partial class ModelDocument
                 foreach (ushort v in mesh.Indices.Span) writer.Write(v);
                 cursor += 4 + old.Indices.Length * 2;
                 Attribute("GNDX"u8, 1);
+                Material();
                 CopyTo(record + old.AttributeOffset);
                 if (At("TANG"u8)) Attribute("TANG"u8, 16);
                 if (At("SKIN"u8)) Attribute("SKIN"u8, _index.Version >= 1400 ? 16 : 8, 8);
@@ -78,7 +100,14 @@ public sealed partial class ModelDocument
                     int layers = Int(cursor + 4);
                     if ((uint)layers > 32) throw Unsupported();
                     CopyTo(cursor + 8);
-                    for (int i = 0; i < layers; i++) Attribute("UVBS"u8, 8);
+                    if (layers > 0)
+                    {
+                        CopyTo(record + old.UVOffset - 4);
+                        writer.Write(mesh.UV.Length);
+                        cursor += 4 + old.UV.Length * 8;
+                        UV();
+                    }
+                    for (int i = 1; i < layers; i++) Attribute("UVBS"u8, 8);
                 }
                 if (cursor != limit) throw Unsupported();
                 Patch(target, (int)output.Position - target);

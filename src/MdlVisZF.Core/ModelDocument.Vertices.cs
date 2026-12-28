@@ -73,6 +73,7 @@ public sealed partial class ModelDocument
         var offset = Offset(mesh);
         int n = keep.Length + (paste?.Selected.Length ?? 0);
         int[] rows = new int[n];
+        Vector2[] uv = mesh.UV.IsEmpty ? [] : new Vector2[n];
         Vector3[] positions = new Vector3[n];
         int[] counts = new int[mesh.PrimitiveCounts.Length];
         var faces = new List<ushort>();
@@ -84,6 +85,7 @@ public sealed partial class ModelDocument
             Array.Fill(map, -1);
             foreach (int key in keys)
             {
+                if (uv.Length > 0) uv[cursor] = source.UV.Span[key];
                 rows[cursor] = source.Rows?[key] ?? key;
                 positions[cursor] = source.Positions.Span[key] + shift;
                 if (!Finite(positions[cursor] + offset)) throw new InvalidOperationException("Position out of range.");
@@ -125,10 +127,10 @@ public sealed partial class ModelDocument
                 second += counts[g] - len;
             }
         }
-        StoreTopology(id, rows, positions, counts, faces);
+        StoreTopology(id, rows, positions, counts, faces, uv);
     }
 
-    private void StoreTopology(int id, int[] rows, Vector3[] positions, int[] counts, List<ushort> faces)
+    private void StoreTopology(int id, int[] rows, Vector3[] positions, int[] counts, List<ushort> faces, Vector2[] uv)
     {
         var mesh = Meshes[id];
         int n = rows.Length;
@@ -137,7 +139,6 @@ public sealed partial class ModelDocument
             throw new InvalidOperationException("Triangle limit reached.");
         if (positions.Any(p => !Finite(p + offset))) throw new InvalidOperationException("Position out of range.");
         var original = Original[id];
-        Vector2[] uv = original.UV.IsEmpty ? [] : rows.Select(i => original.UV.Span[i]).ToArray();
         byte[] bindings = original.Groups.Length == original.Positions.Length ?
             rows.Select(i => original.Groups[i]).ToArray() : [];
         ushort[] skin = [];
