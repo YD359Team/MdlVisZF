@@ -27,6 +27,31 @@ try {
     await Promise.all([loaded(), page.goto(url, { timeout: 90000 })]);
     await page.waitForSelector("#status", { state: "detached", timeout: 60000 });
     console.log("Demo loaded on startup");
+    const oneMesh = () => page.waitForEvent("console", {
+        predicate: m => m.text().includes("Loaded 1 geosets"), timeout: 15000
+    });
+    await Promise.all([oneMesh(), click(/^New cube$/)]);
+    await checkSolid();
+    await click(/^Bones$/);
+    await click(/^Play$/);
+    await click(/^Pause$/);
+    await click(/^Stand.*$/);
+    await page.getByRole("button",{name:/Stand Spin/}).waitFor({ state:"attached",timeout:5000 });
+    await click(/^Rest$/);
+    const [cubeFile] = await Promise.all([
+        page.waitForEvent("download", {timeout:15000}), click(/Export MDX copy/)
+    ]);
+    const cube = await readFile(await cubeFile.path());
+    if (!["MDLX","SEQS","BONE","PIVT","KGTR","KGRT"].every(tag => cube.includes(tag)))
+        throw new Error("Missing cube animation data");
+    const [reopen] = await Promise.all([
+        page.waitForEvent("filechooser", {timeout:15000}), click(/Open MDX/)
+    ]);
+    await Promise.all([oneMesh(), reopen.setFiles({
+        name: "Cube.mdx", mimeType: "application/octet-stream", buffer: cube
+    })]);
+    await checkSolid();
+    console.log("Verified cube creation, playback controls, export and reopen");
     const [picker] = await Promise.all([
         page.waitForEvent("filechooser", { timeout: 15000 }),
         click(/Open MDX/)

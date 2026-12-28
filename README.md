@@ -21,9 +21,25 @@ Each build includes GeometryDemo.mdx. See [Build and run](docs/platforms.md) for
 | macOS 15+ (Intel and Apple Silicon, experimental) | Unpack the inner archive and open MdlVisZF.app |
 | Browser (WebAssembly) | Serve the extracted files over HTTP and open index.html |
 
+## Start with a moving cube
+
+Choose **New cube** on any platform. The editor generates a Classic MDX 800 with
+a UV-mapped mesh, two bones and two example clips. Toggle **Bones**, press
+**Play**, then select **Stand Spin** under **Outliner → Animations** and press
+**Play** again. **Rest** returns to the original pose. **+40 ms** steps forward.
+Export a copy immediately or select the cube and move the geoset first.
+Playback never bakes the current pose into the exported mesh.
+
+See the [development roadmap](docs/roadmap.md) for editing plans and limitations.
+
 ## Inspect an MDX file
 
 On desktop open **Game files** beside Outliner to choose Classic and/or Reforged folders. The editor remembers both, reads local MPQ/CASC resources in the background and still works without either game. Choosing a folder opens **Models**. Filter by name, path or unit rawcode (e.g. `hfoo`), then press Enter or double-click a row. Classic, Reforged SD and HD entries open directly from local archives. [Search order and setup](docs/packs.md#desktop-installation-folders).
+
+Single-click a catalog result to orbit and play it in a separate preview.
+**Variant** switches between matching game-relative paths. **Favorite** saves
+a bookmark. Cycle **Library → Favorites → Recent** to filter. Search also
+matches available unit names and inferred categories such as Heroes or Doodads.
 
 Choose **Open MDX** and select a binary model. The inspector shows the raw format version,
 the number of top-level chunks and their payload offsets and sizes in **Chunks**. Use Previous and Next
@@ -82,14 +98,14 @@ BLP1 (paletted or single-scan four-channel JPEG) or DXT1/3/5 DDS on all geosets 
 to 32 MiB, 4096 per side and 4 megapixels, with 64 MiB decoded per document.
 This preview uses UV0, the first layer and slot zero, nearest filtering and alpha
 cutout. For Classic team-color bases the next layer's ordinary bitmap takes
-priority. Team-color blending is still pending. It does not resolve game archives directly, animated materials or PBR.
+priority. Team-color blending is still pending. Animated materials and PBR are pending.
 The demo includes synthetic BLPs in private ZFTX chunks for offline testing.
 Cycle **View: Textured → Solid → Wire**. Missing images or UVs use flat shading
 with a camera-relative light. Excessive overdraw falls back to wireframe. Reload to discard image overrides. Export never
 writes preview overrides or changes texture paths.
 
 The preview reads static triangle lists in GEOS for versions 800, 900, 1000 and 1100.
-It skips normals and skin weights. The orthographic grid is centered on the
+It uses Classic matrix groups and four-weight HD SKIN records for playback. The orthographic grid is centered on the
 document geometry. Colors distinguish successive geosets. The preview is limited
 to 4096 geosets, one million positions and three million indices per file.
 Files beyond these limits or with unsupported geometry remain available in index mode.
@@ -97,7 +113,7 @@ Only synthetic files have been tested so far.
 
 The inspector checks the MDLX signature, chunk boundaries and a single four-byte VERS.
 It accepts unknown version numbers and repeated opaque chunks. A successful scan says
-nothing about the validity of geometry, animation or materials. Shaded rendering, MDL text import,
+nothing about the validity of geometry, animation or materials. MDL text import,
 topology editing and animation editing are pending.
 
 ## Checks

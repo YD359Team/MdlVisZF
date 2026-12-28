@@ -66,7 +66,7 @@ internal static class GeometryChecks
         }
     }
 
-    private static byte[] Fixture(uint version, bool teamBase = false)
+    private static byte[] Fixture(uint version, bool teamBase = false, bool skin = false)
     {
         using var stream = new MemoryStream();
         using var w = new BinaryWriter(stream, Encoding.UTF8, true);
@@ -115,6 +115,11 @@ internal static class GeometryChecks
                 w.Write(new byte[80]);
             }
             w.Write(new byte[32]);
+            if (skin)
+            {
+                Header("SKIN", 48);
+                for (int i = 0; i < 6; i++) w.Write(new byte[] { 1, 2, 0, 0, 85, 170, 0, 0 });
+            }
             Header("UVAS", 1);
             Header("UVBS", 6);
             foreach (float value in new float[] { 0, .5f, .5f, .5f, 1, .5f, .5f, .5f, .5f, 0, .5f, 1 })
@@ -234,6 +239,14 @@ internal static class GeometryChecks
 
     public static void Run(string? output)
     {
+        var skinned = Parse(Fixture(1100, skin: true))[0];
+        var pose = new Dictionary<int, Matrix4x4>
+        {
+            [1] = Matrix4x4.CreateTranslation(3, 0, 0),
+            [2] = Matrix4x4.CreateTranslation(0, 3, 0)
+        };
+        if (skinned.Deform(0, Vector3.Zero, pose) != new Vector3(1, 2, 0))
+            throw new Exception("HD skin did not override Classic groups.");
         TextureChecks();
         PackChecks.Run(Fixture(800));
         using var classic = new MemoryStream(Fixture(800, teamBase: true));

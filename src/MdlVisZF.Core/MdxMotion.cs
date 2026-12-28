@@ -173,6 +173,7 @@ public sealed class MdxMotion
             }
         }
         var done = new HashSet<int>();
+        var depth = new Dictionary<int, int>();
         foreach (var node in nodes.Values)
         {
             if (done.Contains(node.Id)) continue;
@@ -186,6 +187,9 @@ public sealed class MdxMotion
             }
             while (chain.TryPop(out var part))
             {
+                int level = depth.GetValueOrDefault(part.Parent) + 1;
+                if (level > 256) throw new InvalidDataException("Skeleton hierarchy exceeds 256 levels.");
+                depth.Add(part.Id, level);
                 motion._nodes.Add(part with { Pivot = part.Id < pivots.Count ? pivots[part.Id] : default });
                 done.Add(part.Id);
             }

@@ -43,7 +43,7 @@ internal sealed partial class InspectorForm
         host.DockTo(preview, DockPosition.Tabbed, viewport);
         _returnView = () => { _preview.Pause(); host.Show(viewport); };
         Closed += (_, _) => _preview.Pause();
-        back.Click += (_, _) => _returnView();
+        back.Click += (_, _) => _returnView?.Invoke();
         _favorite.Click += (_, _) =>
         {
             if (_games.SelectedItem is not GameModel model) return;
@@ -56,6 +56,7 @@ internal sealed partial class InspectorForm
         {
             if (_games.SelectedItem is not GameModel item || _catalog == null) return;
             var variants = _catalog.Variants(item);
+            if (variants.Length == 0) return;
             var next = variants[(Array.IndexOf(variants, item) + 1) % variants.Length];
             if (!_rowsShown.Contains(next))
             {
@@ -75,7 +76,11 @@ internal sealed partial class InspectorForm
             var model = _games.SelectedItem as GameModel;
             _favorite.IsEnabled = model != null;
             _variant.IsEnabled = model != null && _catalog?.Variants(model).Length > 1;
-            if (model == null) return;
+            if (model == null)
+            {
+                _previewInfo.Text = "Select a model in Models to preview it here.";
+                return;
+            }
             _favorite.Text = _shelf.Favorites.Contains(model.Key) ? "Unfavorite" : "Favorite";
             _view.Pause();
             host.Show(preview);

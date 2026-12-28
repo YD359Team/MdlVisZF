@@ -100,3 +100,17 @@ enter the local history (32 unique entries). Metadata uses available faction
 UnitStrings files. Race and category are path hints. Rapidly change selections
 and verify the last item wins even during a texture read. Check the preview on
 actual installations manually, including non-English strings.
+
+## Motion and creation
+
+The cube provides a first action even without an installation. Show motion
+controls only when the file contains animation data or a parsing warning.
+The Outliner gives direct access to clips and the skeleton. Preserve zoom,
+camera and mesh selection during playback. Rest clears the sampled pose.
+Selecting a clip starts at its first frame and waits for Play.
+
+Manual check: play Stand, pause and step. Display bones, then choose Stand Spin.
+The root stays still in the second clip. Return to rest and verify the same
+geometry after export and reopen. Check both the editor and the independent
+desktop asset preview. Native interaction and actual game animations still
+require hands-on validation.

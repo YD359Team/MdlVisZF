@@ -1,24 +1,43 @@
-# From MDLvis to MdlVisZF
+# Model editing roadmap
 
-## Initial review of rel1.40
+Each stage should leave a usable workflow and an exported file that can be
+opened again. Keep the desktop game library optional. Shared document tools
+must also work in the browser.
 
-| Location | Observation | Design response |
-| --- | --- | --- |
-| mdlwork.pas 8106, 10314–10326 | MDL and MDX writers emit version 800. | Keep the source version. Require an explicit conversion with a loss report for a downgrade. |
-| mdlwork.pas 10321–10326 | The MDX writer truncates its target before writing the model. | Write to a sibling temporary file, flush, reopen and validate before replacement. Test interrupted writes. |
-| frmmain.pas 1100–1102, 1330–1337, 1560–1564 | Form code resets multiple undo structures, updates buttons and restores coordinates. | Give each document one command history and a saved revision. Group a drag into one command. |
-| mdlwork.pas 272 | A packing buffer has a fixed upper index of 20000. | Check actual ranges and use bounded buffers. The declaration alone does not establish a crash. |
+## 1. Find and compare assets
 
-These are static observations. The original executable has not been tested.
+Current desktop builds preview the selected result on demand, resolve game
+textures, compare same-path variants and keep local favorites and history.
+Next add a virtual thumbnail grid with a bounded cache and explicit filters
+for source, faction and type. Validate localized names and missing CASC entries
+on real installations before promising complete coverage.
 
-## Milestones
+## 2. Understand motion
 
-Follow the [interaction design guide](interaction.md) when evaluating editor workflows.
+Current builds read BONE and HELP parents, pivots, sequences, global durations
+and translation, rotation and scale tracks. Preview uses Classic groups up to
+32 influences or four HD weights. The skeleton overlay and motion controls
+work in the editor and desktop asset preview. Motion data is read-only.
+Missing node types, inheritance flags, billboard behavior, animated visibility,
+material tracks, effects and exact in-game spline behavior require more work.
+Compare against reference captures before relying on animation fidelity.
 
-1. **0.1.0 inspector**. Index MDX blocks and show diagnostics. Static GEOS wireframes, picking, camera navigation and docked inspection of geosets, materials and textures are available. Next decode MODL and SEQS and test real Classic and Reforged files locally.
-2. **Editing**. Document history, geoset translations and VRTX copy export are available. Next add vertex and face selection, rotation, scaling and bounds updates. Validate references before saving. Preserve unknown block payloads byte for byte or block the write.
-3. **Formats**. Add MDL parsing and version-specific readers for skin weights, tangents, materials and bind poses. Track import, display, editing and export separately per version. Check repeated TEXS chunks and duplicate names.
-4. **Animation and UVs**. Compare workflows with objedut.pas, unTex.pas and mdlDraw.pas. Use Blender as a reference for selection and transforms. Evaluate shortcuts against animation and UV editing tasks.
-5. **C# extensions**. The prototype accepts a trusted analyzer DLL receiving a read-only chunk index. Extend the contract to typed model data. Keep UI types out of the contract. Route edits through the same command history as built-in tools. Loading a DLL executes code with the user's permissions.
+Next add a draggable timeline, previous/next key, loop range, bone picking
+and a weight overlay. Keep rest pose, posed preview and saved data separate.
+Allow key editing only after undo and byte preservation tests cover tracks.
 
-Format references for future verification include [war3-model](https://classic.yarnpkg.com/en/package/war3-model) and the [MDX layout notes](https://github.com/Lyraedan/openwarcraft3/blob/main/games/warcraft-3/docs/file-formats/mdx.md).
+## 3. Create and change geometry
+
+New cube is an editable starter, with a basic rig to demonstrate motion.
+Existing geoset translation supports undo, redo and copy export. Next add
+static primitives, vertex/edge/face selection and constrained transforms with
+a pivot and numeric entry. Update extents, normals and skin bindings when
+geometry changes. Add UV editing and material assignment before topology
+tools such as extrude, merge and split. Validate exports in an independent
+reader and in game. Preserve unknown chunks and warn before lossy changes.
+
+## 4. Author rigs and animation
+
+Add bone creation and safe reparenting, weight painting with normalization,
+then key insertion, retiming and curves. Provide a Warcraft-specific export
+report for missing textures, unsupported tracks, invalid weights and bounds.
