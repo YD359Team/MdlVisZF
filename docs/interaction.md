@@ -177,3 +177,24 @@ Deleting vertices removes incident triangles. Only complete triangles are copied
 Undo restores boundary faces, while paste creates independent geometry. Empty
 geosets keep their IDs. Try these operations manually on local game models
 before relying on the output in game.
+
+## Interactive transforms
+
+Choose a geoset or select vertices. Properties offers Grab, Rotate and Scale.
+Drag the colored arrow, ring or square to apply the tool on one model axis.
+The handles have a screen-space size to stay usable at different zoom levels.
+A handle pointing directly into the screen may be hidden. Use its axis key.
+
+With the viewport focused, press G, R or S and move the pointer. The default
+move plane and rotation axis follow the camera. Scale is uniform. X, Y and Z
+constrain the operation to one model axis. Press the same key to release it.
+Enter an exact distance after choosing a move axis, degrees for rotation or a
+factor for scale. Enter or left click confirms. Esc or right click cancels.
+Changing focus also cancels a preview. Handle drags confirm on release.
+
+Use the center of the selection bounds for a stable pivot across duplicated
+seams. Always sample from rest geometry, so a displayed pose is never baked.
+A committed transform is a single undo entry. Check G X 3, R Z 90 and S Z 2
+on a cube and a subset. Repeat with zoom, orbit and pan. Verify that changing
+focus while previewing leaves the export unchanged. Compare normals and
+bounds independently in game before using an edited model.

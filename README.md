@@ -86,6 +86,18 @@ The counter shows MDX vertex records, including UV and normal splits.
   Pasting a partial cut cannot recreate triangles crossing the selection boundary. Use Undo for that.
 - Shortcuts apply in the viewport. Ctrl+Z undoes and Ctrl+Y redoes. History is memory bounded.
 
+### Transform a geoset or selected vertices
+
+Choose **Grab G**, **Rotate R** or **Scale S** in Properties, then drag an arrow,
+ring or square. Red, green and blue correspond to X, Y and Z. Release to apply.
+The pivot is the center of the selected bounds in the rest pose.
+
+With the viewport focused, press **G**, **R** or **S** and move the mouse.
+Press **X**, **Y** or **Z** to lock a model axis. Repeat to unlock. Enter or
+left-click applies once. Esc, right-click or changing focus cancels the preview.
+Try **G X 3 Enter**, **R Z 90 Enter** or **S Z 2 Enter**. Rotation uses degrees
+and scale uses a factor. Use Backspace to correct a number.
+
 ### Move a geoset and export a copy
 
 Select G0, enter 0.25 in X and click **Move**. Values are relative to the current

@@ -256,6 +256,39 @@ try {
     await click(/^Undo$/);
     if (!(await transform()).equals(baseline)) throw new Error("Transform undo mismatch");
     console.log("Verified keyboard transforms, axis constraints, Escape and undo");
+    // Locate the blue Z shaft by its rendered pixels, independent of dock widths.
+    await click(/^Object$/);
+    await click(/Grab G/);
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const gizmoShot = await page.screenshot();
+    const handle = await page.evaluate(async base64 => {
+        const bitmap = await createImageBitmap(await (await fetch("data:image/png;base64," + base64)).blob());
+        const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
+        ctx.drawImage(bitmap, 0, 0);
+        const pixels = ctx.getImageData(0,0,bitmap.width,bitmap.height).data;
+        let longest = 0, result;
+        for (let x = 20; x < bitmap.width * .67; x++) {
+            let streak = 0;
+            for (let y = 160; y < bitmap.height - 60; y++) {
+                const i = (y*bitmap.width+x)*4;
+                streak = pixels[i+2]>170 && pixels[i+2]-pixels[i]>95 &&
+                    pixels[i+2]-pixels[i+1]>45 ? streak + 1 : 0;
+                if (streak > longest) { longest = streak; result = {x, y:y-Math.floor(streak/2), longest}; }
+            }
+        }
+        return result;
+    },gizmoShot.toString("base64"));
+    if (!handle || handle.longest < 20) throw new Error("Missing Z handle " + JSON.stringify(handle));
+    await page.mouse.move(handle.x,handle.y);
+    await page.mouse.down();
+    await page.mouse.move(handle.x,handle.y-36,{steps:6});
+    await page.mouse.up();
+    const dragged = await transform();
+    if (!(dragged.readFloatLE(pos+8) > 0) || dragged.readFloatLE(pos)!==baseline.readFloatLE(pos))
+        throw new Error("Gizmo axis drag failed");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(baseline)) throw new Error("Drag must be one undo step");
+    console.log("Verified object Z gizmo drag, export and undo");
     if (errors.length || writes.length) throw new Error(JSON.stringify({errors, writes}));
     console.log("Demo restored at " + url);
 } catch (error) {

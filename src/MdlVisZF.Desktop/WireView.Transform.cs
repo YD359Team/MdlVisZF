@@ -57,9 +57,11 @@ internal sealed partial class WireView
     {
         if (!CanEdit || _drag.HasValue || Pixels <= 0) return;
         ChooseOperation(operation);
+        var document = _edits!;
         int id = 0;
-        while (!ReferenceEquals(_edits!.Meshes[id], _selection)) id++;
-        _edit = _edits.BeginTransform(id, VertexMode ? Vertices : null);
+        while (id < document.Meshes.Count && !ReferenceEquals(document.Meshes[id], _selection)) id++;
+        if (id == document.Meshes.Count) return;
+        _edit = document.BeginTransform(id, VertexMode ? Vertices : null);
         _center = CenterOf(_edit.Pivot);
         _start = _cursor;
         _number = "";
@@ -109,9 +111,7 @@ internal sealed partial class WireView
         {
             if (!typed)
             {
-                float sign = Vector3.TransformNormal(axis, CameraRotation).Y < 0 ? -1 : 1;
-                value = a.Length() < 5 || b.Length() < 1 ? delta.X :
-                    sign * MathF.Atan2(a.X*b.Y - a.Y*b.X, Vector2.Dot(a,b)) * (180 / MathF.PI);
+                value = RotationDegrees(a, b, delta, axis);
             }
             rotation = Quaternion.CreateFromAxisAngle(axis, value * (MathF.PI / 180));
             label = $"{value:G5}°";
@@ -129,6 +129,25 @@ internal sealed partial class WireView
         TransformStatus?.Invoke(_valid
             ? $"{_operation}{constraint}   {label}   ·   X Y Z   ·   Enter applies   ·   Esc cancels"
             : "Position out of range · Esc cancels");
+    }
+
+    private float RotationDegrees(Vector2 a, Vector2 b, Vector2 delta, Vector3 axis)
+    {
+        static float Cross(Vector2 u, Vector2 v) => u.X*v.Y - u.Y*v.X;
+        if (a.Length() < 5 || b.Length() < 1) return delta.X;
+        float sign = Vector3.TransformNormal(axis, CameraRotation).Y < 0 ? -1 : 1;
+        if (_fromHandle)
+        {
+            // Recover the polar angles in the ring plane, even when it projects
+            // as a narrow ellipse. Edge-on rings have no invertible projection.
+            var u = ScreenVector(Axis((_axis+1)%3));
+            var v = ScreenVector(Axis((_axis+2)%3));
+            if (Math.Abs(Cross(u,v)) < .05f) return delta.X - delta.Y;
+            a = new(Cross(a,v), Cross(u,a));
+            b = new(Cross(b,v), Cross(u,b));
+            sign = 1;
+        }
+        return sign * MathF.Atan2(Cross(a,b), Vector2.Dot(a,b)) * (180 / MathF.PI);
     }
 
     private void FinishTransform(bool apply)

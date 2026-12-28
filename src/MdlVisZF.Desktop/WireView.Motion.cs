@@ -133,6 +133,7 @@ internal sealed partial class WireView
     {
         foreach (var (mesh, points, _, _) in _meshes)
         {
+            if (_edit != null && !ReferenceEquals(mesh, _selection)) continue;
             var offset = _edits?.Offset(mesh) ?? Vector3.Zero;
             var source = _edit != null && _valid && ReferenceEquals(mesh, _selection)
                 ? _edit.Positions.Span : mesh.Positions.Span;
