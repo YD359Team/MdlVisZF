@@ -99,10 +99,10 @@ internal sealed partial class WireView
         _clip.Text = _clip.IsEnabled ? motion!.Clips[0].Name + "  ›" : "No clips";
     }
 
-    public void SelectClip(int index)
+    public void SelectClip(int index, bool play = false)
     {
         if (Motion == null || index < 0 || index >= Motion.Clips.Count) return;
-        bool resume = _clock.IsRunning;
+        bool resume = play || _clock.IsRunning;
         Pause();
         _sequence = index;
         SyncClip(reload: false);

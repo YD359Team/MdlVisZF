@@ -286,6 +286,34 @@ internal static class GeometryChecks
         var wide = Parse(Fixture(1800, skin: true))[0];
         if (wide.Deform(0, Vector3.Zero, pose) != new Vector3(1, 2, 0) || wide.UV.Length != 6)
             throw new Exception("Wide bone IDs or UV offset lost.");
+        foreach (uint revision in new uint[] { 800, 1100, 1800 })
+        {
+            byte[] data = [.. Fixture(revision, skin: revision > 800), .. "ZZZZ"u8, 1,0,0,0,42];
+            var doc = new ModelDocument(new MemoryStream(data));
+            var source = doc.Meshes[0];
+            doc.CopyVertices(0, [0,1,4]);
+            doc.DeleteVertices(0, [4]);
+            var deleted = Parse(doc.ExportGeometry());
+            if (deleted[0].Positions.Length != 5 || deleted[0].Indices.Length != 12 ||
+                deleted[0].UV.Span[4] != source.UV.Span[5]) throw new Exception("Delete failed.");
+            int[] pasted = doc.PasteVertices(0);
+            doc.MoveVertices(0, pasted, Vector3.UnitZ);
+            var exported = doc.ExportGeometry();
+            var mesh = Parse(exported)[0];
+            if (mesh.Positions.Length != 8 || mesh.Indices.Length != 15 || mesh.UV.Span[7] != source.UV.Span[4] ||
+                mesh.Positions.Span[7] != source.Positions.Span[4] + Vector3.UnitZ ||
+                mesh.Deform(7, default, pose) != source.Deform(4, default, pose) || exported[^1] != 42)
+                throw new Exception("Paste, attributes or move failed.");
+            doc.Undo(); doc.Undo(); doc.Undo();
+            if (doc.HasEdits || !doc.ExportGeometry().SequenceEqual(data)) throw new Exception("Topology undo failed.");
+            doc.Redo(); doc.Redo(); doc.Redo();
+            if (!doc.ExportGeometry().SequenceEqual(exported)) throw new Exception("Topology redo failed.");
+            doc.DeleteVertices(0, Enumerable.Range(0,8), cut: true);
+            if (Parse(doc.ExportGeometry())[0].Positions.Length != 0) throw new Exception("Cut failed.");
+            doc.PasteVertices(0);
+            if (!doc.ExportGeometry().SequenceEqual(exported)) throw new Exception("Cut and paste failed.");
+        }
+        Console.WriteLine("Vertex cut, copy, paste, delete, move, history and MDX roundtrip passed.");
         TextureChecks();
         PackChecks.Run(Fixture(800));
         using var classic = new MemoryStream(Fixture(800, teamBase: true));

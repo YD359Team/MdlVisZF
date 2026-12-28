@@ -4,18 +4,23 @@ using System.Numerics;
 namespace MdlVisZF.Core;
 
 /// <summary>Original positions and binary layout stay immutable throughout an editing session.</summary>
-public sealed class ModelDocument
+public sealed partial class ModelDocument
 {
     public const int MaxEditBytes = 64 * 1024 * 1024;
     private readonly byte[] _source;
-    private readonly record struct Move(int Id, Vector3 Before, Vector3 After);
-    private readonly Stack<Move> _undo = new();
-    private readonly Stack<Move> _redo = new();
-    private readonly Dictionary<Geoset, Vector3> _offsets = new(ReferenceEqualityComparer.Instance);
+    private readonly record struct State(Geoset Mesh, Vector3 Offset);
+    private sealed record Change(int Id, State Before, State After, long Cost);
+    private readonly LinkedList<Change> _undo = new();
+    private readonly Stack<Change> _redo = new();
+    private readonly Geoset[] _current;
+    private readonly MdxIndex _index;
+    private long _cost;
+    public IReadOnlyList<Geoset> Original { get; }
     public IReadOnlyList<Geoset> Meshes { get; }
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
-    public bool HasEdits => _offsets.Count > 0;
+    private readonly Dictionary<Geoset, Vector3> _offsets = new(ReferenceEqualityComparer.Instance);
+    public bool HasEdits => _offsets.Count > 0 || _current.Where((mesh,i) => !ReferenceEquals(mesh, Original[i])).Any();
 
     public ModelDocument(Stream stream)
     {
@@ -24,7 +29,10 @@ public sealed class ModelDocument
         _source = new byte[checked((int)stream.Length)];
         stream.ReadExactly(_source);
         using var snapshot = new MemoryStream(_source, false);
-        Meshes = MdxGeometry.Read(snapshot, MdxIndex.Read(snapshot));
+        _index = MdxIndex.Read(snapshot);
+        Original = MdxGeometry.Read(snapshot, _index);
+        _current = Original.ToArray();
+        Meshes = Array.AsReadOnly(_current);
     }
 
     public Vector3 Offset(Geoset mesh) => _offsets.GetValueOrDefault(mesh);
@@ -41,52 +49,56 @@ public sealed class ModelDocument
         if (after == before || mesh.Positions.IsEmpty) return false;
         foreach (var p in mesh.Positions.Span)
             if (!Finite(p + after)) throw new ArgumentOutOfRangeException(nameof(delta));
-        _undo.Push(new(id, before, after));
-        _redo.Clear();
-        Set(id, after);
+        Commit(id, mesh, after);
         return true;
     }
 
-    private void Set(int id, Vector3 value)
+    private void Commit(int id, Geoset mesh, Vector3 offset)
     {
-        if (value == Vector3.Zero) _offsets.Remove(Meshes[id]);
-        else _offsets[Meshes[id]] = value;
+        var old = Meshes[id];
+        long cost = ReferenceEquals(old, mesh) ? 128 :
+            128 + (long)(old.Positions.Length + mesh.Positions.Length) * 48 +
+            (old.Indices.Length + mesh.Indices.Length) * 2L + mesh.PrimitiveCounts.Length * 4L;
+        _undo.AddLast(new Change(id, new(old, Offset(old)), new(mesh, offset), cost));
+        _cost += cost;
+        while (_cost > MaxEditBytes && _undo.Count > 1)
+        {
+            _cost -= _undo.First!.Value.Cost;
+            _undo.RemoveFirst();
+        }
+        _redo.Clear();
+        Set(id, new(mesh, offset));
+    }
+
+    private void Set(int id, State value)
+    {
+        _offsets.Remove(_current[id]);
+        _current[id] = value.Mesh;
+        if (value.Offset != Vector3.Zero) _offsets[value.Mesh] = value.Offset;
     }
 
     public int? Undo()
     {
-        if (!_undo.TryPop(out var move)) return null;
-        Set(move.Id, move.Before);
-        _redo.Push(move);
-        return move.Id;
+        if (_undo.Last?.Value is not { } change) return null;
+        _undo.RemoveLast();
+        _cost -= change.Cost;
+        Set(change.Id, change.Before);
+        _redo.Push(change);
+        return change.Id;
     }
 
     public int? Redo()
     {
-        if (!_redo.TryPop(out var move)) return null;
-        Set(move.Id, move.After);
-        _undo.Push(move);
-        return move.Id;
+        if (!_redo.TryPop(out var change)) return null;
+        Set(change.Id, change.After);
+        _undo.AddLast(change);
+        _cost += change.Cost;
+        return change.Id;
     }
 
-    /// <summary>Patch VRTX coordinates only. Skeleton, animation, bounds and other blocks are untouched.</summary>
     public byte[] ExportGeometry()
     {
-        byte[] copy = (byte[])_source.Clone();
-        foreach (var (mesh, offset) in _offsets)
-        {
-            int start = checked((int)mesh.PositionOffset);
-            foreach (var vertex in mesh.Positions.Span)
-            {
-                for (int axis = 0; axis < 3; axis++)
-                {
-                    if (offset[axis] != 0)
-                        BinaryPrimitives.WriteSingleLittleEndian(copy.AsSpan(start), vertex[axis] + offset[axis]);
-                    start += 4;
-                }
-            }
-        }
-
+        byte[] copy = Rebuild();
         using var check = new MemoryStream(copy, false);
         var meshes = MdxGeometry.Read(check, MdxIndex.Read(check));
         if (meshes.Count != Meshes.Count) throw new InvalidDataException("Geoset count changed.");
@@ -95,6 +107,7 @@ public sealed class ModelDocument
             var offset = Offset(Meshes[i]);
             var actual = meshes[i].Positions.Span;
             var original = Meshes[i].Positions.Span;
+            if (!meshes[i].Indices.Span.SequenceEqual(Meshes[i].Indices.Span)) throw new InvalidDataException("Face mismatch.");
             if (actual.Length != original.Length) throw new InvalidDataException("Vertex count changed.");
             for (int j = 0; j < original.Length; j++)
                 if (actual[j] != original[j] + offset)

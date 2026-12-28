@@ -38,6 +38,10 @@ public sealed record Geoset(ReadOnlyMemory<Vector3> Positions, ReadOnlyMemory<us
         return sum / total;
     }
 
+    internal int[]? Rows { get; init; }
+    internal int[] PrimitiveCounts { get; init; } = [];
+    internal int FaceOffset { get; init; }
+    internal int AttributeOffset { get; init; }
     internal long PositionOffset { get; init; }
 }
 
@@ -108,11 +112,15 @@ public static class MdxGeometry
                         throw new InvalidDataException("Only triangle lists are supported.");
                 if (Count("PCNT", 4) != groups)
                     throw new InvalidDataException("Inconsistent primitive group count.");
+                int faceOffset = checked((int)(source.Position - start));
+                int[] counts = new int[groups];
                 long expected = 0;
                 for (int i = 0; i < groups; i++)
                 {
                     uint count = reader.ReadUInt32();
                     if (count % 3 != 0) throw new InvalidDataException("Incomplete triangle.");
+                    if (count > remainingIndices) throw new InvalidDataException("Too many triangle indices.");
+                    counts[i] = (int)count;
                     expected += count;
                 }
                 int length = Count("PVTX", 2, remainingIndices);
@@ -156,6 +164,7 @@ public static class MdxGeometry
                     source.Position -= 4;
                     return actual == tag;
                 }
+                int attributeOffset = checked((int)(source.Position - start));
                 if (Next("TANG")) Skip("TANG", 16);
                 ushort[] skin = [];
                 if (Next("SKIN"))
@@ -179,7 +188,7 @@ public static class MdxGeometry
                             throw new InvalidDataException("Non-finite UV coordinate.");
                     }
                 }
-                meshes.Add(new(positions, indices, material, lod) { PositionOffset = positionOffset, UV = uv, Groups = bindings, Matrices = matrices, Skin = skin });
+                meshes.Add(new(positions, indices, material, lod) { PositionOffset = positionOffset, PrimitiveCounts = counts, FaceOffset = faceOffset, AttributeOffset = attributeOffset, UV = uv, Groups = bindings, Matrices = matrices, Skin = skin });
                 source.Position = limit;
             }
         }

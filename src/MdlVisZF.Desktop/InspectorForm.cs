@@ -173,6 +173,12 @@ internal sealed partial class InspectorForm : Form
         host.Show(outline);
         _showOutline = () => host.Show(outline);
         _tree.SelectionChanged += (_, node) => Inspect(node?.Content as Entry);
+        _tree.NodeInvoked += (_, e) =>
+        {
+            if (e.Node.Content is not Entry { Kind: Kind.Clip } clip) return;
+            e.Handled = true;
+            _view.SelectClip(clip.Id, play: true);
+        };
         _view.Picked += mesh =>
         {
             if (mesh == null) { ClearSelection(); return; }

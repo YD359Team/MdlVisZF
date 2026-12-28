@@ -14,12 +14,18 @@ internal sealed partial class WireView
         Docking = Dock.Bottom, Height = 42, Margin = new(8, 0), Step = 40,
         IsVisible = false, TrackColor = new(64, 77, 90), FillColor = new(104, 221, 204)
     };
-    private readonly ListBox _clips = new()
+    private sealed class ClipList : ListBox
     {
-        ItemHeight = 28, OverflowY = Overflow.Auto, OverflowX = Overflow.Hidden,
+        public bool OnRow(Point point) => !IsOverScrollBar(point) && SelectedIndex >= 0 &&
+            (int)Math.Floor((point.Y - GetAbsolutePosition().Y - Padding.Top + ScrollY) / ItemHeight) == SelectedIndex;
+    }
+
+    private readonly ClipList _clips = new()
+    {
+        ItemHeight = 24, OverflowY = Overflow.Auto, OverflowX = Overflow.Hidden,
         ItemTemplate = item => new Label
         {
-            Text = ((MotionClip)item).Name, Padding = new(8, 0),
+            Height = 24, Margin = new(0), Text = ((MotionClip)item).Name, Padding = new(8, 0),
             HorizontalContentAlign = HorizontalContentAlignment.Left,
             VerticalContentAlign = VerticalContentAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis
@@ -49,6 +55,12 @@ internal sealed partial class WireView
         _clips.SelectionChanged += (_, _) =>
         {
             if (!_sync && _clips.SelectedIndex >= 0) SelectClip(_clips.SelectedIndex);
+        };
+        _clips.DoubleClick += (_, e) =>
+        {
+            if (!_clips.OnRow(e.Location)) return;
+            e.Handled = true;
+            SelectClip(_clips.SelectedIndex, play: true);
         };
         _timeline.ValueChanged += (_, _) =>
         {
