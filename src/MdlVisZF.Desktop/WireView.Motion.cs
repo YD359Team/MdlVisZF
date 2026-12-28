@@ -91,6 +91,8 @@ internal sealed partial class WireView
         _position = -1;
         _sequence = 0;
         _overlay = false;
+        _weightBone = null;
+        _jointHits.Clear();
         _bones.Text = "Bones";
         _bones.IsEnabled = motion?.Nodes.Count > 0;
         _bar.IsVisible = error != null || _bones.IsEnabled || motion?.Clips.Count > 0;
@@ -151,10 +153,51 @@ internal sealed partial class WireView
         InvalidateVisual();
     }
 
+    public event Action<int>? JointPicked;
+    private readonly Dictionary<int, Point> _jointHits = [];
+    private int? _weightBone;
+
+    public void ShowWeights(int? id)
+    {
+        _weightBone = id;
+        if (id.HasValue)
+        {
+            _overlay = true;
+            _bones.Text = "Hide bones";
+        }
+        InvalidateVisual();
+    }
+
+    private bool PickJoint(Vector2 point)
+    {
+        if (!_overlay || VertexMode || JointPicked == null) return false;
+        int closest = -1;
+        float distance = 81;
+        foreach (var (id, p) in _jointHits)
+        {
+            float d = Vector2.DistanceSquared(point, new Vector2(p.X,p.Y));
+            if (d <= distance) { distance = d; closest = id; }
+        }
+        if (closest < 0) return false;
+        JointPicked.Invoke(closest);
+        return true;
+    }
+
     private void DrawBones(Graphics g, Func<Vector3, Point> project)
     {
+        _jointHits.Clear();
         if (!_overlay || Motion == null || _meshes.Count == 0) return;
-        var points = new Dictionary<int, Point>();
+        if (_weightBone is int bone)
+            foreach (var (mesh, vertices, _, _) in _meshes)
+                for (int i = 0; i < vertices.Length; i++)
+                {
+                    float w = mesh.Weight(i, bone);
+                    if (w <= 0) continue;
+                    var pt = project(vertices[i]);
+                    g.FillRectangle(new Rectangle(pt.X-2,pt.Y-2,4,4),
+                        new Color((byte)(55+200*w), (byte)(162-16*w), (byte)(255-222*w)));
+                }
+        var points = _jointHits;
         foreach (var node in Motion.Nodes)
         {
             Vector3 p = node.Pivot;
@@ -164,6 +207,8 @@ internal sealed partial class WireView
             points[node.Id] = joint;
             Color color = node.Helper ? new(177, 152, 250) : new(255, 202, 82);
             if (points.TryGetValue(node.Parent, out var parent)) g.DrawLine(parent, joint, color, 2);
+            if (node.Id == _weightBone)
+                g.DrawEllipse(new Rectangle(joint.X-7,joint.Y-7,14,14), new Color(102,234,216), 2);
             g.DrawLine(new(joint.X-3, joint.Y), new(joint.X+3, joint.Y), color, 2);
             g.DrawLine(new(joint.X, joint.Y-3), new(joint.X, joint.Y+3), color, 2);
         }

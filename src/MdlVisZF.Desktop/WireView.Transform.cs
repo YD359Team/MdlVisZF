@@ -42,6 +42,7 @@ internal sealed partial class WireView
 
     public void ChooseOperation(Operation operation)
     {
+        Tool = PointerTool.Select;
         _operation = operation;
         Pause();
         if (_pose != null) Seek(-1);

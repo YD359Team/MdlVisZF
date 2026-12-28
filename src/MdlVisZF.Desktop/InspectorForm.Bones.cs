@@ -1,0 +1,79 @@
+using MdlVisZF.Core;
+using ZeppelinForms.Forms.Controls;
+using ZeppelinForms.Forms.Controls.Tree;
+
+namespace MdlVisZF.Desktop;
+
+internal sealed partial class SceneEditor
+{
+    private readonly Dictionary<int, TreeNode> _joints = [];
+    private readonly Button _bindBone = new()
+    {
+        Text = "Bind bone ›", ToolTip = "Replace all weights on this mesh with one bone · Undo restores them"
+    };
+
+    private void SetupBones()
+    {
+        _gizmoTools.Children.Add(_bindBone);
+        _view.JointPicked += id =>
+        {
+            if (!_joints.TryGetValue(id, out var node)) return;
+            _showOutline?.Invoke();
+            node.ExpandAncestors();
+            _tree.SelectedNode = node;
+        };
+        _bindBone.Click += (_, _) =>
+        {
+            if (_document is not { } doc || _activeMesh < 0 || _view.Motion == null) return;
+            int id = _activeMesh;
+            var bones = _view.Motion.Nodes.Where(n => !n.Helper).ToArray();
+            List<MenuItem> options = [];
+            for (int i = 0; i < bones.Length; i++)
+            {
+                var joint = bones[i];
+                var item = new MenuItem { Text = $"#{joint.Id}   {Clean(joint.Name)}" };
+                item.Click += (_, _) =>
+                {
+                    if (_document != doc || _activeMesh != id) return;
+                    try
+                    {
+                        if (doc.BindMesh(id, joint.Id)) RevealMove(id);
+                        _editStatus.Text = $"G{id} · 100% {Clean(joint.Name)} · Ctrl+Z to undo";
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException)
+                    {
+                        _editStatus.Text = ex.Message;
+                    }
+                    _view.Focus();
+                };
+                if (bones.Length <= 18) options.Add(item);
+                else
+                {
+                    if (i % 18 == 0) options.Add(new MenuItem { Text = $"{Clean(joint.Name)} … {Clean(bones[Math.Min(i+17,bones.Length-1)].Name)}" });
+                    options[^1].Items.Add(item);
+                }
+            }
+            Popup(_bindBone, options);
+        };
+    }
+
+    private void InspectWeights(RigNode joint, Action<string> row)
+    {
+        int count = 0, parts = 0;
+        float max = 0;
+        foreach (var mesh in _meshes)
+        {
+            int before = count;
+            for (int i = 0; i < mesh.Positions.Length; i++)
+            {
+                float weight = mesh.Weight(i, joint.Id);
+                if (weight <= 0) continue;
+                count++;
+                max = Math.Max(max, weight);
+            }
+            if (count != before) parts++;
+        }
+        row($"{count:N0} vertices · {parts} geosets · all LODs");
+        if (count > 0) row($"Max {max:P0} · blue to orange");
+    }
+}

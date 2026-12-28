@@ -11,7 +11,7 @@ internal sealed partial class SceneEditor
     private readonly Button _copy = new() { Text = "Copy" };
     private readonly Button _cut = new() { Text = "Cut" };
     private readonly Button _paste = new() { Text = "Paste" };
-    private readonly Button _delete = new() { Text = "Delete" };
+    private readonly Button _delete = new() { Text = "Delete", ToolTip = "Delete selection · Del" };
     private readonly Button _all = new() { Text = "All" };
     private readonly Label _selectedCount = new();
     private readonly StackPanel _vertexBar = new()
@@ -29,15 +29,31 @@ internal sealed partial class SceneEditor
 
     private void SetupVertices()
     {
-        foreach (var (op, title) in new[] { (WireView.Operation.Move, "Grab G"),
+        _gizmoTools.Children.Add(_add);
+        _gizmoTools.Children.Add(_vertexMode);
+        foreach (var (op, title) in new[] { (WireView.Operation.Move, "Move G"),
                      (WireView.Operation.Rotate, "Rotate R"), (WireView.Operation.Scale, "Scale S") })
         {
             var button = new Button { Text = title };
             button.Click += (_, _) => _view.ChooseOperation(op);
-            _view.OperationChanged += current => button.Text = current == op ? "• " + title : title;
-            if (op == WireView.Operation.Move) button.Text = "• " + title;
+            button.ToolTip = "Select tool and drag an axis in the viewport";
+            void Activate(WireView.Operation current) =>
+                button.TextColor = op == current ? new(100, 235, 211) : new(183, 195, 209);
+            _view.OperationChanged += Activate;
+            Activate(WireView.Operation.Move);
             _gizmoTools.Children.Add(button);
         }
+        _delete.Click += (_, _) => DeleteSelection();
+        _gizmoTools.Children.Add(_delete);
+        SetupBones();
+        _tree.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Delete && e.Modifiers == KeyModifiers.None && _delete.IsEnabled)
+            {
+                e.Handled = true;
+                DeleteSelection();
+            }
+        };
         _view.TransformStatus += text => _editStatus.Text = text;
         _view.Transformed += edit =>
         {
@@ -52,7 +68,7 @@ internal sealed partial class SceneEditor
         };
         SetupTopology();
         foreach (var (button, key) in new[] { (_all, Key.A), (_copy, Key.C), (_cut, Key.X),
-                     (_paste, Key.V), (_delete, Key.Delete) })
+                     (_paste, Key.V) })
         {
             button.Click += (_, _) => VertexCommand(key);
             _vertexBar.Children.Add(button);
@@ -63,7 +79,12 @@ internal sealed partial class SceneEditor
         {
             if (_view.AddShortcut(e) || _view.TransformKey(e)) { e.Handled = true; return; }
             bool ctrl = e.Modifiers.HasFlag(KeyModifiers.Control);
-            if (ctrl && e.Key == Key.V && (!_view.VertexMode || ForeignCopy))
+            if (e.Key == Key.Delete && e.Modifiers == KeyModifiers.None)
+            {
+                e.Handled = true;
+                DeleteSelection();
+            }
+            else if (ctrl && e.Key == Key.V && (!_view.VertexMode || ForeignCopy))
             {
                 e.Handled = true;
                 PasteGeometry();
@@ -88,7 +109,7 @@ internal sealed partial class SceneEditor
                 e.Handled = true;
                 History(e.Key == Key.Y || e.Modifiers.HasFlag(KeyModifiers.Shift));
             }
-            else if (_view.VertexMode && (e.Key is Key.Delete or Key.Escape or Key.A or Key.F or Key.M or Key.E ||
+            else if (_view.VertexMode && (e.Key is Key.Escape or Key.A or Key.F or Key.M or Key.E ||
                 (e.Key == Key.D && e.Modifiers.HasFlag(KeyModifiers.Shift)) ||
                 (ctrl && e.Key is Key.C or Key.X or Key.V)))
             {
@@ -98,17 +119,33 @@ internal sealed partial class SceneEditor
         };
     }
 
+    private void DeleteSelection()
+    {
+        if (_document == null || _activeMesh < 0 || !_delete.IsEnabled) return;
+        if (_view.VertexMode) { VertexCommand(Key.Delete); return; }
+        try
+        {
+            int id = _activeMesh;
+            _document.DeleteMesh(id);
+            RebuildScene(-1);
+            _editStatus.Text = $"Deleted G{id} · Ctrl+Z to restore";
+        }
+        catch (InvalidDataException ex) { _editStatus.Text = ex.Message; }
+        _view.Focus();
+    }
+
     private void UpdateVertices()
     {
         _vertexMode.IsEnabled = _document != null && _meshes.Count > 0;
         _vertexMode.Text = _view.VertexMode ? "Object" : "Vertices";
-        _gizmoTools.IsVisible = _document != null && _activeMesh >= 0;
-        _gizmoTools.IsEnabled = !_view.VertexMode || _view.Vertices.Count > 0;
+        _delete.IsEnabled = _document != null && _activeMesh >= 0;
+        _bindBone.IsVisible = !_view.VertexMode && _view.Motion?.Nodes.Any(n => !n.Helper) == true;
+        _bindBone.IsEnabled = _delete.IsEnabled && !_meshes[_activeMesh].Positions.IsEmpty;
         _vertexBar.IsVisible = _view.VertexMode;
         if (!_view.VertexMode) { UpdateTopology(); return; }
         int count = _view.Vertices.Count;
         _all.IsEnabled = _activeMesh >= 0;
-        _copy.IsEnabled = _cut.IsEnabled = _delete.IsEnabled = _move.IsEnabled = count > 0;
+        _copy.IsEnabled = _cut.IsEnabled = _delete.IsEnabled = _move.IsEnabled = count > 0 && _document != null && _activeMesh >= 0;
         _paste.IsEnabled = ForeignCopy || _activeMesh >= 0 && _document?.CanPaste(_activeMesh) == true;
         _selectedCount.Text = _activeMesh < 0 ? "Pick a mesh" :
             $"G{_activeMesh}   ·   {count} / {_meshes[_activeMesh].Positions.Length} selected";
@@ -122,7 +159,7 @@ internal sealed partial class SceneEditor
         int? id = redo ? _document?.Redo() : _document?.Undo();
         if (id == null) return;
         _view.ClearElements();
-        if (_nodesById.Count != _meshes.Count) RebuildScene(id.Value);
+        if (_nodesById.Count != _meshes.Count) RebuildScene(_nodesById.Count > _meshes.Count ? -1 : id.Value);
         else RevealMove(id);
     }
 

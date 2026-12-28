@@ -135,6 +135,7 @@ internal sealed partial class SceneEditor
             _view.CycleTool();
             tool.Text = _view.Tool.ToString();
         };
+        _view.OperationChanged += _ => tool.Text = _view.Tool.ToString();
         var plus = new MenuItem { Text = "Zoom in" };
         var minus = new MenuItem { Text = "Zoom out" };
         plus.Click += (_, _) => _view.Zoom(1);
@@ -145,7 +146,7 @@ internal sealed partial class SceneEditor
         {
             Orientation = Orientation.Horizontal, Spacing = 4, Docking = Dock.Top,
             Padding = new(6, 4), OverflowX = Overflow.Auto,
-            Children = { _add, _vertexMode, tool, reset, _lod, _clear, _mode, _view.GridButton(), _view.ViewButton() }
+            Children = { tool, reset, _lod, _clear, _mode, _view.GridButton(), _view.ViewButton() }
         };
         var actions = _actions = new StackPanel
         {
@@ -173,7 +174,7 @@ internal sealed partial class SceneEditor
             Children = { new StackPanel { Orientation = Orientation.Horizontal, Children = { previous, next } }, _page, _rows }
         };
         var host = new DockHost();
-        var scene = new DockPanel { Children = { navigation, _vertexBar, _view.MotionWorkspace() } };
+        var scene = new DockPanel { Children = { _gizmoTools, navigation, _vertexBar, _view.MotionWorkspace() } };
         var viewport = new DockItem("viewport", "3D View", scene) { CanClose = false };
         var outline = new DockItem("outline", "Outliner", _tree) { CanClose = false };
         SetupEditing(nativePicker, download);
@@ -187,7 +188,7 @@ internal sealed partial class SceneEditor
         StyleToolbar(surface);
         _resource.Margin = new(8, 2);
         _resource.TextTrimming = TextTrimming.CharacterEllipsis;
-        var inspector = new DockPanel { Children = { _gizmoTools, _coordinates, _transform, _topology, surface, _resource, _properties } };
+        var inspector = new DockPanel { Children = { _coordinates, _transform, _topology, surface, _resource, _properties } };
         var properties = new DockItem("properties", "Properties", inspector) { CanClose = false };
         var chunks = new DockItem("chunks", "Chunks", details) { CanClose = false };
         host.DockTo(viewport);

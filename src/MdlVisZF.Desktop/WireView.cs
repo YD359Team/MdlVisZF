@@ -177,6 +177,7 @@ internal sealed partial class WireView : InteractiveControl
         if (e.Button == MouseButton.Left && Tool == PointerTool.Select)
         {
             e.Handled = true;
+            if (!e.Modifiers.HasFlag(KeyModifiers.Shift) && PickJoint(_cursor)) return;
             int axis = e.Modifiers.HasFlag(KeyModifiers.Shift) ? -1 : Gizmo(null, _cursor);
             if (axis >= 0) StartTransform(_operation, axis, true);
             else if (VertexMode && _selection != null) StartBox(e);

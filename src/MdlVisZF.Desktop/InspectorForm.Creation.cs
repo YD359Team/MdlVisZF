@@ -66,9 +66,13 @@ internal sealed partial class SceneEditor
         _nodesById.Clear();
         _filter = null;
         _view.Highlight(null);
+        int lod = _levels.Length == 0 ? -1 : _levels[_level];
+        _levels = _meshes.Where(m => m.LevelOfDetail >= 0 && !m.Positions.IsEmpty)
+            .Select(m => m.LevelOfDetail).Distinct().Order().ToArray();
+        _level = Math.Max(0, Array.IndexOf(_levels, lod));
         PopulateTree();
         RefreshView();
-        if (id < _meshes.Count) RevealMove(id);
+        if ((uint)id < _meshes.Count) RevealMove(id);
         UpdateEditBar();
     }
 }

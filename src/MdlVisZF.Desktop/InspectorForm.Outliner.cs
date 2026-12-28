@@ -34,6 +34,7 @@ internal sealed partial class SceneEditor
     private void PopulateTree()
     {
         if (_assets == null) return;
+        _joints.Clear();
         _tree.BeginUpdate();
         try
         {
@@ -58,7 +59,7 @@ internal sealed partial class SceneEditor
                     var joint = rig.Nodes[i];
                     var node = new TreeNode(new Entry(Kind.Joint, i, Clean(joint.Name)));
                     parents.GetValueOrDefault(joint.Parent, bones).Children.Add(node);
-                    parents[joint.Id] = node;
+                    parents[joint.Id] = _joints[joint.Id] = node;
                 }
                 if (rig.Nodes.Count > 0) _tree.Nodes.Add(bones);
             }
@@ -97,6 +98,7 @@ internal sealed partial class SceneEditor
         _loadTexture.IsVisible = _loadTexture.IsEnabled = target >= 0;
         _resource.IsVisible = entry?.Kind == Kind.Texture || _assets?.Warning != null;
         _view.Highlight(null);
+        _view.ShowWeights(null);
         bool rebuild = _filter != null;
         _filter = null;
         _resource.Text = _assets?.Warning ?? "";
@@ -127,6 +129,8 @@ internal sealed partial class SceneEditor
             else
             {
                 var joint = motion.Nodes[entry.Id];
+                _view.ShowWeights(joint.Id);
+                InspectWeights(joint, Row);
                 Row($"{(joint.Helper ? "Helper" : "Bone")} {joint.Id}   ·   Parent {joint.Parent}");
                 Row($"Pivot   {joint.Pivot.X:G5}   {joint.Pivot.Y:G5}   {joint.Pivot.Z:G5}");
             }
