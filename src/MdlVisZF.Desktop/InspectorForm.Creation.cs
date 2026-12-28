@@ -6,7 +6,7 @@ using ZeppelinForms.Input.Keyboard;
 
 namespace MdlVisZF.Desktop;
 
-internal sealed partial class InspectorForm
+internal sealed partial class SceneEditor
 {
     private readonly Button _add = new() { Text = "+ Add", ToolTip = "Add mesh · Shift + A" };
     private readonly List<MenuItem> _primitives = [];
@@ -14,7 +14,7 @@ internal sealed partial class InspectorForm
     private void Popup(Button button, List<MenuItem> items)
     {
         var p = button.GetAbsolutePosition();
-        ShowContextMenu(items,new Point(p.X,p.Y + button.ActualSize.Height));
+        _owner.ShowContextMenu(items,new Point(p.X,p.Y + button.ActualSize.Height));
     }
 
     private async Task CreateAsync(bool sample)
@@ -47,13 +47,13 @@ internal sealed partial class InspectorForm
                 }
                 catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException)
                 {
-                    await MessageBox.ShowAsync(this,ex.Message);
+                    await MessageBox.ShowAsync(_owner,ex.Message);
                 }
             };
             _primitives.Add(item);
         }
         _add.Click += (_,_) => Popup(_add,_primitives);
-        _view.AddRequested += position => { if (_add.IsEnabled) ShowContextMenu(_primitives,position); };
+        _view.AddRequested += position => { if (_add.IsEnabled) _owner.ShowContextMenu(_primitives,position); };
     }
 
     private void RebuildScene(int id)

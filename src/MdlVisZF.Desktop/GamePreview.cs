@@ -7,7 +7,7 @@ using ZeppelinForms.Forms.Enums;
 
 namespace MdlVisZF.Desktop;
 
-internal sealed partial class InspectorForm
+internal sealed partial class SceneEditor
 {
     private readonly WireView _preview = new();
     private readonly Label _previewInfo = FolderLabel();
@@ -44,7 +44,7 @@ internal sealed partial class InspectorForm
             new DockPanel { Children = { bar, _previewInfo, _preview.MotionWorkspace() } }) { CanClose = false };
         host.DockTo(preview, DockPosition.Tabbed, viewport);
         _returnView = () => { _preview.Pause(); host.Show(viewport); };
-        Closed += (_, _) => _preview.Pause();
+        _owner.Closed += (_, _) => _preview.Pause();
         back.Click += (_, _) => _returnView?.Invoke();
         _favorite.Click += (_, _) =>
         {

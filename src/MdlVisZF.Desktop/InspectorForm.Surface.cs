@@ -7,7 +7,7 @@ using ZeppelinForms.Forms.Enums;
 
 namespace MdlVisZF.Desktop;
 
-internal sealed partial class InspectorForm
+internal sealed partial class SceneEditor
 {
     private readonly Button _material = new();
     private readonly Button _openUV = new() { Text = "UV" };

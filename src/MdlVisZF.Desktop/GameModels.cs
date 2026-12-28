@@ -8,7 +8,7 @@ using ZeppelinForms.Input.Keyboard;
 
 namespace MdlVisZF.Desktop;
 
-internal sealed partial class InspectorForm
+internal sealed partial class SceneEditor
 {
     private readonly ModelList _games = new();
     private readonly TextBox _query = new();
@@ -175,7 +175,7 @@ internal sealed partial class InspectorForm
             _returnView?.Invoke();
             _summary.Text = $"{item.Name}   /   {item.Source}   /   MDX {_index.Version}";
         }
-        catch (Exception ex) { if (_ready) await MessageBox.ShowAsync(this, ex.Message); }
+        catch (Exception ex) { if (_ready) await MessageBox.ShowAsync(_owner, ex.Message); }
         finally
         {
             _opening = false;

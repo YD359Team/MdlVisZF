@@ -4,7 +4,7 @@ using ZeppelinForms.Forms.Dialogs;
 
 namespace MdlVisZF.Desktop;
 
-internal sealed partial class InspectorForm
+internal sealed partial class SceneEditor
 {
     private Func<Task> _choosePack = () => Task.CompletedTask;
     private readonly Button _packButton = new() { Text = "Textures ZIP…", IsVisible = false };
@@ -56,7 +56,7 @@ internal sealed partial class InspectorForm
                 }
                 else
                 {
-                    var selected = await FileDialog.PickFileAsync(this, new FileDialogOptions
+                    var selected = await FileDialog.PickFileAsync(_owner, new FileDialogOptions
                     {
                         Title = "Choose a ZIP with game-relative BLP or DDS paths",
                         Filters = [new FileFilter("Texture pack", "zip")]
@@ -69,7 +69,7 @@ internal sealed partial class InspectorForm
                 ApplyPack();
                 Inspect(_tree.SelectedNode?.Content as Entry);
             }
-            catch (Exception ex) { await MessageBox.ShowAsync(this, ex.Message); }
+            catch (Exception ex) { await MessageBox.ShowAsync(_owner, ex.Message); }
         };
     }
 }

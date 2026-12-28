@@ -8,7 +8,7 @@ using ZeppelinForms.Forms.Enums;
 
 namespace MdlVisZF.Desktop;
 
-internal sealed partial class InspectorForm
+internal sealed partial class SceneEditor
 {
     private ModelDocument? _document;
     private readonly Button _undo = new() { Text = "Undo" };
@@ -24,7 +24,7 @@ internal sealed partial class InspectorForm
     };
 
     private async Task<bool> MayReplaceAsync() => _document?.HasEdits != true ||
-        await MessageBox.ConfirmAsync(this, "Discard the current changes and open another model?");
+        await MessageBox.ConfirmAsync(_owner, "Discard the current changes and open another model?");
 
     private void UpdateEditBar()
     {
@@ -39,6 +39,7 @@ internal sealed partial class InspectorForm
             ? (_meshes.Count > 0 ? "Read only above 64 MiB" : "")
             : _newModel && !_document.HasEdits ? (_meshes.Count == 0 ? "Shift + A · Add mesh" : "Ready to export") : _document.HasEdits ? "Edited · bounds unchanged" :
               _move.IsEnabled ? "Enter a delta in model units" : "Select a geoset to move";
+        UpdateTransfer();
         UpdateVertices();
         RefreshSurface();
     }
@@ -106,7 +107,7 @@ internal sealed partial class InspectorForm
                     return;
                 }
                 string? path = nativePicker != null ? nativePicker("export") :
-                    await FileDialog.SaveFileAsync(this, new FileDialogOptions
+                    await FileDialog.SaveFileAsync(_owner, new FileDialogOptions
                     {
                         Title = "Export geometry to a new MDX file",
                         FileName = "Edited.mdx", Filters = [new FileFilter("Warcraft III model", "mdx")]
@@ -116,7 +117,7 @@ internal sealed partial class InspectorForm
                 document.WriteNewFile(path);
                 _editStatus.Text = "Copy exported";
             }
-            catch (Exception ex) { await MessageBox.ShowAsync(this, ex.Message); }
+            catch (Exception ex) { await MessageBox.ShowAsync(_owner, ex.Message); }
         };
         UpdateEditBar();
         void AddAxis(string axis, TextBox input)

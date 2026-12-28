@@ -11,7 +11,7 @@ using ZeppelinForms.Forms.Controls.Docking;
 
 namespace MdlVisZF.Desktop;
 
-internal sealed partial class InspectorForm : Form
+internal sealed partial class SceneEditor
 {
     internal static ZeppelinForms.Theming.Theme EditorTheme =>
         ZeppelinForms.Theming.Themes.FluentDark.WithAccent(new Color(63, 196, 185));
@@ -52,15 +52,20 @@ internal sealed partial class InspectorForm : Form
     private readonly Label _resource = new() { Docking = Dock.Top };
     private HashSet<uint>? _filter;
 
-    public InspectorForm(string? initialPath, Func<string, string?>? nativePicker = null, Action<string, byte[]>? download = null)
+    public SceneEditor(InspectorForm owner, bool second, string? initialPath, Func<string, string?>? nativePicker = null, Action<string, byte[]>? download = null)
     {
-        Title = "MdlVisZF  •  Model editor";
-        Size = new Size(1140, 760);
+        _owner = owner;
+        _second = second;
+        _splitButton.IsVisible = !second;
+        _splitButton.Click += (_, _) => owner.ToggleSplit();
+        _copyMesh.Click += (_, _) => CopyGeometry();
+        _pasteMesh.Click += (_, _) => PasteGeometry();
+        _owner.ClipboardChanged += UpdateTransfer;
         var open = new PrimaryButton { Text = "Open MDX…" };
         var create = new Button { Text = "New model", Docking = Dock.Left };
         create.Click += async (_,_) => await CreateAsync(false);
         SetupCreation();
-        Closed += (_, _) => _view.Pause();
+        _owner.Closed += (_, _) => _view.Pause();
         var previous = new Button { Text = "Previous" };
         var next = new Button { Text = "Next" };
         open.Click += async (_, _) =>
@@ -73,7 +78,7 @@ internal sealed partial class InspectorForm : Form
                     if (nativePicker("mdx") is { } path) LoadModel(path);
                     return;
                 }
-                var selected = await FileDialog.PickFileAsync(this, new FileDialogOptions
+                var selected = await FileDialog.PickFileAsync(_owner, new FileDialogOptions
                 {
                     Title = "Inspect MDX", Filters = [new FileFilter("Warcraft III model", "mdx")]
                 });
@@ -83,7 +88,7 @@ internal sealed partial class InspectorForm : Form
             }
             catch (Exception ex)
             {
-                await MessageBox.ShowAsync(this, ex.Message);
+                await MessageBox.ShowAsync(_owner, ex.Message);
             }
         };
         var analyze = new MenuItem { Text = "Analyzer DLL…" };
@@ -91,11 +96,11 @@ internal sealed partial class InspectorForm : Form
         {
             if (_index is not { } model)
             {
-                await MessageBox.ShowAsync(this, "Open an MDX file first.");
+                await MessageBox.ShowAsync(_owner, "Open an MDX file first.");
                 return;
             }
 
-            string? dll = nativePicker != null ? nativePicker("dll") : FileDialog.OpenFile(this, new FileDialogOptions
+            string? dll = nativePicker != null ? nativePicker("dll") : FileDialog.OpenFile(_owner, new FileDialogOptions
             {
                 Title = "Select only a trusted DLL. It will run with your permissions.",
                 Filters = [new FileFilter("C# analyzer", "dll")]
@@ -110,7 +115,7 @@ internal sealed partial class InspectorForm : Form
             {
                 report = $"Analyzer failed: {ex.GetBaseException().Message}";
             }
-            await MessageBox.ShowAsync(this, report);
+            await MessageBox.ShowAsync(_owner, report);
         };
         previous.Click += (_, _) => ShowPage(_start - PageSize);
         next.Click += (_, _) => ShowPage(_start + PageSize);
@@ -142,10 +147,10 @@ internal sealed partial class InspectorForm : Form
             Padding = new(6, 4), OverflowX = Overflow.Auto,
             Children = { _add, _vertexMode, tool, reset, _lod, _clear, _mode, _view.GridButton(), _view.ViewButton() }
         };
-        var actions = new StackPanel
+        var actions = _actions = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 4, Docking = Dock.Right,
-            Children = { _packButton, _detach, _undo, _redo, _export }
+            OverflowX = Overflow.Auto, Children = { _copyMesh, _pasteMesh, _undo, _redo, _export, _packButton, _detach }
         };
         var more = new Button { Text = "More ›" };
         var example = new MenuItem { Text = "Animated cube sample" };
@@ -212,7 +217,7 @@ internal sealed partial class InspectorForm : Form
             node.ExpandAncestors();
             _tree.SelectedNode = node;
         };
-        var brand = new Label
+        var brand = _brand = new Label
         {
             Text = "MdlVisZF", TextColor = new(103, 226, 206), Docking = Dock.Left,
             Margin = new(4, 0, 14, 0)
@@ -220,21 +225,28 @@ internal sealed partial class InspectorForm : Form
         open.Docking = Dock.Left;
         _summary.TextColor = new(178,192,207);
         _summary.Margin = new(12, 0);
-        var header = new DockPanel
+        var header = _header = new DockPanel
         {
             Docking = Dock.Top, Padding = new(8, 6), Background = new(32, 37, 45),
-            Children = { brand, create, open, actions, _summary }
+            Children = { brand, _splitButton, create, open, actions, _summary }
         };
         var footer = new DockPanel
         {
             Docking = Dock.Bottom, Padding = new(10, 5), Background = new(32, 37, 45),
             Children = { _editStatus, _stats }
         };
-        Content = new DockPanel
+        Root = new DockPanel
         {
             Children = { header, footer, host }
         };
-        if (!string.IsNullOrWhiteSpace(initialPath)) LoadModel(initialPath);
+        if (second)
+        {
+            using var empty = new MemoryStream(StarterModel.Empty(), false);
+            LoadModel("Untitled.mdx", empty);
+            _newModel = true;
+            UpdateEditBar();
+        }
+        else if (!string.IsNullOrWhiteSpace(initialPath)) LoadModel(initialPath);
     }
 
     partial void ReturnToEditor();
@@ -250,7 +262,7 @@ internal sealed partial class InspectorForm : Form
         _newModel = false;
         _view.BindMotion(null);
         _archiveHd = archiveHd;
-        Title = "MdlVisZF  •  Model editor";
+        if (!_second) _owner.Title = "MdlVisZF  •  Model editor";
         CancelLookup();
         _document = null;
         _images.Clear();
@@ -296,7 +308,7 @@ internal sealed partial class InspectorForm : Form
                 RefreshView(reset: true);
                 if (_meshes.Any(m => m.Indices.Length > 0))
                 {
-                    Title = $"MdlVisZF  •  Model editor  •  {Path.GetFileName(path)}";
+                    if (!_second) _owner.Title = $"MdlVisZF  •  Model editor  •  {Path.GetFileName(path)}";
                     if (OperatingSystem.IsBrowser()) Console.WriteLine($"Loaded {_meshes.Count} geosets");
                 }
             }

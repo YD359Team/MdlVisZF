@@ -4,7 +4,7 @@ using ZeppelinForms.Forms.Dialogs;
 
 namespace MdlVisZF.Desktop;
 
-internal sealed partial class InspectorForm
+internal sealed partial class SceneEditor
 {
     private readonly Dictionary<int, PreviewTexture> _images = [];
     private readonly Button _loadTexture = new() { Text = "Load texture…" };
@@ -70,7 +70,7 @@ internal sealed partial class InspectorForm
                 }
                 else
                 {
-                    var selected = await FileDialog.PickFileAsync(this, new FileDialogOptions
+                    var selected = await FileDialog.PickFileAsync(_owner, new FileDialogOptions
                     {
                         Title = $"Preview texture T{id}",
                         Filters = [new FileFilter("BLP1 or DXT DDS", "blp", "dds")]
@@ -89,7 +89,7 @@ internal sealed partial class InspectorForm
                 _mode.Text = "View: Textured";
                 Inspect(_tree.SelectedNode?.Content as Entry);
             }
-            catch (Exception ex) { await MessageBox.ShowAsync(this, ex.Message); }
+            catch (Exception ex) { await MessageBox.ShowAsync(_owner, ex.Message); }
         };
     }
 }

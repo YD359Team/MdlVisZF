@@ -53,7 +53,7 @@ internal sealed partial class WireView
         };
         foreach (var b in new[] { _showClips, _play, rest, step, _bones, _clip }) _bar.Children.Add(b);
         _bar.Children.Add(_time);
-        InspectorForm.StyleToolbar(_bar);
+        SceneEditor.StyleToolbar(_bar);
         return _bar;
     }
 

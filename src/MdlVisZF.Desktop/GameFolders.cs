@@ -7,11 +7,11 @@ using ZeppelinForms.Forms.Enums;
 
 namespace MdlVisZF.Desktop;
 
-internal sealed partial class InspectorForm
+internal sealed partial class SceneEditor
 {
     private GameFolders _folders = new();
     private readonly Label _lookup = FolderLabel();
-    private readonly SemaphoreSlim _archiveGate = new(1);
+    private static readonly SemaphoreSlim _archiveGate = new(1);
     private CancellationTokenSource? _search;
     private bool _ready;
 
@@ -56,16 +56,16 @@ internal sealed partial class InspectorForm
                 try
                 {
                     var root = nativePicker == null
-                        ? await FileDialog.SelectFolderAsync(this, new FileDialogOptions { Title = $"Select {title} folder" })
+                        ? await FileDialog.SelectFolderAsync(_owner, new FileDialogOptions { Title = $"Select {title} folder" })
                         : nativePicker(title);
                     if (!string.IsNullOrWhiteSpace(root)) Change(Path.GetFullPath(root));
                 }
-                catch (Exception ex) { await MessageBox.ShowAsync(this, ex.Message); }
+                catch (Exception ex) { await MessageBox.ShowAsync(_owner, ex.Message); }
             };
             clear.Click += async (_, _) =>
             {
                 try { Change(null); }
-                catch (Exception ex) { await MessageBox.ShowAsync(this, ex.Message); }
+                catch (Exception ex) { await MessageBox.ShowAsync(_owner, ex.Message); }
             };
             Display();
             panel.Children.Add(new StackPanel
@@ -85,14 +85,16 @@ internal sealed partial class InspectorForm
         panel.Children.Add(refresh);
         panel.Children.Add(_lookup);
         host.DockTo(new DockItem("games", "Game files", panel) { CanClose = false }, DockPosition.Tabbed, outline);
-        Shown += (_, _) =>
+        void InitializeFolders()
         {
             _ready = true;
             StartLookup();
             ReloadCatalog();
             if (_index == null && (_folders.Classic != null || _folders.Reforged != null)) host.Show(models);
-        };
-        Closed += (_, _) => { _ready = false; _games.Gate = null; _games.ResetThumbnails(); _previewRequest?.Cancel(); _search?.Cancel(); _scan?.Cancel(); };
+        }
+        if (_second) InitializeFolders();
+        else _owner.Shown += (_, _) => InitializeFolders();
+        _owner.Closed += (_, _) => { _ready = false; _games.Gate = null; _games.ResetThumbnails(); _previewRequest?.Cancel(); _search?.Cancel(); _scan?.Cancel(); };
     }
 
     partial void CancelLookup()

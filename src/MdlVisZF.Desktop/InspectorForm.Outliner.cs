@@ -6,7 +6,7 @@ using ZeppelinForms.Forms.Enums;
 
 namespace MdlVisZF.Desktop;
 
-internal sealed partial class InspectorForm
+internal sealed partial class SceneEditor
 {
     private enum Kind { Mesh, Material, Texture, Clip, Joint }
     private sealed record Entry(Kind Kind, int Id, string Caption)

@@ -9,7 +9,7 @@ internal sealed partial class WireView
 
     public Button ViewButton()
     {
-        _orientation.Click += (_,_) => AlignView((_viewIndex+1)%4);
+        _orientation.Click += (_,_) => AlignView(_viewIndex >= 3 ? 0 : _viewIndex+1);
         return _orientation;
     }
 
@@ -23,7 +23,8 @@ internal sealed partial class WireView
     {
         _camera.Align(view);
         _viewIndex = view;
-        _orientation.Text = view switch { 1 => "Front ›", 2 => "Right ›", 3 => "Top ›", _ => "Ortho ›" };
+        _orientation.Text = view switch { 1 => "Front ›", 2 => "Right ›", 3 => "Top ›",
+            4 => "Back ›", 5 => "Left ›", 6 => "Bottom ›", _ => "Ortho ›" };
         Focus();
         InvalidateVisual();
     }

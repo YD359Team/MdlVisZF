@@ -5,7 +5,7 @@ using ZeppelinForms.Input.Keyboard;
 
 namespace MdlVisZF.Desktop;
 
-internal sealed partial class InspectorForm
+internal sealed partial class SceneEditor
 {
     private readonly Button _vertexMode = new() { Text = "Vertices" };
     private readonly Button _copy = new() { Text = "Copy" };
@@ -63,7 +63,17 @@ internal sealed partial class InspectorForm
         {
             if (_view.AddShortcut(e) || _view.TransformKey(e)) { e.Handled = true; return; }
             bool ctrl = e.Modifiers.HasFlag(KeyModifiers.Control);
-            if (e.Key is Key.NumPad1 or Key.NumPad3 or Key.NumPad7)
+            if (ctrl && e.Key == Key.V && (!_view.VertexMode || ForeignCopy))
+            {
+                e.Handled = true;
+                PasteGeometry();
+            }
+            else if (ctrl && e.Key == Key.C && !_view.VertexMode)
+            {
+                e.Handled = true;
+                CopyGeometry();
+            }
+            else if (e.Key is Key.NumPad1 or Key.NumPad3 or Key.NumPad7)
             {
                 _view.AlignView(e.Key == Key.NumPad1 ? 1 : e.Key == Key.NumPad3 ? 2 : 3);
                 e.Handled = true;
@@ -99,7 +109,7 @@ internal sealed partial class InspectorForm
         int count = _view.Vertices.Count;
         _all.IsEnabled = _activeMesh >= 0;
         _copy.IsEnabled = _cut.IsEnabled = _delete.IsEnabled = _move.IsEnabled = count > 0;
-        _paste.IsEnabled = _activeMesh >= 0 && _document?.CanPaste(_activeMesh) == true;
+        _paste.IsEnabled = ForeignCopy || _activeMesh >= 0 && _document?.CanPaste(_activeMesh) == true;
         _selectedCount.Text = _activeMesh < 0 ? "Pick a mesh" :
             $"G{_activeMesh}   ·   {count} / {_meshes[_activeMesh].Positions.Length} selected";
         _editStatus.Text = count == 0 ? "Click or drag a box · Shift adds · A selects all" :
@@ -118,11 +128,14 @@ internal sealed partial class InspectorForm
 
     private void VertexCommand(Key key)
     {
+        if (key == Key.V && ForeignCopy) { PasteGeometry(); return; }
         if (_document == null || _activeMesh < 0) return;
         int id = _activeMesh;
         var selected = _view.Vertices;
         try
         {
+            var transfer = key is Key.C or Key.X && _view.Mode3D != WireView.Element.Edge
+                ? Snapshot() : null;
             if (!TopologyCommand(key, _document, id)) switch (key)
             {
                 case Key.A:
@@ -144,6 +157,7 @@ internal sealed partial class InspectorForm
                     SelectResult(_document.PasteVertices(id));
                     break;
             }
+            if (transfer != null) _owner.Copy(_document, transfer, true);
             _view.RefreshVertices();
             UpdateEditBar();
             if (key == Key.C) _editStatus.Text = $"Copied {selected.Count} vertices from G{id}";

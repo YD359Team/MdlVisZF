@@ -7,7 +7,7 @@ using Element = MdlVisZF.Desktop.WireView.Element;
 
 namespace MdlVisZF.Desktop;
 
-internal sealed partial class InspectorForm
+internal sealed partial class SceneEditor
 {
     private readonly StackPanel _topology = new()
     {

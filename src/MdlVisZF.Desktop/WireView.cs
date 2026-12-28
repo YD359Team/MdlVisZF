@@ -129,6 +129,7 @@ internal sealed partial class WireView : InteractiveControl
                 if (ReferenceEquals(m.Mesh, _selection)) DrawVertices(g, m.Screen);
         DrawEmpty(g);
         Gizmo(g, default);
+        Compass(g, default);
         g.Restore();
     }
 
@@ -167,6 +168,12 @@ internal sealed partial class WireView : InteractiveControl
             return;
         }
         if (_drag.HasValue) return;
+        if (e.Button == MouseButton.Left)
+        {
+            Focus();
+            int view = Compass(null, _cursor);
+            if (view != 0) { e.Handled = true; AlignView(view); return; }
+        }
         if (e.Button == MouseButton.Left && Tool == PointerTool.Select)
         {
             e.Handled = true;

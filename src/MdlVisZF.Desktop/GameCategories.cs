@@ -4,7 +4,7 @@ using ZeppelinForms.Forms.Controls.Tree;
 
 namespace MdlVisZF.Desktop;
 
-internal sealed partial class InspectorForm
+internal sealed partial class SceneEditor
 {
     private readonly TreeView _categories = new()
     {
