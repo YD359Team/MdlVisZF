@@ -99,7 +99,8 @@ jobs:
           xcodebuild -version
           xcrun --kill-cache
           dotnet workload install macos ios --skip-manifest-update
-          dotnet build src/MdlVisZF.Mac -c Release
+          # Sign once after bundling both universal archive readers.
+          dotnet build src/MdlVisZF.Mac -c Release -p:EnableCodeSigning=false
           app=""
           while IFS= read -r candidate; do
             name=$(plutil -extract CFBundleExecutable raw "$candidate/Contents/Info.plist")
@@ -113,7 +114,8 @@ jobs:
           test -n "$app"
           mkdir -p "$app/Contents/Frameworks"
           cp readers/*.dylib "$app/Contents/Frameworks/"
-          codesign --force --deep --sign - "$app"
+          codesign --force --deep --timestamp=none --sign - "$app"
+          codesign --verify --deep --strict "$app"
           tmp=$(mktemp -d)
           TMPDIR="$tmp/" MDLVIS_SMOKE=1 MDLVIS_DEMO="$PWD/GeometryDemo.mdx" "$exe" > smoke.log 2>&1 &
           pid=$!

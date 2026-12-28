@@ -527,6 +527,8 @@ try {
     if (!(await transform()).equals(baseline)) throw new Error("Drag must be one undo step");
     console.log("Verified object Z gizmo drag, export and undo");
     await page.setViewportSize({width:1440,height:1080});
+    await Promise.all([loaded(), page.reload({timeout:90000})]);
+    await page.waitForSelector("#status", {state:"detached",timeout:60000});
     await Promise.all([oneMesh(), more(0)]);
     await click(/^\+ Bone$/);
     const unkeyed = await transform();

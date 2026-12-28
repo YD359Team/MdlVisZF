@@ -18,6 +18,7 @@ internal sealed partial class SceneEditor
     {
         if (_document is not { } doc) return;
         var status = new Label();
+        var hint = new Label();
         var previous = new Button { Text = "‹", ToolTip = "Previous key" };
         var next = new Button { Text = "›", ToolTip = "Next key" };
         var insert = new Button { Text = "Set key", ToolTip = "Insert or replace · I in viewport" };
@@ -49,7 +50,6 @@ internal sealed partial class SceneEditor
             fields[i] = new TextBox { Width = 55, ToolTip = i == 3 ? "Angle in degrees" : "XYZ"[i].ToString() };
             values.Children.Add(fields[i]);
         }
-        var hint = new Label();
         foreach (var row in new UIElement[] { channels, Line(previous, status, next), hint, values,
             Line(insert, remove), Line(time, jump, move) }) _properties.Children.Add(row);
 
