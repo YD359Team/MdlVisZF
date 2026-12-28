@@ -92,12 +92,32 @@ try {
     await checkMesh(24,12);
     const newB = page.getByRole("button",{name:/^New model$/}).nth(1);
     const beforeSplit = await newB.boundingBox();
-    await page.mouse.move(640,350);
+    const divider = await page.evaluate(async base64 => {
+        const bmp = await createImageBitmap(await (await fetch("data:image/png;base64," + base64)).blob());
+        const ctx = new OffscreenCanvas(bmp.width,bmp.height).getContext("2d");
+        ctx.drawImage(bmp,0,0);
+        const row = ctx.getImageData(0,350,bmp.width,1).data;
+        const xs = [];
+        for(let x=580;x<700;x++)
+            if(row[x*4]===54 && row[x*4+1]===68 && row[x*4+2]===80) xs.push(x);
+        if(xs.length<4) throw new Error("Missing scene divider " + JSON.stringify(xs));
+        return xs[Math.floor(xs.length/2)];
+    },(await page.screenshot()).toString("base64"));
+    await page.mouse.move(divider,350);
     await page.mouse.down();
-    await page.mouse.move(592,350,{steps:5});
+    await page.mouse.move(divider-48,350,{steps:8});
     await page.mouse.up();
     await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
-    if ((await newB.boundingBox()).x > beforeSplit.x - 30) throw new Error("Divider did not move");
+    await newB.evaluate((node,x) => new Promise((resolve,reject) => {
+        const start = performance.now();
+        function check() {
+            const now = node.getBoundingClientRect().x;
+            if (now <= x-30) return resolve();
+            if (performance.now()-start>3000) return reject(new Error("Divider did not move: "+x+" -> "+now));
+            requestAnimationFrame(check);
+        }
+        check();
+    }),beforeSplit.x);
     await click(/^Single$/);
     console.log("Verified compass, split, clipboard, separate undo, hide and restore");
     await click(/^\+ Add$/);
