@@ -34,8 +34,8 @@ try {
     if (!toolBox || toolBox.width > 40 || toolBox.width < 28) throw new Error("Missing compact Rotate button");
     await page.mouse.move(toolBox.x+toolBox.width/2,toolBox.y+toolBox.height/2);
     await page.waitForTimeout(1000);
-    const shot = await page.screenshot({type:"jpeg",quality:86});
-    for (let i=0;i<shot.length;i+=3000) console.log("UI_FRAME "+shot.subarray(i,i+3000).toString("base64"));
+    const toolbarFrame = await page.screenshot({type:"jpeg",quality:71});
+    for (let i=0;i<toolbarFrame.length;i+=3000) console.log("UI_FRAME "+toolbarFrame.subarray(i,i+3000).toString("base64"));
     await page.mouse.move(380,350);
     const oneMesh = () => page.waitForEvent("console", {
         predicate: m => m.text().includes("Loaded 1 geosets"), timeout: 15000
