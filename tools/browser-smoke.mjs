@@ -258,6 +258,20 @@ try {
     }, replaced.toString("base64"));
     if(magenta < 3000) throw new Error("DDS replacement failed: " + magenta);
     console.log("Verified BLP and local DDS preview",magenta);
+    await click(/^M0 ›$/);
+    await choose(-1);
+    const assigned = await transform();
+    const mats = assigned.indexOf("MATS");
+    if (mats < 0 || assigned.readUInt32LE(mats+8+4*assigned.readUInt32LE(mats+4)) !== 1)
+        throw new Error("Material assignment missing");
+    await click(/^Undo$/);
+    await click(/^UV$/);
+    await click(/^Flip U$/);
+    const flipped = await transform();
+    if (flipped.readFloatLE(flipped.indexOf("UVBS")+8) !== 1) throw new Error("Flip U failed");
+    await click(/^Undo$/);
+    await click(/^Done$/);
+    console.log("Verified material assignment, UV flip, MDX download and undo");
     const field = await page.getByRole("textbox").first().boundingBox({ timeout: 10000 });
     if (!field) throw new Error("No X input");
     await page.mouse.click(field.x + 14, field.y + field.height / 2);
