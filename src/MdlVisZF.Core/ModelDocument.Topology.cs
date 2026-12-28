@@ -111,7 +111,7 @@ public sealed partial class ModelDocument
         var positions = keep.Select(i => mesh.Positions.Span[i]).ToArray();
         positions[keys[0]] = center;
         StoreTopology(id, keep.Select(i => mesh.Rows?[i] ?? i).ToArray(), positions, counts, faces,
-            mesh.UV.IsEmpty ? [] : keep.Select(i => mesh.UV.Span[i]).ToArray());
+            mesh.UV.IsEmpty ? [] : keep.Select(i => mesh.UV.Span[i]).ToArray(), keep);
         return keys[0];
     }
 
@@ -165,6 +165,7 @@ public sealed partial class ModelDocument
         });
         var rows = new int[n + top.Count];
         var positions = new Vector3[rows.Length];
+        var kept = Enumerable.Range(0,rows.Length).ToArray();
         SourceRows(mesh).CopyTo(rows,0);
         p.CopyTo(positions);
         Vector2[] uv = mesh.UV.IsEmpty ? [] : new Vector2[rows.Length];
@@ -172,10 +173,11 @@ public sealed partial class ModelDocument
         foreach (var (source,target) in top)
         {
             positions[target] = p[source]+delta;
+            kept[target] = source;
             rows[target] = rows[source];
             if (uv.Length > 0) uv[target] = uv[source];
         }
-        StoreTopology(id,rows,positions,counts,faces,uv);
+        StoreTopology(id,rows,positions,counts,faces,uv,kept);
         return top.Values.ToArray();
     }
 }

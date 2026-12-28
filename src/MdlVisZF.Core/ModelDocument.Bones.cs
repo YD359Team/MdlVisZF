@@ -60,6 +60,6 @@ public sealed partial class ModelDocument
                 skin[i + 4] = 255;
             }
         }
-        return mesh with { RigidBone = bone, Groups = new byte[count], Matrices = [[bone]], Skin = skin };
+        return mesh with { RigidBone = bone, CompleteGroups = true, EditedGroups = true, EditedSkin = skin.Length > 0, Groups = new byte[count], Matrices = [[bone]], Skin = skin };
     }
 }

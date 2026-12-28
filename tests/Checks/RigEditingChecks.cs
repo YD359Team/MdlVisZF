@@ -33,6 +33,27 @@ internal static class RigEditingChecks
         var duplicate = new ModelDocument(new MemoryStream(named));
         int fallback = duplicate.PasteMesh(copy);
         if (duplicate.Meshes[fallback].RigidBone != null) throw new Exception("Ambiguous bone name accepted.");
+        float unchanged = doc.Meshes[0].Weight(1,bone);
+        doc.BindVertices(0,[0,2],bone,50);
+        doc.CopyVertices(0,[2]);
+        doc.BindVertices(0,[2],bone+1,100);
+        int last = doc.PasteVertices(0)[0];
+        doc.DeleteVertices(0,[3]);
+        var weights = new ModelDocument(new MemoryStream(doc.ExportGeometry())).Meshes[0];
+        if (Math.Abs(weights.Weight(0,bone)-.5f) > .003f || weights.Weight(1,bone) != unchanged ||
+            weights.Weight(2,bone+1) != 1 || weights.Weight(last-1,bone) != weights.Weight(0,bone))
+            throw new Exception("Selected weights lost across clipboard or topology changes.");
+        if (weights.HasSkin)
+        {
+            doc.BindVertices(0,[0],bone,25);
+            var result = new ModelDocument(new MemoryStream(doc.ExportGeometry())).Meshes[0];
+            if (Math.Abs(result.Weight(0,bone)-.25f) > .003f ||
+                Math.Abs(result.Weight(0,bone) + result.Weight(0,2) + result.Weight(0,bone > 255 ? 301 : 1)-1) > .0001f)
+                throw new Exception("SKIN normalization mismatch.");
+        }
+        while (doc.CanUndo) doc.Undo();
+        if (!original.SequenceEqual(doc.ExportGeometry())) throw new Exception("Vertex binding undo failed.");
+        Console.WriteLine($"Selected vertex binding and weight roundtrip passed for node {bone}.");
         int n = doc.Meshes.Count;
         doc.BindMesh(1,bone);
         doc.DeleteVertices(1,[0]);

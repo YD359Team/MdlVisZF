@@ -170,9 +170,7 @@ public sealed partial class ModelDocument
         Header("PCNT",1); w.Write(mesh.Indices.Length);
         Header("PVTX",mesh.Indices.Length);
         foreach (var index in mesh.Indices.Span) w.Write(index);
-        Header("GNDX",count); w.Write(mesh.Groups);
-        Header("MTGC",1); w.Write(1);
-        Header("MATS",1); w.Write(mesh.RigidBone ?? 0);
+        WriteGroups(w, mesh);
         w.Write(mesh.MaterialId); w.Write(0); w.Write(0);
         if (version > 800) { w.Write(-1); w.Write(new byte[80]); }
         if (count == 0) min = max = default;

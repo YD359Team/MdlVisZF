@@ -127,10 +127,11 @@ public sealed partial class ModelDocument
                 second += counts[g] - len;
             }
         }
-        StoreTopology(id, rows, positions, counts, faces, uv);
+        StoreTopology(id, rows, positions, counts, faces, uv, keep, paste);
     }
 
-    private void StoreTopology(int id, int[] rows, Vector3[] positions, int[] counts, List<ushort> faces, Vector2[] uv)
+    private void StoreTopology(int id, int[] rows, Vector3[] positions, int[] counts, List<ushort> faces, Vector2[] uv,
+        int[]? kept = null, Fragment? paste = null)
     {
         var mesh = Meshes[id];
         int n = rows.Length;
@@ -139,17 +140,37 @@ public sealed partial class ModelDocument
             throw new InvalidOperationException("Triangle limit reached.");
         if (positions.Any(p => !Finite(p + offset))) throw new InvalidOperationException("Position out of range.");
         var original = Original[id];
-        byte[] bindings = original.Groups.Length == original.Positions.Length ?
-            rows.Select(i => original.Groups[i]).ToArray() : [];
-        ushort[] skin = [];
-        if (original.Skin.Length == original.Positions.Length * 8)
+        bool editedGroups = mesh.EditedGroups || paste?.Mesh.EditedGroups == true;
+        bool editedSkin = mesh.EditedSkin || paste?.Mesh.EditedSkin == true;
+        byte[] bindings = editedGroups || original.Groups.Length == original.Positions.Length ? new byte[n] : [];
+        ushort[] skin = editedSkin || original.Skin.Length == original.Positions.Length * 8 ? new ushort[n * 8] : [];
+        var groups = mesh.Matrices.ToList();
+        var remap = new Dictionary<byte,byte>();
+        for (int i = 0; i < n; i++)
         {
-            skin = new ushort[n * 8];
-            for (int i = 0; i < n; i++) Array.Copy(original.Skin, rows[i]*8, skin, i*8, 8);
+            bool copied = paste != null && i >= kept!.Length;
+            Geoset source = copied ? paste!.Mesh : mesh;
+            int key = copied ? paste!.Selected[i-kept!.Length] : kept?[i] ?? i;
+            if (bindings.Length != 0)
+            {
+                if (key >= source.Groups.Length) throw new InvalidDataException("Missing vertex group.");
+                byte group = source.Groups[key];
+                if (copied && editedGroups && !ReferenceEquals(mesh.Matrices, source.Matrices))
+                {
+                    if (!mesh.CompleteGroups || !source.CompleteGroups || group >= source.Matrices.Length)
+                        throw new InvalidDataException("Cannot merge incomplete groups.");
+                    if (!remap.TryGetValue(group, out byte mapped))
+                        remap[group] = mapped = GroupIndex(groups, source.Matrices[group]);
+                    group = mapped;
+                }
+                bindings[i] = group;
+            }
+            if (skin.Length > 0) Array.Copy(source.Skin,key*8,skin,i*8,8);
         }
         var updated = mesh with { Rows = rows, Positions = positions, Indices = faces.ToArray(),
-            PrimitiveCounts = counts, UV = uv, Groups = bindings, Skin = skin };
-        if (mesh.RigidBone is int bone) updated = Rigid(updated, bone);
+            PrimitiveCounts = counts, UV = uv, Groups = bindings, Skin = skin, Matrices = groups.ToArray(),
+            EditedGroups = editedGroups, EditedSkin = editedSkin,
+            RigidBone = paste == null || mesh.RigidBone == paste.Mesh.RigidBone ? mesh.RigidBone : null };
         // Validate the complete binary layout and size before touching history or the clipboard.
         Rebuild(id, updated);
         Commit(id, updated, offset);

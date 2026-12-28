@@ -9,6 +9,10 @@ public sealed record Geoset(ReadOnlyMemory<Vector3> Positions, ReadOnlyMemory<us
     public ReadOnlyMemory<Vector2> UV { get; init; }
     internal byte[] Groups { get; init; } = [];
     internal int[][] Matrices { get; init; } = [];
+    internal bool CompleteGroups { get; init; } = true;
+    internal bool EditedGroups { get; init; }
+    internal bool EditedSkin { get; init; }
+    public bool HasSkin => Skin.Length > 0;
     internal ushort[] Skin { get; init; } = [];
 
     public int? RigidBone { get; internal init; }
@@ -218,7 +222,7 @@ public static class MdxGeometry
                             throw new InvalidDataException("Non-finite UV coordinate.");
                     }
                 }
-                meshes.Add(new(positions, indices, material, lod) { MaterialOffset = materialOffset, UVOffset = uvOffset, PositionOffset = positionOffset, PrimitiveCounts = counts, FaceOffset = faceOffset, AttributeOffset = attributeOffset, UV = uv, Groups = bindings, Matrices = matrices, Skin = skin });
+                meshes.Add(new(positions, indices, material, lod) { CompleteGroups = groupCount <= 256 && remaining == 0 && lengths.All(n => n <= 32), MaterialOffset = materialOffset, UVOffset = uvOffset, PositionOffset = positionOffset, PrimitiveCounts = counts, FaceOffset = faceOffset, AttributeOffset = attributeOffset, UV = uv, Groups = bindings, Matrices = matrices, Skin = skin });
                 source.Position = limit;
             }
         }

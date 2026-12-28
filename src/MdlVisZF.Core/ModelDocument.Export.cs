@@ -115,11 +115,9 @@ public sealed partial class ModelDocument
                 writer.Write(mesh.Indices.Length);
                 foreach (ushort v in mesh.Indices.Span) writer.Write(v);
                 cursor += 4 + old.Indices.Length * 2;
-                if (mesh.RigidBone is int bone)
+                if (mesh.EditedGroups)
                 {
-                    writer.Write("GNDX"u8); writer.Write(rows.Length); writer.Write(mesh.Groups);
-                    writer.Write("MTGC"u8); writer.Write(1); writer.Write(1);
-                    writer.Write("MATS"u8); writer.Write(1); writer.Write(bone);
+                    WriteGroups(writer, mesh);
                     cursor = record + old.MaterialOffset;
                 }
                 else Attribute("GNDX"u8, 1);
@@ -129,7 +127,7 @@ public sealed partial class ModelDocument
                 if (At("SKIN"u8))
                 {
                     bool wide = _index.Version >= 1400;
-                    if (mesh.RigidBone == null) Attribute("SKIN"u8, wide ? 16 : 8, 8);
+                    if (!mesh.EditedSkin) Attribute("SKIN"u8, wide ? 16 : 8, 8);
                     else
                     {
                         cursor += 8 + old.Skin.Length * (wide ? 2 : 1);
