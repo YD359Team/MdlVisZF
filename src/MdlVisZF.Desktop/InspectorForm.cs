@@ -162,7 +162,7 @@ internal sealed partial class InspectorForm : Form
         _loadTexture.Margin = new(8, 4);
         _resource.Margin = new(8, 2);
         _resource.TextTrimming = TextTrimming.CharacterEllipsis;
-        var inspector = new DockPanel { Children = { _transform, _loadTexture, _resource, _properties } };
+        var inspector = new DockPanel { Children = { _gizmoTools, _transform, _loadTexture, _resource, _properties } };
         var properties = new DockItem("properties", "Properties", inspector) { CanClose = false };
         var chunks = new DockItem("chunks", "Chunks", details) { CanClose = false };
         host.DockTo(viewport);

@@ -17,6 +17,7 @@ internal sealed partial class WireView : InteractiveControl
     private Geoset? _selection;
     public void Highlight(Geoset? mesh)
     {
+        FinishTransform(false);
         _selection = mesh;
         InvalidateVisual();
     }
@@ -44,6 +45,7 @@ internal sealed partial class WireView : InteractiveControl
 
     public void SetMeshes(Geoset[] meshes, IReadOnlyList<Geoset> document, bool reset, ModelDocument? edits = null)
     {
+        FinishTransform(false);
         _meshes.Clear();
         _edits = null;
         (_x, _y, _z, _radius, _baseZ) = (0, 0, 0, 1, 0);
@@ -124,6 +126,7 @@ internal sealed partial class WireView : InteractiveControl
         if (VertexMode && _selection != null)
             foreach (var m in _meshes)
                 if (ReferenceEquals(m.Mesh, _selection)) DrawVertices(g, m.Screen);
+        Gizmo(g, default);
         g.Restore();
     }
 
@@ -152,11 +155,21 @@ internal sealed partial class WireView : InteractiveControl
 
     protected override void OnMouseDown(MouseButtonEventArgs e)
     {
+        _cursor = At(e.Location);
+        if (_edit != null)
+        {
+            e.Handled = true;
+            if (e.Button == MouseButton.Right) FinishTransform(false);
+            else if (e.Button == MouseButton.Left && !_fromHandle) FinishTransform(true);
+            return;
+        }
         if (_drag.HasValue) return;
         if (e.Button == MouseButton.Left && Tool == PointerTool.Select)
         {
             e.Handled = true;
-            if (VertexMode && _selection != null) StartBox(e);
+            int axis = Gizmo(null, _cursor);
+            if (axis >= 0) StartTransform(_operation, axis, true);
+            else if (VertexMode && _selection != null) StartBox(e);
             else Picked?.Invoke(Pick(e.Location));
             return;
         }
@@ -170,6 +183,8 @@ internal sealed partial class WireView : InteractiveControl
 
     protected override void OnMouseMove(MouseMoveEventArgs e)
     {
+        _cursor = At(e.Location);
+        if (_edit != null) { UpdateTransform(); return; }
         if (!_drag.HasValue) return;
         if (_anchor != null) { _last = Local(e.Location); InvalidateVisual(); return; }
         Vector2 delta = new(e.Location.X - _last.X, e.Location.Y - _last.Y);
@@ -181,13 +196,22 @@ internal sealed partial class WireView : InteractiveControl
 
     protected override void OnMouseUp(MouseButtonEventArgs e)
     {
+        if (_fromHandle && e.Button == MouseButton.Left)
+        {
+            _cursor = At(e.Location);
+            UpdateTransform();
+            FinishTransform(_valid);
+            return;
+        }
         if (_drag != e.Button) return;
         _drag = null;
         FinishBox(e.Location);
         ReleaseMouseCapture();
     }
 
-    protected override void OnPointerCanceled(PointerCancelEventArgs e) {
+    protected override void OnPointerCanceled(PointerCancelEventArgs e)
+    {
+        FinishTransform(false);
         _drag = null;
         _anchor = null;
         InvalidateVisual();
@@ -195,6 +219,7 @@ internal sealed partial class WireView : InteractiveControl
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
+        if (_edit != null) { e.Handled = true; return; }
         var origin = GetAbsolutePosition();
         Point local = new(e.Location.X - origin.X, e.Location.Y - origin.Y);
         _camera.ZoomAt(new(local.X - LocalBounds.Width / 2f, local.Y - LocalBounds.Height / 2f), Math.Sign(e.Delta));

@@ -134,7 +134,8 @@ internal sealed partial class WireView
         foreach (var (mesh, points, _, _) in _meshes)
         {
             var offset = _edits?.Offset(mesh) ?? Vector3.Zero;
-            var source = mesh.Positions.Span;
+            var source = _edit != null && _valid && ReferenceEquals(mesh, _selection)
+                ? _edit.Positions.Span : mesh.Positions.Span;
             for (int i = 0; i < points.Length; i++)
             {
                 var p = source[i] + offset;

@@ -1,0 +1,183 @@
+using System.Globalization;
+using System.Numerics;
+using MdlVisZF.Core;
+using ZeppelinForms.Drawing.Primitives;
+using ZeppelinForms.Input.Keyboard;
+using ZeppelinForms.Input.Mouse;
+
+namespace MdlVisZF.Desktop;
+
+internal sealed partial class WireView
+{
+    public enum Operation { Move, Rotate, Scale }
+    private Operation _operation;
+    private GeometryTransform? _edit;
+    private Vector2 _cursor, _start, _center;
+    private int _axis = -1;
+    private string _number = "";
+    private bool _fromHandle, _valid;
+    public event Action<string>? TransformStatus;
+    public event Action<GeometryTransform>? Transformed;
+    public event Action<Operation>? OperationChanged;
+
+    private Matrix4x4 CameraRotation =>
+        Matrix4x4.CreateRotationZ(_camera.Yaw) * Matrix4x4.CreateRotationX(-_camera.Pitch);
+    private float Pixels => Math.Min(LocalBounds.Width, LocalBounds.Height) * .465f * _camera.Zoom;
+    private static Vector3 Axis(int index) => index switch { 0 => Vector3.UnitX, 1 => Vector3.UnitY, _ => Vector3.UnitZ };
+    private Vector2 ScreenVector(Vector3 v)
+    {
+        var p = Vector3.TransformNormal(v, CameraRotation);
+        return new(p.X, -p.Z);
+    }
+
+    private Vector2 At(Point absolute)
+    {
+        var p = Local(absolute);
+        return new(p.X, p.Y);
+    }
+
+    private Vector2 CenterOf(Vector3 local) =>
+        new Vector2(LocalBounds.Width, LocalBounds.Height) * .5f + _camera.Offset +
+        ScreenVector(NormalizePosition(local + _edits!.Offset(_selection!))) * Pixels;
+
+    public void ChooseOperation(Operation operation)
+    {
+        _operation = operation;
+        Pause();
+        if (_pose != null) Seek(-1);
+        OperationChanged?.Invoke(operation);
+        Focus();
+        InvalidateVisual();
+    }
+
+    private bool CanEdit => _edits != null && _selection != null && !_selection.Positions.IsEmpty &&
+        (!VertexMode || Vertices.Count > 0) && _meshes.Any(m => ReferenceEquals(m.Mesh, _selection));
+
+    private void StartTransform(Operation operation, int axis, bool handle)
+    {
+        if (!CanEdit || _drag.HasValue || Pixels <= 0) return;
+        ChooseOperation(operation);
+        int id = 0;
+        while (!ReferenceEquals(_edits!.Meshes[id], _selection)) id++;
+        _edit = _edits.BeginTransform(id, VertexMode ? Vertices : null);
+        _center = CenterOf(_edit.Pivot);
+        _start = _cursor;
+        _number = "";
+        _axis = axis;
+        _fromHandle = handle;
+        if (handle) CaptureMouse();
+        UpdateTransform();
+    }
+
+    private void UpdateTransform()
+    {
+        if (_edit == null) return;
+        _valid = false;
+        float value = 0;
+        bool typed = _number.Length > 0;
+        if (typed && (!float.TryParse(_number, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
+            || !float.IsFinite(value)))
+        {
+            TransformStatus?.Invoke($"{_operation}  {_number}…   ·   Esc cancels");
+            return;
+        }
+
+        var inverse = Matrix4x4.Transpose(CameraRotation);
+        Vector3 axis = _axis < 0 ? Vector3.TransformNormal(Vector3.UnitY, inverse) : Axis(_axis);
+        var delta = _cursor - _start;
+        var a = _start - _center;
+        var b = _cursor - _center;
+        var direction = ScreenVector(axis);
+        float along = direction.LengthSquared() < .01f ? -delta.Y :
+            Vector2.Dot(delta, direction) / direction.LengthSquared();
+        Vector3 move = default, scale = Vector3.One;
+        Quaternion rotation = Quaternion.Identity;
+        string label;
+        if (_operation == Operation.Move)
+        {
+            if (_axis >= 0)
+                move = axis * (typed ? value : (float)(along * _radius / Pixels));
+            else
+            {
+                var world = Vector3.TransformNormal(new Vector3(delta.X, 0, -delta.Y), inverse);
+                move = typed ? (world.LengthSquared() > 0 ? Vector3.Normalize(world) : Vector3.UnitX) * value
+                    : world * (float)(_radius / Pixels);
+            }
+            label = $"{move.X:G4}, {move.Y:G4}, {move.Z:G4}";
+        }
+        else if (_operation == Operation.Rotate)
+        {
+            if (!typed)
+            {
+                float sign = Vector3.TransformNormal(axis, CameraRotation).Y < 0 ? -1 : 1;
+                value = a.Length() < 5 || b.Length() < 1 ? delta.X :
+                    sign * MathF.Atan2(a.X*b.Y - a.Y*b.X, Vector2.Dot(a,b)) * (180 / MathF.PI);
+            }
+            rotation = Quaternion.CreateFromAxisAngle(axis, value * (MathF.PI / 180));
+            label = $"{value:G5}°";
+        }
+        else
+        {
+            if (!typed) value = _fromHandle && _axis >= 0 ? 1 + along / HandleSize :
+                a.Length() < 5 ? 1 + delta.X / 100 : b.Length() / a.Length();
+            scale = _axis < 0 ? new Vector3(value) : Vector3.One + axis * (value - 1);
+            label = $"× {value:G5}";
+        }
+        _valid = _edit.Preview(move, rotation, scale);
+        ApplyPose();
+        string constraint = _axis < 0 ? "" : " " + "XYZ"[_axis];
+        TransformStatus?.Invoke(_valid
+            ? $"{_operation}{constraint}   {label}   ·   X Y Z   ·   Enter applies   ·   Esc cancels"
+            : "Position out of range · Esc cancels");
+    }
+
+    private void FinishTransform(bool apply)
+    {
+        if (_edit is not { } edit || (apply && !_valid)) return;
+        _edit = null;
+        if (_fromHandle) ReleaseMouseCapture();
+        _fromHandle = false;
+        _axis = -1;
+        ApplyPose();
+        if (apply) Transformed?.Invoke(edit);
+        SelectionUpdated?.Invoke();
+    }
+
+    protected override void OnLostFocus()
+    {
+        FinishTransform(false);
+        base.OnLostFocus();
+    }
+
+    public bool TransformKey(KeyEventArgs e)
+    {
+        if (_edit == null)
+        {
+            if (!CanEdit || e.Modifiers != KeyModifiers.None || e.Key is not (Key.G or Key.R or Key.S))
+                return false;
+            StartTransform(e.Key == Key.G ? Operation.Move : e.Key == Key.R ? Operation.Rotate : Operation.Scale, -1, false);
+            return true;
+        }
+        if (e.Key == Key.Escape) FinishTransform(false);
+        else if (e.Key == Key.Enter) FinishTransform(true);
+        else if (!_fromHandle)
+        {
+            if (e.Key is Key.X or Key.Y or Key.Z)
+            {
+                int axis = (int)e.Key - (int)Key.X;
+                if (!e.IsRepeat) _axis = _axis == axis ? -1 : axis;
+            }
+            else if (e.Key == Key.Backspace && _number.Length > 0) _number = _number[..^1];
+            else if (_number.Length < 14)
+            {
+                int code = (int)e.Key;
+                if (code >= (int)Key.D0 && code <= (int)Key.D9) _number += code - (int)Key.D0;
+                else if (code >= (int)Key.NumPad0 && code <= (int)Key.NumPad9) _number += code - (int)Key.NumPad0;
+                else if (e.Key is Key.OemMinus or Key.Subtract) _number = _number.StartsWith('-') ? _number[1..] : "-" + _number;
+                else if ((e.Key is Key.OemComma or Key.OemPeriod or Key.Decimal) && !_number.Contains('.')) _number += ".";
+            }
+            UpdateTransform();
+        }
+        return true;
+    }
+}

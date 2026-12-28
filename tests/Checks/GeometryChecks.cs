@@ -314,6 +314,7 @@ internal static class GeometryChecks
             if (!doc.ExportGeometry().SequenceEqual(exported)) throw new Exception("Cut and paste failed.");
         }
         Console.WriteLine("Vertex cut, copy, paste, delete, move, history and MDX roundtrip passed.");
+        TransformChecks.Run();
         TextureChecks();
         PackChecks.Run(Fixture(800));
         using var classic = new MemoryStream(Fixture(800, teamBase: true));

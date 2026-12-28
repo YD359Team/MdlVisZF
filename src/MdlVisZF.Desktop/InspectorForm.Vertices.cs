@@ -20,10 +20,29 @@ internal sealed partial class InspectorForm
         CrossAxisAlignment = CrossAxisAlignment.Center, OverflowX = Overflow.Auto,
         Padding = new(6, 2), IsVisible = false
     };
+    private readonly StackPanel _gizmoTools = new()
+    {
+        Docking = Dock.Top, Orientation = Orientation.Horizontal, Spacing = 4,
+        Margin = new(8, 4), OverflowX = Overflow.Auto
+    };
     private int _activeMesh = -1;
 
     private void SetupVertices()
     {
+        foreach (var (op, title) in new[] { (WireView.Operation.Move, "Grab G"),
+                     (WireView.Operation.Rotate, "Rotate R"), (WireView.Operation.Scale, "Scale S") })
+        {
+            var button = new Button { Text = title };
+            button.Click += (_, _) => _view.ChooseOperation(op);
+            _view.OperationChanged += current => button.Text = current == op ? "• " + title : title;
+            if (op == WireView.Operation.Move) button.Text = "• " + title;
+            _gizmoTools.Children.Add(button);
+        }
+        _view.TransformStatus += text => _editStatus.Text = text;
+        _view.Transformed += edit =>
+        {
+            if (_document?.ApplyTransform(edit) == true) RevealMove(_activeMesh);
+        };
         _vertexMode.Click += (_, _) =>
         {
             _view.SetVertexMode(!_view.VertexMode);
@@ -41,6 +60,7 @@ internal sealed partial class InspectorForm
         _view.SelectionUpdated += UpdateEditBar;
         _view.KeyDown += (_, e) =>
         {
+            if (_view.TransformKey(e)) { e.Handled = true; return; }
             bool ctrl = e.Modifiers.HasFlag(KeyModifiers.Control);
             if (ctrl && e.Key is Key.Z or Key.Y)
             {
@@ -60,6 +80,8 @@ internal sealed partial class InspectorForm
     {
         _vertexMode.IsEnabled = _document != null && _meshes.Count > 0;
         _vertexMode.Text = _view.VertexMode ? "Object" : "Vertices";
+        _gizmoTools.IsVisible = _document != null && _activeMesh >= 0;
+        _gizmoTools.IsEnabled = !_view.VertexMode || _view.Vertices.Count > 0;
         _vertexBar.IsVisible = _view.VertexMode;
         if (!_view.VertexMode) return;
         int count = _view.Vertices.Count;

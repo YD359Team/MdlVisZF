@@ -232,6 +232,30 @@ try {
     await click(/^Redo$/);
     await checkVertices(count);
     console.log("Verified vertex keyboard commands, clipboard, history and exported counts");
+    async function transform(...keys) {
+        for (const key of keys) await page.keyboard.press(key);
+        const [file] = await Promise.all([page.waitForEvent("download",{timeout:10000}), click(/Export MDX copy/)]);
+        return readFile(await file.path());
+    }
+    await click(/^All$/);
+    const baseline = await transform("g","x","3","Escape");
+    if (!baseline.equals(saved)) throw new Error("Esc changed geometry");
+    await click(/^All$/);
+    const shifted = await transform("g","x","3","Enter");
+    const pos = header + 8;
+    if (shifted.readFloatLE(pos) !== saved.readFloatLE(pos)+3) throw new Error("G X 3 failed");
+    await click(/^Undo$/);
+    await click(/^All$/);
+    const rotated = await transform("r","z","9","0","Enter");
+    if (Math.abs(rotated.readFloatLE(pos+4)-1)>0.001) throw new Error("R Z 90 failed");
+    await click(/^Undo$/);
+    await click(/^All$/);
+    const scaled = await transform("s","z","2","Enter");
+    if (scaled.readFloatLE(pos+12*4+8) !== saved.readFloatLE(pos+12*4+8)*2)
+        throw new Error("S Z 2 failed");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(baseline)) throw new Error("Transform undo mismatch");
+    console.log("Verified keyboard transforms, axis constraints, Escape and undo");
     if (errors.length || writes.length) throw new Error(JSON.stringify({errors, writes}));
     console.log("Demo restored at " + url);
 } catch (error) {
