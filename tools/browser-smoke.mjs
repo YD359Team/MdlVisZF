@@ -43,6 +43,31 @@ try {
     }
     await click(/^New model$/);
     await page.getByRole("button",{name:/^Export MDX copy$/,disabled:false}).waitFor({state:"attached"});
+    await click(/^\+ Bone$/);
+    const boneName = page.getByRole("textbox").first();
+    const nameBox = await boneName.boundingBox({timeout:5000});
+    await page.mouse.click(nameBox.x + 14, nameBox.y + nameBox.height/2);
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("Helmet");
+    await click(/^Parent · None/);
+    await choose(-1);
+    await click(/^Apply bone$/);
+    const authored = await transform();
+    const jointOffset = authored.indexOf("Helmet");
+    if (jointOffset < 0 || authored.readInt32LE(jointOffset+84)!==0 ||
+        authored.readUInt32LE(authored.indexOf("PIVT")+4)!==24)
+        throw new Error("Bone authoring failed");
+    await click(/^Undo$/);
+    if ((await transform()).includes("Helmet")) throw new Error("Bone rename undo failed");
+    await click(/^Undo$/);
+    if ((await transform()).includes("Bone.001")) throw new Error("Bone add undo failed");
+    await click(/^Redo$/);
+    await click(/^Redo$/);
+    if (!(await transform()).equals(authored)) throw new Error("Bone redo differs");
+    await click(/^Undo$/);
+    await click(/^Undo$/);
+    console.log("Verified bone creation, rename, parenting and undo/redo");
+    await page.mouse.click(390,350);
     await page.keyboard.press("Shift+a");
     await choose(0);
     await page.getByRole("button",{name:/^Undo$/,disabled:false}).waitFor({state:"attached",timeout:5000});
@@ -206,6 +231,20 @@ try {
     if (!(await transform()).equals(cube)) throw new Error("Undo did not restore original weights");
     console.log("Verified rigid bone binding and byte-exact undo");
     await click(/^Vertices$/);
+    await click(/^All$/);
+    await click(/^100% ›$/);
+    await choose(-1);
+    await click(/^Bind vertices ›$/);
+    await choose(0);
+    const blend = await transform();
+    const groups = blend.indexOf("MTGC");
+    const matrices = blend.indexOf("MATS");
+    if (groups < 0 || matrices < 0 || blend.readUInt32LE(groups+4)!==2 || blend.readUInt32LE(groups+12)!==2 ||
+        blend.readUInt32LE(matrices+4)!==3 || blend.readUInt32LE(matrices+16)!==0)
+        throw new Error("Classic equal blend missing");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(cube)) throw new Error("Weight undo changed the mesh");
+    console.log("Verified vertex weight assignment, export and undo");
     await click(/^Ortho ›$/);
     await click(/^Front ›$/);
     await click(/^Right ›$/);
