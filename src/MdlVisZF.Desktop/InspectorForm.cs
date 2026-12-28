@@ -187,7 +187,7 @@ internal sealed partial class SceneEditor
         StyleToolbar(surface);
         _resource.Margin = new(8, 2);
         _resource.TextTrimming = TextTrimming.CharacterEllipsis;
-        var inspector = new DockPanel { Children = { _gizmoTools, _transform, _topology, surface, _resource, _properties } };
+        var inspector = new DockPanel { Children = { _gizmoTools, _coordinates, _transform, _topology, surface, _resource, _properties } };
         var properties = new DockItem("properties", "Properties", inspector) { CanClose = false };
         var chunks = new DockItem("chunks", "Chunks", details) { CanClose = false };
         host.DockTo(viewport);

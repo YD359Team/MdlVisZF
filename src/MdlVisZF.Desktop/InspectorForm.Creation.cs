@@ -39,11 +39,11 @@ internal sealed partial class SceneEditor
                 try
                 {
                     uint material = _activeMesh >= 0 ? _meshes[_activeMesh].MaterialId : 0;
-                    int id = _document.AddPrimitive(kind,material);
+                    int id = _document.AddBeside(kind, material, _levels.Length == 0 ? -1 : _levels[_level]);
                     RebuildScene(id);
                     _showOutline?.Invoke();
                     _view.Focus();
-                    _editStatus.Text = $"{kind} added at origin · G to move";
+                    _editStatus.Text = $"{kind} added · G to move";
                 }
                 catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException)
                 {

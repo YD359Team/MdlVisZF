@@ -148,10 +148,10 @@ internal sealed partial class SceneEditor
                 _level = level;
             }
             _view.Highlight(mesh);
-            if (_document != null)
+            if (_document == null && !mesh.Positions.IsEmpty)
             {
-                var offset = _document.Offset(mesh);
-                Row($"Offset   X {offset.X:G6}   Y {offset.Y:G6}   Z {offset.Z:G6}");
+                var center = GeometryTransform.Center(mesh, null);
+                Row($"Center   X {center.X:G6}   Y {center.Y:G6}   Z {center.Z:G6}");
             }
             Row($"{mesh.Positions.Length:N0} vertices    {mesh.Indices.Length / 3:N0} triangles");
             if (mesh.MaterialId >= _assets.MaterialCount) Row("Material reference unresolved");

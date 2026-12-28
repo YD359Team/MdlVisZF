@@ -36,6 +36,19 @@ internal static class PrimitiveChecks
             if (model.Redo() == null) throw new Exception("Primitive redo failed.");
         if (!saved.SequenceEqual(model.ExportGeometry())) throw new Exception("Creation history mismatch.");
         var imported = new ModelDocument(new MemoryStream(modern));
+        if (Math.Abs(imported.Position(0).X + 1.3f) > 1e-5f || Math.Abs(imported.Position(1).X - 1.3f) > 1e-5f)
+            throw new Exception("Demo crystal centers must differ.");
+        int near = imported.AddBeside(Primitive.Cube, 0, 0);
+        var cube = imported.Meshes[near].Positions.ToArray();
+        if (cube.Min(v => v.X) <= 2.3f || cube.Max(v => v.X) > 4.1f || imported.Position(near).X < 3)
+            throw new Exception("New cube should fit beside the crystals.");
+        imported.Translate(near, Vector3.UnitZ);
+        if (imported.Position(near).Z != 1 || imported.Position(near, [0]) != cube[0] + Vector3.UnitZ)
+            throw new Exception("Position must include translation.");
+        imported.Undo();
+        imported.Undo();
+        if (!modern.SequenceEqual(imported.ExportGeometry())) throw new Exception("Placement undo failed.");
+        Console.WriteLine("Crystal centers, adaptive placement and vertex positions passed.");
         int added = imported.AddPrimitive(Primitive.Cylinder);
         if (new ModelDocument(new MemoryStream(imported.ExportGeometry())).Meshes.Count != added+1)
             throw new Exception("Add to imported Reforged model failed.");

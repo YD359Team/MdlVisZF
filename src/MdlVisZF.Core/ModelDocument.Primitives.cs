@@ -12,6 +12,36 @@ public sealed partial class ModelDocument
         return AppendGeometry(BuildPrimitive(kind,material));
     }
 
+    // Place beside the current LOD in model space. Hidden LODs must not set the scale.
+    public int AddBeside(Primitive kind, uint material, int lod)
+    {
+        Vector3 min = new(float.MaxValue), max = new(float.MinValue);
+        foreach (var mesh in Meshes)
+        {
+            if (mesh.LevelOfDetail >= 0 && mesh.LevelOfDetail != lod) continue;
+            var offset = Offset(mesh);
+            foreach (var point in mesh.Positions.Span)
+            {
+                min = Vector3.Min(min, point + offset);
+                max = Vector3.Max(max, point + offset);
+            }
+        }
+        if (min.X > max.X) return AddPrimitive(kind, material);
+        var extent = max - min;
+        float span = Math.Max(extent.X, Math.Max(extent.Y, extent.Z));
+        float half = span > 0 ? Math.Min(16, span / 6) : 16;
+        var center = min * .5f + max * .5f;
+        center.X = max.X + half * 1.2f;
+        var shape = BuildPrimitive(kind, material);
+        var positions = shape.Positions.ToArray();
+        for (int i = 0; i < positions.Length; i++)
+        {
+            positions[i] = center + positions[i] * (half / 16);
+            if (!Finite(positions[i])) throw new InvalidOperationException("Placement out of range.");
+        }
+        return AppendGeometry(shape with { Positions = positions });
+    }
+
     private int AppendGeometry(Geoset mesh)
     {
         if (!_index.Chunks.Any(c => c.Tag == "GEOS"))

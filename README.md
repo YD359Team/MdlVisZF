@@ -26,7 +26,9 @@ Each build includes GeometryDemo.mdx. See [Build and run](docs/platforms.md) for
 **New model** opens an empty Classic MDX 800 document with a root, default
 material and no meshes or sequences. Use **+ Add**, **Shift+A** in the viewport
 or the viewport context menu. Each cube, UV sphere, cylinder or plane becomes
-a new geoset at the origin. Press **G** to move it. Undo removes the addition.
+a new geoset. The first shape starts at the origin. Later shapes appear just
+outside the visible LOD along +X, centered on its Y and Z range. Their width
+is one third of the largest model span, capped at 32 units. Press **G** to move it. Undo removes the addition.
 In an existing model the new geoset uses the active material (otherwise M0),
 shared LOD and a basic binding to node 0. Verify the binding before use in game.
 
@@ -159,8 +161,11 @@ and scale uses a factor. Use Backspace to correct a number.
 
 ### Move a geoset and export a copy
 
-Select G0, enter 0.25 in X and click **Move**. Values are relative to the current
-position in model units. Dots and decimal commas work. One move is one undo step.
+**Position** displays the center of the rest geometry bounds in model units.
+It follows the selected vertices in edit mode. For example, G0 and G1 of
+GeometryDemo have X centers of −1.3 and +1.3. Enter 0.25 in X and click **Move**
+to place the center at X = 0.25. Click **Position** to switch to **Delta** for a
+relative movement instead. Dots and decimal commas work. One move is one undo step.
 **Undo** and **Redo** follow the affected mesh across detail levels. The camera
 keeps the original framing, so large translations can move geometry off screen.
 

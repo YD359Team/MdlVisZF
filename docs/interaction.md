@@ -266,3 +266,13 @@ Copy faces from B into A, undo in A and verify B is unchanged. Hide B, restore
 it, and export each side independently. In both panes check the six compass
 endpoints after orbiting. Positive X is Right, negative Y Front and positive Z
 Top. At exact alignment the two depth endpoints separate for picking.
+
+## Position and displacement
+
+Position uses the same axis-aligned bounds center as the transform gizmo,
+including accumulated translation. It describes rest geometry, independent of
+the current animation frame. Toggle to Delta for relative moves. Extrude uses
+the difference between the entered target and selection center in Position
+mode. Untouched fields give zero displacement, including when display rounding
+hides significant digits. Adding beside existing geometry uses model +X to
+keep the new object visible without intersecting the current LOD in rest pose.

@@ -40,6 +40,12 @@ public sealed partial class ModelDocument
 
     public Vector3 Offset(Geoset mesh) => _offsets.GetValueOrDefault(mesh);
 
+    public Vector3 Position(int id, IEnumerable<int>? selected = null)
+    {
+        var mesh = Meshes[id];
+        return GeometryTransform.Center(mesh, selected) + Offset(mesh);
+    }
+
     private static bool Finite(Vector3 point) =>
         float.IsFinite(point.X) && float.IsFinite(point.Y) && float.IsFinite(point.Z);
 
