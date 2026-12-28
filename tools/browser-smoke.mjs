@@ -32,7 +32,35 @@ try {
     const oneMesh = () => page.waitForEvent("console", {
         predicate: m => m.text().includes("Loaded 1 geosets"), timeout: 15000
     });
-    await Promise.all([oneMesh(), click(/^New cube$/)]);
+    async function choose(index) {
+        await page.keyboard.press(index < 0 ? "End" : "Home");
+        for (let i=0; i<index; i++) await page.keyboard.press("ArrowDown");
+        await page.keyboard.press("Enter");
+    }
+    async function more(index) {
+        await click(/^More ›$/);
+        await choose(index);
+    }
+    await click(/^New model$/);
+    await page.getByRole("button",{name:/^Export MDX copy$/,disabled:false}).waitFor({state:"attached"});
+    await page.keyboard.press("Shift+a");
+    await choose(0);
+    await page.getByRole("button",{name:/^Undo$/,disabled:false}).waitFor({state:"attached",timeout:5000});
+    await checkMesh(24,12);
+    await click(/^\+ Add$/);
+    await choose(1);
+    const pair = await transform();
+    const firstMesh = pair.indexOf("VRTX");
+    const secondMesh = pair.indexOf("VRTX",firstMesh+4);
+    if (secondMesh < 0 || pair.readUInt32LE(secondMesh+4) <= 24) throw new Error("Sphere missing after add");
+    await click(/^Undo$/);
+    await checkMesh(24,12);
+    await click(/^Undo$/);
+    const empty = await transform();
+    if (empty.includes("VRTX") || empty.includes("SEQS") || empty.readUInt32LE(empty.indexOf("GEOS")+4))
+        throw new Error("New model must be empty");
+    console.log("Verified new model, Shift+A, Add menu, cube, sphere, undo and empty export");
+    await Promise.all([oneMesh(), more(0)]);
     await checkSolid();
     await click(/^Grid: Z = 0$/);
     await click(/^Grid: Base$/);
@@ -165,13 +193,13 @@ try {
     console.log("MDX 1200 rendered without embedded images");
     // Synthetic 8x8 raw BGRA JPEG BLP1 stored at textures/CRYSTAL.blp.
     const pack = Buffer.from("UEsDBBQAAAAIAIgCnF2LVBNxNgEAAAICAAAUAAAAdGV4dHVyZXMvQ1JZU1RBTC5ibHBz8gkwZIACDiiGARZGBorAP8q0M6QA8f8b/98x8Dmm5CelgvlAkdsMzgyMFIL/BxhEOICe5WBxFmTwFWSIFGTwFmT4f4RBnoGBkRWiBuYMRiZmFlY2dg5OLm6ggq0CDEyMzMxMLMysrCwsQNlaoDwDiyCrkKKhI5twYCK7UqGIUePEhRzKThsPigZd/KBinFTUxMklJi4hKaWqpq6hqWViamZuYWnl7OLq5u7h6RUcEhoWHhEZlZySmpaekZlVXFJaVl5RWdXc0trW3tHZNWnylKnTps+YOWvR4iVLly1fsXLVps1btm7bvmPnrkOHjxw9dvzEyVOXLl+5eu36jZu3Hj56/OTps+cvXr76+Onzl6/fvv/4+ev/LQY+FmcGX4ZIBm8GBnuGf9avf95f/5Jp//6u/zcBUEsBAhQDFAAAAAgAiAKcXYtUE3E2AQAAAgIAABQAAAAAAAAAAAAAAIABAAAAAHRleHR1cmVzL0NSWVNUQUwuYmxwUEsFBgAAAAABAAEAQgAAAGgBAAAAAA==","base64");
-    const [packs] = await Promise.all([page.waitForEvent("filechooser",{timeout:15000}),click(/Textures ZIP/)]);
+    const [packs] = await Promise.all([page.waitForEvent("filechooser",{timeout:15000}),more(1)]);
     await packs.setFiles({name:"Art.zip",mimeType:"application/zip",buffer:pack});
     await page.getByRole("button",{name:/ZIP 1\/1/}).waitFor({state:"attached",timeout:10000});
     console.log("Resolved JPEG BLP from ZIP");
     await click(/^Detach$/);
     await checkSolid();
-    await Promise.all([loaded(), click(/Reload demo/)]);
+    await Promise.all([loaded(), more(-1)]);
     // The tree mirror has semantic nodes without layout boxes. Pick the actual
     // rendered teal crystal, whose projected octahedron is convex.
     await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
