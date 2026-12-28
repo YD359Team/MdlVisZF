@@ -587,8 +587,53 @@ try {
         throw new Error("Bone axis drag failed");
     await click(/^Undo$/);
     if (!(await transform()).equals(unkeyed)) throw new Error("Bone axis drag undo failed");
+    await click(/^Copy pose$/);
+    await click(/^\+40 ms$/);
+    await click(/^Paste pose$/);
+    const posePaste = await transform();
+    if (posePaste.readInt32LE(added+108)!==80 || !posePaste.includes("KGSC"))
+        throw new Error("Missing pasted pose");
+    const poseX = poseRail.x + 7 + (poseRail.width-14)*80/1600;
+    await page.mouse.click(poseX,keyY);
+    await page.keyboard.down("Shift");
+    await page.mouse.move(poseX,keyY+22);
+    await page.mouse.down();
+    await page.mouse.move(poseX+(poseRail.width-14)/4,keyY+22,{steps:5});
+    await page.mouse.up();
+    await page.keyboard.up("Shift");
+    const movedGroup = await transform();
+    const movedAt = tag => movedGroup.readInt32LE(movedGroup.indexOf(tag,added)+16);
+    if (Math.abs(movedAt("KGTR")-480)>4 || movedAt("KGTR")!==movedAt("KGRT") || movedAt("KGSC")!==80)
+        throw new Error("Multi-key drag affected wrong rows " + ["KGTR","KGRT","KGSC"].map(movedAt));
     await click(/^Undo$/);
-    console.log("Verified bone gizmo drag");
+    if (!(await transform()).equals(posePaste)) throw new Error("Group drag not atomic");
+    console.log("Verified grouped key drag and undo");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(unkeyed)) throw new Error("Pose paste not atomic");
+    await click(/^Undo$/);
+    console.log("Verified bone gizmo drag and pose clipboard");
+    const clipBase = await transform();
+    await click(/^Clip…$/);
+    await click(/^Copy clip$/);
+    await click(/^Duplicate$/);
+    const copiedClip = await transform();
+    const seq = copiedClip.indexOf("SEQS");
+    if (copiedClip.readInt32LE(seq+4)!==396 || copiedClip.readInt32LE(copiedClip.indexOf("KGTR")+4)!==6)
+        throw new Error("Duplicate did not copy Stand");
+    await click(/^Delete clip$/);
+    if (!(await transform()).equals(clipBase)) throw new Error("Delete did not restore original clip bytes");
+    await click(/^Paste clip$/);
+    const imported = await transform();
+    if (imported.readInt32LE(seq+4)!==396 || imported.readInt32LE(imported.indexOf("KGTR")+4)!==6)
+        throw new Error("Clip paste missing");
+    await click(/^Undo$/);
+    await click(/^New clip$/);
+    const blankClip = await transform();
+    if (blankClip.readInt32LE(seq+4)!==396 || blankClip.readInt32LE(blankClip.indexOf("KGTR")+4)!==3)
+        throw new Error("New clip should have no keys");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(clipBase)) throw new Error("Undo failed after clip edits");
+    console.log("Verified clip duplication, removal, import and blank creation");
     console.log("Verified pose preview, Auto Key rotation and scale");
     console.log("Verified pose key insertion, deletion and undo");
     if (errors.length || writes.length) throw new Error(JSON.stringify({errors, writes}));
