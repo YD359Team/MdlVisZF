@@ -127,6 +127,7 @@ internal sealed partial class WireView : InteractiveControl
         if (VertexMode && _selection != null)
             foreach (var m in _meshes)
                 if (ReferenceEquals(m.Mesh, _selection)) DrawVertices(g, m.Screen);
+        DrawEmpty(g);
         Gizmo(g, default);
         g.Restore();
     }

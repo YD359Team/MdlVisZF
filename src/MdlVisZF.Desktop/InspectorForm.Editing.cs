@@ -28,6 +28,8 @@ internal sealed partial class InspectorForm
 
     private void UpdateEditBar()
     {
+        _add.IsEnabled = _document != null;
+        _view.ContextMenu = _add.IsEnabled ? _primitives : null;
         _undo.IsEnabled = _document?.CanUndo == true;
         _redo.IsEnabled = _document?.CanRedo == true;
         _export.IsEnabled = _newModel || _document?.HasEdits == true;
@@ -35,7 +37,7 @@ internal sealed partial class InspectorForm
         _transform.IsVisible = _move.IsEnabled;
         _editStatus.Text = _document == null
             ? (_meshes.Count > 0 ? "Read only above 64 MiB" : "")
-            : _newModel && !_document.HasEdits ? "New cube · ready to export" : _document.HasEdits ? "Edited · geometry only, bounds unchanged" :
+            : _newModel && !_document.HasEdits ? (_meshes.Count == 0 ? "Shift + A · Add mesh" : "Ready to export") : _document.HasEdits ? "Edited · geometry only, bounds unchanged" :
               _move.IsEnabled ? "Enter a delta in model units" : "Select a geoset to move";
         UpdateVertices();
     }

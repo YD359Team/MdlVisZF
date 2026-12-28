@@ -6,7 +6,8 @@ namespace MdlVisZF.Desktop;
 
 internal sealed partial class InspectorForm
 {
-    private readonly Button _packButton = new() { Text = "Textures ZIP…" };
+    private Func<Task> _choosePack = () => Task.CompletedTask;
+    private readonly Button _packButton = new() { Text = "Textures ZIP…", IsVisible = false };
     private readonly Button _detach = new() { Text = "Detach", IsVisible = false };
     private TexturePack? _pack;
     private readonly Dictionary<int, PreviewTexture> _fixedImages = [];
@@ -15,7 +16,7 @@ internal sealed partial class InspectorForm
     {
         _images.Clear();
         foreach (var pair in _fixedImages) _images.Add(pair.Key, pair.Value);
-        _detach.IsVisible = _pack != null;
+        _packButton.IsVisible = _detach.IsVisible = _pack != null;
         _packButton.Text = _pack == null ? "Textures ZIP…" : "ZIP active…";
         if (_pack != null && _assets != null)
         {
@@ -40,7 +41,8 @@ internal sealed partial class InspectorForm
             ApplyPack();
             Inspect(_tree.SelectedNode?.Content as Entry);
         };
-        _packButton.Click += async (_, _) =>
+        _packButton.Click += async (_, _) => await _choosePack();
+        _choosePack = async () =>
         {
             try
             {

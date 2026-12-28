@@ -1,0 +1,74 @@
+using MdlVisZF.Core;
+using ZeppelinForms.Drawing.Primitives;
+using ZeppelinForms.Forms.Controls;
+using ZeppelinForms.Forms.Dialogs;
+using ZeppelinForms.Input.Keyboard;
+
+namespace MdlVisZF.Desktop;
+
+internal sealed partial class InspectorForm
+{
+    private readonly Button _add = new() { Text = "+ Add", ToolTip = "Add mesh · Shift + A" };
+    private readonly List<MenuItem> _primitives = [];
+
+    private void Popup(Button button, List<MenuItem> items)
+    {
+        var p = button.GetAbsolutePosition();
+        ShowContextMenu(items,new Point(p.X,p.Y + button.ActualSize.Height));
+    }
+
+    private async Task CreateAsync(bool sample)
+    {
+        if (!await MayReplaceAsync()) return;
+        using var data = new MemoryStream(sample ? StarterModel.Cube() : StarterModel.Empty(), false);
+        LoadModel(sample ? "Animated cube.mdx" : "Untitled.mdx", data);
+        _newModel = _document != null;
+        UpdateEditBar();
+        _showOutline?.Invoke();
+        _view.Focus();
+    }
+
+    private void SetupCreation()
+    {
+        foreach (var kind in Enum.GetValues<Primitive>())
+        {
+            var item = new MenuItem { Text = kind.ToString() };
+            item.Click += async (_,_) =>
+            {
+                if (_document == null) return;
+                try
+                {
+                    uint material = _activeMesh >= 0 ? _meshes[_activeMesh].MaterialId : 0;
+                    int id = _document.AddPrimitive(kind,material);
+                    RebuildScene(id);
+                    _showOutline?.Invoke();
+                    _view.Focus();
+                    _editStatus.Text = $"{kind} added at origin · G to move";
+                }
+                catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException)
+                {
+                    await MessageBox.ShowAsync(this,ex.Message);
+                }
+            };
+            _primitives.Add(item);
+        }
+        _add.Click += (_,_) => Popup(_add,_primitives);
+        _view.AddRequested += position => { if (_add.IsEnabled) ShowContextMenu(_primitives,position); };
+    }
+
+    private void RebuildScene(int id)
+    {
+        _view.SetVertexMode(false);
+        _view.Pause();
+        _activeMesh = -1;
+        _tree.SelectedNode = null;
+        _tree.Nodes.Clear();
+        _nodesById.Clear();
+        _filter = null;
+        _view.Highlight(null);
+        PopulateTree();
+        RefreshView();
+        if (id < _meshes.Count) RevealMove(id);
+        UpdateEditBar();
+    }
+}

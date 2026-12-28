@@ -61,7 +61,7 @@ internal sealed partial class InspectorForm
         _view.SelectionUpdated += UpdateEditBar;
         _view.KeyDown += (_, e) =>
         {
-            if (_view.TransformKey(e)) { e.Handled = true; return; }
+            if (_view.AddShortcut(e) || _view.TransformKey(e)) { e.Handled = true; return; }
             bool ctrl = e.Modifiers.HasFlag(KeyModifiers.Control);
             if (e.Key is Key.NumPad1 or Key.NumPad3 or Key.NumPad7)
             {
@@ -112,7 +112,8 @@ internal sealed partial class InspectorForm
         int? id = redo ? _document?.Redo() : _document?.Undo();
         if (id == null) return;
         _view.ClearElements();
-        RevealMove(id);
+        if (_nodesById.Count != _meshes.Count) RebuildScene(id.Value);
+        else RevealMove(id);
     }
 
     private void VertexCommand(Key key)

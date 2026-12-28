@@ -30,7 +30,7 @@ internal sealed partial class InspectorForm
     {
         try { _shelf = ModelShelf.Load(_shelfFile); }
         catch (Exception ex) { _lookup.Text = ex.Message; }
-        var back = new Button { Text = "Back to editor" };
+        var back = new Button { Text = "Back", ToolTip = "Return to editor" };
         var bar = new StackPanel
         {
             Docking = Dock.Top, Orientation = Orientation.Horizontal, Spacing = 5, Padding = new(6),
@@ -62,7 +62,8 @@ internal sealed partial class InspectorForm
             if (!_rowsShown.Contains(next))
             {
                 PresentRows(variants, item);
-                _count.Text = "Variants · change search to return";
+                _resetCatalog.IsVisible = true;
+                _count.Text = $"Variants · {variants.Length} of {_catalog.Models.Length:N0}";
             }
             RevealGame(next);
         };
@@ -127,6 +128,7 @@ internal sealed partial class InspectorForm
                 token.ThrowIfCancellationRequested();
                 _previewInfo.Text += $"\nTextures {result.Images.Count}/{result.Requested}" +
                     ((data.assets.Warning ?? result.Warnings.FirstOrDefault()) is { } message ? "   ·   " + message : "");
+                _previewInfo.ToolTip = string.Join("\n",result.Warnings.Concat(result.Images.Select(p => $"T{p.Key} · {p.Value.Source} · {p.Value.Path}")));
                 _preview.Bind(data.assets, result.Images.ToDictionary(p => p.Key, p => p.Value.Image));
             }
             finally { _archiveGate.Release(); }

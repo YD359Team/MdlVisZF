@@ -97,7 +97,12 @@ internal sealed partial class InspectorForm
         _resource.Text = _assets?.Warning ?? "";
         if (entry == null || _assets == null)
         {
-            Row("Select a mesh in the viewport to edit.");
+            if (_meshes.Count == 0)
+            {
+                Row(_document == null ? "Open a file or create a model." : "Add a mesh with Shift + A.");
+                return;
+            }
+            Row("Select a mesh to edit.");
             Row("Middle drag    Orbit");
             Row("Shift + middle drag    Pan");
             Row("Wheel    Zoom to cursor");

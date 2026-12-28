@@ -29,6 +29,8 @@ internal sealed partial class InspectorForm : Form
     private readonly Dictionary<int, string> _gameSource = [];
 
     private readonly WireView _view = new();
+    private readonly Button _lod = new() { Text = "Next LOD", IsVisible = false };
+    private readonly Button _clear = new() { Text = "Show all", IsVisible = false };
     private readonly Label _stats = new() { HorizontalContentAlign = HorizontalContentAlignment.Left, TextColor = new(164, 180, 198) };
     private IReadOnlyList<Geoset> _meshes = [];
     private int[] _levels = [];
@@ -39,19 +41,12 @@ internal sealed partial class InspectorForm : Form
 
     public InspectorForm(string? initialPath, Func<string, string?>? nativePicker = null, Action<string, byte[]>? download = null)
     {
-        Title = "MdlVisZF  •  MDX inspector";
+        Title = "MdlVisZF  •  Model editor";
         Size = new Size(1140, 760);
         var open = new PrimaryButton { Text = "Open MDX…" };
-        var create = new Button { Text = "New cube", Docking = Dock.Left };
-        create.Click += async (_, _) =>
-        {
-            if (!await MayReplaceAsync()) return;
-            using var cube = new MemoryStream(StarterModel.Cube(), false);
-            LoadModel("Cube.mdx", cube);
-            _newModel = _document != null;
-            UpdateEditBar();
-            _showOutline?.Invoke();
-        };
+        var create = new Button { Text = "New model", Docking = Dock.Left };
+        create.Click += async (_,_) => await CreateAsync(false);
+        SetupCreation();
         Closed += (_, _) => _view.Pause();
         var previous = new Button { Text = "Previous" };
         var next = new Button { Text = "Next" };
@@ -78,7 +73,7 @@ internal sealed partial class InspectorForm : Form
                 await MessageBox.ShowAsync(this, ex.Message);
             }
         };
-        var analyze = new Button { Text = "Analyzer DLL…" };
+        var analyze = new MenuItem { Text = "Analyzer DLL…" };
         analyze.Click += async (_, _) =>
         {
             if (_index is not { } model)
@@ -108,24 +103,22 @@ internal sealed partial class InspectorForm : Form
         next.Click += (_, _) => ShowPage(_start + PageSize);
         var reset = new Button { Text = "Fit view" };
         reset.Click += (_, _) => _view.ResetCamera();
-        var lod = new Button { Text = "Next LOD" };
-        lod.Click += (_, _) =>
+        _lod.Click += (_, _) =>
         {
             if (_levels.Length < 2) return;
             if (_tree.SelectedNode?.Content is Entry { Kind: Kind.Mesh }) ClearSelection();
             _level = (_level + 1) % _levels.Length;
             RefreshView();
         };
-        var clear = new Button { Text = "Show all" };
-        clear.Click += (_, _) => ClearSelection();
-        var tool = new Button { Text = "Pointer: Select" };
+        _clear.Click += (_, _) => ClearSelection();
+        var tool = new Button { Text = "Select", ToolTip = "Left mouse tool · Select, Orbit or Pan" };
         tool.Click += (_, _) =>
         {
             _view.CycleTool();
-            tool.Text = $"Pointer: {_view.Tool}";
+            tool.Text = _view.Tool.ToString();
         };
-        var plus = new Button { Text = "+" };
-        var minus = new Button { Text = "−" };
+        var plus = new MenuItem { Text = "Zoom in" };
+        var minus = new MenuItem { Text = "Zoom out" };
         plus.Click += (_, _) => _view.Zoom(1);
         minus.Click += (_, _) => _view.Zoom(-1);
         SetupTextures(nativePicker);
@@ -134,20 +127,28 @@ internal sealed partial class InspectorForm : Form
         {
             Orientation = Orientation.Horizontal, Spacing = 4, Docking = Dock.Top,
             Padding = new(6, 4), OverflowX = Overflow.Auto,
-            Children = { tool, _vertexMode, minus, plus, reset, lod, clear, _mode, _view.GridButton(), _view.ViewButton() }
+            Children = { _add, _vertexMode, tool, reset, _lod, _clear, _mode, _view.GridButton(), _view.ViewButton() }
         };
         var actions = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 4, Docking = Dock.Right,
             Children = { _packButton, _detach, _undo, _redo, _export }
         };
-        if (!OperatingSystem.IsBrowser()) actions.Children.Add(analyze);
+        var more = new Button { Text = "More ›" };
+        var example = new MenuItem { Text = "Animated cube sample" };
+        example.Click += async (_,_) => await CreateAsync(true);
+        var zip = new MenuItem { Text = "Textures ZIP…" };
+        zip.Click += async (_,_) => await _choosePack();
+        List<MenuItem> options = [example, zip, MenuItem.Separator, plus, minus];
+        if (!OperatingSystem.IsBrowser()) options.Add(analyze);
         else if (initialPath != null)
         {
-            var demo = new Button { Text = "Reload demo" };
+            var demo = new MenuItem { Text = "Reload demo" };
             demo.Click += async (_, _) => { if (await MayReplaceAsync()) LoadModel(initialPath); };
-            actions.Children.Add(demo);
+            options.Add(demo);
         }
+        more.Click += (_,_) => Popup(more,options);
+        actions.Children.Add(more);
         var details = new StackPanel
         {
             Orientation = Orientation.Vertical, Spacing = 8, Padding = new(12),
@@ -168,7 +169,8 @@ internal sealed partial class InspectorForm : Form
         host.DockTo(viewport);
         host.DockTo(outline, DockPosition.Right, size: 0.275f);
         host.DockTo(properties, DockPosition.Bottom, outline, 0.42f);
-        host.DockTo(chunks, DockPosition.Tabbed, outline);
+        host.DockTo(chunks, DockPosition.Tabbed, properties);
+        host.Show(properties);
         SetupFolders(host, outline, viewport, nativePicker);
         host.Show(outline);
         _showOutline = () => host.Show(outline);
@@ -196,11 +198,12 @@ internal sealed partial class InspectorForm : Form
             Margin = new(4, 0, 14, 0)
         };
         open.Docking = Dock.Left;
+        _summary.TextColor = new(178,192,207);
         _summary.Margin = new(12, 0);
         var header = new DockPanel
         {
             Docking = Dock.Top, Padding = new(8, 6), Background = new(32, 37, 45),
-            Children = { brand, open, create, actions, _summary }
+            Children = { brand, create, open, actions, _summary }
         };
         var footer = new DockPanel
         {
@@ -227,7 +230,7 @@ internal sealed partial class InspectorForm : Form
         _newModel = false;
         _view.BindMotion(null);
         _archiveHd = archiveHd;
-        Title = "MdlVisZF  •  MDX inspector";
+        Title = "MdlVisZF  •  Model editor";
         CancelLookup();
         _document = null;
         _images.Clear();
@@ -235,8 +238,10 @@ internal sealed partial class InspectorForm : Form
         if (_pack != null) _packButton.Text = "ZIP active…";
         _view.Bind(null, _images);
         _meshes = [];
+        _lod.IsVisible = _clear.IsVisible = false;
         _levels = [];
         _level = 0;
+        _view.EmptyDocument = false;
         _view.SetMeshes([], [], true);
         _filter = null;
         _view.Highlight(null);
@@ -271,7 +276,7 @@ internal sealed partial class InspectorForm : Form
                 RefreshView(reset: true);
                 if (_meshes.Any(m => m.Indices.Length > 0))
                 {
-                    Title = $"MdlVisZF  •  MDX inspector  •  {Path.GetFileName(path)}";
+                    Title = $"MdlVisZF  •  Model editor  •  {Path.GetFileName(path)}";
                     if (OperatingSystem.IsBrowser()) Console.WriteLine($"Loaded {_meshes.Count} geosets");
                 }
             }
@@ -293,12 +298,15 @@ internal sealed partial class InspectorForm : Form
 
     private void RefreshView(bool reset = false)
     {
+        _lod.IsVisible = _levels.Length > 1;
+        _clear.IsVisible = _filter != null;
         int lod = _levels.Length == 0 ? -1 : _levels[_level];
         var visible = _meshes.Where(m => m.LevelOfDetail < 0 || m.LevelOfDetail == lod)
             .Where(m => m.Positions.Length > 0 && (_filter == null || _filter.Contains(m.MaterialId))).ToArray();
+        _view.EmptyDocument = _document != null && _meshes.Count == 0;
         _view.SetMeshes(visible, _meshes, reset, _document);
         string level = lod < 0 ? "" : $"LOD {lod}   •   ";
-        _stats.Text = visible.Length == 0 ? "No triangles at this level." :
+        _stats.Text = _view.EmptyDocument ? "Empty model" : visible.Length == 0 ? "No triangles at this level." :
             $"{level}{visible.Length} geosets   •   {visible.Sum(m => m.Positions.Length):N0} vertices   •   " +
             $"{visible.Sum(m => m.Indices.Length) / 3:N0} triangles";
     }

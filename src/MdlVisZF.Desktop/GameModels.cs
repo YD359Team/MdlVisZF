@@ -16,25 +16,36 @@ internal sealed partial class InspectorForm
     private readonly Button _openGame = new PrimaryButton { Text = "Open model", IsEnabled = false };
     private GameCatalog? _catalog;
     private CancellationTokenSource? _scan;
-    private bool _unitsOnly, _opening;
+    private bool _opening, _clearingFilters;
+    private readonly CheckBox _unitsOnly = new() { Text = "Units only" };
+    private readonly Button _resetCatalog = new() { Text = "Show all", IsVisible = false, ToolTip = "Clear search, units and collection filters" };
+    private readonly Dictionary<ShelfFilter,Button> _collections = [];
 
     private GameModel[] _rowsShown = [];
 
     private DockItem SetupCatalog(DockHost host, DockItem outline, DockItem viewport)
     {
         SetupPreview(host, viewport);
-        var scope = new Button { Text = "Library" };
-        scope.Click += (_, _) =>
+        var collections = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, OverflowX = Overflow.Auto };
+        foreach (var scope in Enum.GetValues<ShelfFilter>())
         {
-            _scope = (ShelfFilter)(((int)_scope + 1) % 3);
-            scope.Text = _scope == ShelfFilter.All ? "Library" : _scope.ToString();
-            FilterCatalog();
-        };
-        var units = new Button { Text = "All models" };
-        units.Click += (_, _) =>
+            var button = new Button { Text = scope == ShelfFilter.All ? "Library" : scope.ToString(), Padding = new(7,4) };
+            _collections.Add(scope,button);
+            button.Click += (_,_) => { _scope = scope; FilterCatalog(); };
+            collections.Children.Add(button);
+        }
+        _query.Watermark = "Name, race or rawcode";
+        _unitsOnly.CheckedChanged += (_,_) => FilterCatalog();
+        _resetCatalog.Click += (_,_) =>
         {
-            _unitsOnly = !_unitsOnly;
-            units.Text = _unitsOnly ? "Units only" : "All models";
+            _clearingFilters = true;
+            try
+            {
+                _unitsOnly.IsChecked = false;
+                _scope = ShelfFilter.All;
+                _query.Text = "";
+            }
+            finally { _clearingFilters = false; }
             FilterCatalog();
         };
         var refresh = new Button { Text = "Rescan" };
@@ -61,9 +72,9 @@ internal sealed partial class InspectorForm
             Docking = Dock.Top, Spacing = 5, Padding = new(6),
             Children =
             {
-                new Label { Text = "Name, race, category or rawcode" },
+                collections,
                 new DockPanel { Children = { categories, _query } },
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, OverflowX = Overflow.Auto, Children = { units, scope, refresh } },
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, OverflowX = Overflow.Auto, Children = { _unitsOnly, refresh, _resetCatalog } },
                 _count
             }
         };
@@ -78,10 +89,17 @@ internal sealed partial class InspectorForm
 
     private void FilterCatalog()
     {
-        if (_catalog == null) return;
-        var rows = _shelf.Filter(_catalog.Search(_query.Text ?? "", _unitsOnly), _scope);
+        if (_catalog == null || _clearingFilters) return;
+        foreach (var (scope,button) in _collections)
+            button.TextColor = scope == _scope ? new(103,226,206) : new(175,185,199);
+        bool searching = !string.IsNullOrWhiteSpace(_query.Text);
+        _resetCatalog.IsVisible = searching || _unitsOnly.IsChecked || _scope != ShelfFilter.All;
+        var rows = _shelf.Filter(_catalog.Search(_query.Text ?? "", _unitsOnly.IsChecked), _scope);
         PresentRows(rows, _selectedGame);
-        _count.Text = $"{rows.Length:N0} / {_catalog.Models.Length:N0} models" +
+        string label = _scope != ShelfFilter.All ? _scope.ToString() : searching ? "Search" :
+            _unitsOnly.IsChecked ? "Units" : "Library";
+        _count.Text = (_resetCatalog.IsVisible ? $"{label} · {rows.Length:N0} of {_catalog.Models.Length:N0}" :
+            $"Library · {rows.Length:N0} models") +
             (_catalog.Warnings.FirstOrDefault() is string warning ? "\n" + warning :
                 _catalog.Models.Length == 0 ? "\nNo named MDX files. Check Game files." : "");
     }
