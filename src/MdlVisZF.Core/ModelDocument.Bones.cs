@@ -7,8 +7,7 @@ public sealed partial class ModelDocument
     private RigNode[] Bones()
     {
         if (_bones != null) return _bones;
-        using var stream = new MemoryStream(_source, false);
-        return _bones = MdxMotion.Read(stream, _index).Nodes.Where(n => !n.Helper).ToArray();
+        return _bones = Motion.Nodes.Where(n => !n.Helper).ToArray();
     }
 
     private RigNode? UniqueBone(string? name)

@@ -353,6 +353,7 @@ internal static class GeometryChecks
         RigEditingChecks.Run(Fixture(800), 1);
         RigEditingChecks.Run(Fixture(1100, skin: true), 3);
         RigEditingChecks.Run(Fixture(1800, skin: true), 302);
+        SkeletonChecks.Run();
         PrimitiveChecks.Run(Fixture(1800, skin: true));
         TopologyChecks.Run(StarterModel.Cube());
         TopologyChecks.Run(Fixture(1100, skin: true));

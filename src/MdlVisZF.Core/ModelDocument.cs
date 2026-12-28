@@ -8,9 +8,10 @@ public sealed partial class ModelDocument
     public const int MaxEditBytes = 64 * 1024 * 1024;
     private readonly byte[] _source;
     private readonly record struct State(Geoset Mesh, Vector3 Offset);
-    private sealed record Change(int Id, State? Before, State After, long Cost, Geoset? Removed = null);
-    private readonly LinkedList<Change> _undo = new();
-    private readonly Stack<Change> _redo = new();
+    private abstract record Entry(int Id, long Cost);
+    private sealed record Change(int Id, State? Before, State After, long Cost, Geoset? Removed = null) : Entry(Id, Cost);
+    private readonly LinkedList<Entry> _undo = new();
+    private readonly Stack<Entry> _redo = new();
     private readonly List<Geoset> _current;
     private readonly List<Geoset> _original;
     private readonly long[] _sourceOffsets;
@@ -21,7 +22,7 @@ public sealed partial class ModelDocument
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
     private readonly Dictionary<Geoset, Vector3> _offsets = new(ReferenceEqualityComparer.Instance);
-    public bool HasEdits => _current.Count != _sourceOffsets.Length || _original.Any(m => m.PositionOffset == 0) || _offsets.Count > 0 || _current.Where((mesh,i) => !ReferenceEquals(mesh, Original[i])).Any();
+    public bool HasEdits => _rig.Count != 0 || _current.Count != _sourceOffsets.Length || _original.Any(m => m.PositionOffset == 0) || _offsets.Count > 0 || _current.Where((mesh,i) => !ReferenceEquals(mesh, Original[i])).Any();
 
     public ModelDocument(Stream stream)
     {
@@ -72,7 +73,7 @@ public sealed partial class ModelDocument
         Set(id, new(mesh, offset));
     }
 
-    private void Remember(Change change)
+    private void Remember(Entry change)
     {
         _undo.AddLast(change);
         _cost += change.Cost;
@@ -112,7 +113,16 @@ public sealed partial class ModelDocument
 
     public int? Undo()
     {
-        if (_undo.Last?.Value is not { } change) return null;
+        if (_undo.Last?.Value is not { } entry) return null;
+        if (entry is RigChange rig)
+        {
+            RestoreRig(rig.Node, rig.Before);
+            _undo.RemoveLast();
+            _cost -= rig.Cost;
+            _redo.Push(rig);
+            return rig.Id;
+        }
+        var change = (Change)entry;
         _undo.RemoveLast();
         _cost -= change.Cost;
         if (change.Removed != null)
@@ -129,7 +139,15 @@ public sealed partial class ModelDocument
 
     public int? Redo()
     {
-        if (!_redo.TryPop(out var change)) return null;
+        if (!_redo.TryPop(out var entry)) return null;
+        if (entry is RigChange rig)
+        {
+            RestoreRig(rig.Node, rig.After);
+            _undo.AddLast(rig);
+            _cost += rig.Cost;
+            return rig.Id;
+        }
+        var change = (Change)entry;
         if (change.Removed != null) RemoveMesh(change.Id);
         else if (change.Before == null)
         {
@@ -146,7 +164,10 @@ public sealed partial class ModelDocument
     {
         byte[] copy = Rebuild();
         using var check = new MemoryStream(copy, false);
-        var meshes = MdxGeometry.Read(check, MdxIndex.Read(check));
+        var index = MdxIndex.Read(check);
+        if (_rig.Count != 0 && !MdxMotion.Read(check, index).Nodes.SequenceEqual(Motion.Nodes))
+            throw new InvalidDataException("Skeleton verification failed.");
+        var meshes = MdxGeometry.Read(check, index);
         if (meshes.Count != Meshes.Count) throw new InvalidDataException("Geoset count changed.");
         for (int i = 0; i < meshes.Count; i++)
         {
