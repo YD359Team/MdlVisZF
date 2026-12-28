@@ -7,6 +7,14 @@ using ZeppelinForms.Forms.Enums;
 
 namespace MdlVisZF.Desktop;
 
+internal sealed partial class InspectorForm
+{
+    internal event Action<GameFolders>? FoldersChanged;
+    internal void UpdateFolders(GameFolders folders) => FoldersChanged?.Invoke(folders);
+    internal event Action<SceneEditor, ModelShelf>? ShelfChanged;
+    internal void UpdateShelf(SceneEditor source, ModelShelf shelf) => ShelfChanged?.Invoke(source, shelf);
+}
+
 internal sealed partial class SceneEditor
 {
     private GameFolders _folders = new();
@@ -28,6 +36,16 @@ internal sealed partial class SceneEditor
         try { _folders = GameFolders.Load(GameFolders.SettingsFile); }
         catch (Exception ex) { _lookup.Text = ex.Message; }
 
+        Action? refreshPaths = null;
+        _owner.FoldersChanged += folders =>
+        {
+            _folders = folders;
+            refreshPaths?.Invoke();
+            ReloadCatalog();
+            ApplyPack();
+            Inspect(_tree.SelectedNode?.Content as Entry);
+        };
+
         void Section(bool classic)
         {
             string title = classic ? "Classic" : "Reforged";
@@ -44,12 +62,8 @@ internal sealed partial class SceneEditor
             {
                 var folders = classic ? _folders with { Classic = root } : _folders with { Reforged = root };
                 folders.Save(GameFolders.SettingsFile);
-                _folders = folders;
-                Display();
-                ReloadCatalog();
+                _owner.UpdateFolders(folders);
                 if (root != null) host.Show(models);
-                ApplyPack();
-                Inspect(_tree.SelectedNode?.Content as Entry);
             }
             choose.Click += async (_, _) =>
             {
@@ -67,6 +81,7 @@ internal sealed partial class SceneEditor
                 try { Change(null); }
                 catch (Exception ex) { await MessageBox.ShowAsync(_owner, ex.Message); }
             };
+            refreshPaths += Display;
             Display();
             panel.Children.Add(new StackPanel
             {

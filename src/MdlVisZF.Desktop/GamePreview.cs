@@ -22,6 +22,7 @@ internal sealed partial class SceneEditor
 
     private void SaveShelf()
     {
+        _owner.UpdateShelf(this, _shelf);
         try { _shelf.Save(_shelfFile); }
         catch (Exception ex) { _count.Text = ex.Message; }
     }
@@ -30,6 +31,17 @@ internal sealed partial class SceneEditor
     {
         try { _shelf = ModelShelf.Load(_shelfFile); }
         catch (Exception ex) { _lookup.Text = ex.Message; }
+        _owner.ShelfChanged += (source, shelf) =>
+        {
+            if (source == this) return;
+            _shelf = new ModelShelf
+            {
+                Categories = _shelf.Categories, Favorites = shelf.Favorites, Recent = shelf.Recent
+            };
+            if (_selectedGame is { } item)
+                _favorite.Text = _shelf.Favorites.Contains(item.Key) ? "Unfavorite" : "Favorite";
+            if (_scope != ShelfFilter.All) FilterCatalog();
+        };
         var back = new Button { Text = "Back", ToolTip = "Return to editor" };
         var bar = new StackPanel
         {

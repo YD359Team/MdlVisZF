@@ -251,3 +251,18 @@ and preview, then undo. Open UV, drag the layout and cancel with right click.
 Select vertices in 3D and flip U. Check the orange points, export, reopen and
 compare with G1. Additional UV layers are preserved during UV0 edits. No
 tangents are recalculated. Check shading in game after changing the mapping.
+
+## Split workspace
+
+Keep both documents alive when hiding the second view. Each pane owns its
+commands and undo history. Click a viewport before using keyboard shortcuts.
+The in-app clipboard snapshots geometry so later edits or reloading the source
+cannot change the paste. Cross-document paste creates a geoset so Undo can
+remove the entire import without changing the target topology. Desktop game
+locations, favorites and recents belong to the window. Filters remain per pane.
+
+Manual check: open two models, resize the divider and play different clips.
+Copy faces from B into A, undo in A and verify B is unchanged. Hide B, restore
+it, and export each side independently. In both panes check the six compass
+endpoints after orbiting. Positive X is Right, negative Y Front and positive Z
+Top. At exact alignment the two depth endpoints separate for picking.

@@ -95,6 +95,30 @@ The counter shows MDX vertex records, including UV and normal splits.
   Pasting a partial cut cannot recreate triangles crossing the selection boundary. Use Undo for that.
 - Shortcuts apply in the viewport. Ctrl+Z undoes and Ctrl+Y redoes. History is memory bounded.
 
+### Two scenes and the compass
+
+**Split** opens scene B with an empty model. Drag the divider to resize.
+Open or create a model on either side. Each side has its own camera, selection,
+timeline, history and export. **Single** hides B and pauses it. Press **Split**
+again to restore it. Export both documents separately before quitting.
+
+1. Select a geoset in A. Use **Copy mesh** or press Ctrl+C in the viewport.
+   In vertex or face mode the selection determines what gets copied.
+2. Select a target geoset in B to use its material, or leave the selection empty
+   to use M0. **Paste mesh** or Ctrl+V in B creates a separate shared-LOD
+   geoset at the original model coordinates. Use G to move it. Undo in B leaves A intact.
+3. The same workflow works from B to A. In the same document, the vertex
+   clipboard still supports pasting back into its original geoset.
+
+This is a geometry transfer. It carries rest positions including edits, complete
+selected triangles, normals and UV0. Missing UVs default to zero and missing
+normals to +Z. New geometry binds to node 0 like an added primitive. Source
+materials, textures, rig, weights, animations, extra UV layers and tangents
+are excluded. Check target bindings and bounds before using an export in game.
+
+Click X, Y, Z or their negative ends on the upper-right compass to look from
+that side. Each camera keeps its own pan and zoom. **Fit view** resets framing.
+
 ### Components and topology
 
 **Ortho ›** cycles Front, Right, Top and the default oblique view. Numpad 1/3/7

@@ -7,7 +7,7 @@ using ZeppelinForms.Forms.Enums;
 
 namespace MdlVisZF.Desktop;
 
-internal sealed class InspectorForm : Form
+internal sealed partial class InspectorForm : Form
 {
     internal static ZeppelinForms.Theming.Theme EditorTheme => SceneEditor.EditorTheme;
     private readonly SceneEditor _left;
