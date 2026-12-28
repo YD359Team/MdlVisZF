@@ -149,6 +149,7 @@ public sealed partial class ModelDocument
         }
         var updated = mesh with { Rows = rows, Positions = positions, Indices = faces.ToArray(),
             PrimitiveCounts = counts, UV = uv, Groups = bindings, Skin = skin };
+        if (mesh.RigidBone is int bone) updated = Rigid(updated, bone);
         // Validate the complete binary layout and size before touching history or the clipboard.
         Rebuild(id, updated);
         Commit(id, updated, offset);

@@ -1,0 +1,50 @@
+using MdlVisZF.Core;
+using System.Buffers.Binary;
+
+internal static class RigEditingChecks
+{
+    internal static void Run(byte[] fixture, int bone)
+    {
+        using var buffer = new MemoryStream();
+        using var w = new BinaryWriter(buffer);
+        w.Write(fixture);
+        w.Write("BONE"u8); w.Write(208);
+        for (int i = 0; i < 2; i++)
+        {
+            w.Write(96); w.Write(new byte[80]); w.Write(bone+i); w.Write(-1); w.Write(256);
+            w.Write(i); w.Write(i);
+        }
+        w.Write("GEOA"u8); w.Write(56);
+        for (int i = 0; i < 2; i++) { w.Write(28); w.Write(new byte[20]); w.Write(i); }
+        w.Write("ZZZZ"u8); w.Write(1); w.Write((byte)77);
+        var original = buffer.ToArray();
+        var doc = new ModelDocument(buffer);
+        int n = doc.Meshes.Count;
+        doc.BindMesh(1,bone);
+        doc.DeleteVertices(1,[0]);
+        doc.DeleteMesh(0);
+        var data = doc.ExportGeometry();
+        int Int(int p) => BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(p));
+        int b = data.AsSpan().IndexOf("BONE"u8)+8;
+        int g = data.AsSpan().IndexOf("GEOA"u8);
+        var check = new ModelDocument(new MemoryStream(data));
+        if (Int(b+96) != -1 || Int(b+100) != -1 || Int(b+200) != 0 || Int(b+204) != 0 ||
+            Int(g+4) != 28 || Int(g+32) != 0 || data[^1] != 77 || check.Meshes.Count != n-1 ||
+            check.Meshes[0].Weight(0,bone) != 1 || check.Meshes[0].Positions.Length != 5)
+            throw new Exception("Geoset reference or binding lost.");
+        while (doc.CanUndo) doc.Undo();
+        if (doc.HasEdits || !original.SequenceEqual(doc.ExportGeometry())) throw new Exception("Rig undo failed.");
+        while (doc.CanRedo) doc.Redo();
+        if (!data.SequenceEqual(doc.ExportGeometry())) throw new Exception("Rig redo failed.");
+        int added = doc.AddPrimitive(Primitive.Plane);
+        if (!doc.HasEdits) throw new Exception("Replacing geometry must mark dirty.");
+        doc.BindMesh(added,bone);
+        doc.DeleteMesh(0);
+        if (new ModelDocument(new MemoryStream(doc.ExportGeometry())).Meshes[^1].Weight(0,bone) != 1)
+            throw new Exception("Generated binding lost.");
+        doc.DeleteMesh(doc.Meshes.Count-1);
+        doc.Undo();
+        doc.ExportGeometry();
+        Console.WriteLine($"Geoset deletion, reference remap, binding and history passed for node {bone}.");
+    }
+}

@@ -28,7 +28,7 @@ public sealed partial class ModelDocument
         var offset = Offset(mesh);
         var source = Original[id];
         int nrms = checked((int)source.PositionOffset + source.Positions.Length * 12);
-        bool readNormals = id < _imported &&
+        bool readNormals = source.PositionOffset != 0 &&
             BinaryPrimitives.ReadInt32LittleEndian(_source.AsSpan(nrms+4)) == source.Positions.Length;
         float Read(int p) => BinaryPrimitives.ReadSingleLittleEndian(_source.AsSpan(p));
         for (int i = 0; i < keys.Length; i++)

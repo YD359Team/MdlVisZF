@@ -22,13 +22,38 @@ public sealed partial class ModelDocument
         void Patch(int p, int value) => BinaryPrimitives.WriteInt32LittleEndian(output.GetBuffer().AsSpan(p), value);
 
         var chunks = _index.Chunks.Where(c => c.Tag == "GEOS").ToArray();
-        foreach (var chunk in chunks)
+        var references = ReferenceMap();
+        foreach (var chunk in _index.Chunks)
         {
+            if (chunk.Tag != "GEOS" && (references == null || chunk.Tag is not ("GEOA" or "BONE"))) continue;
             int end = (int)(chunk.DataOffset + chunk.Size);
             CopyTo((int)chunk.DataOffset);
             int start = (int)output.Position;
             while (cursor < end)
             {
+                if (chunk.Tag is "GEOA" or "BONE")
+                {
+                    bool bone = chunk.Tag == "BONE";
+                    int next = cursor + Int(cursor) + (bone ? 8 : 0);
+                    int link = bone ? next - 8 : cursor + 24;
+                    int mapped = references!.Mesh(Int(link));
+                    if (!bone && mapped == -1 && Int(link) != -1) { cursor = next; continue; }
+                    CopyTo(link);
+                    writer.Write(mapped);
+                    cursor += 4;
+                    if (bone)
+                    {
+                        writer.Write(references.Animation(Int(cursor)));
+                        cursor += 4;
+                    }
+                    CopyTo(next);
+                    continue;
+                }
+                if (id >= Original.Count || Original[id].PositionOffset != cursor + 12L)
+                {
+                    cursor += Int(cursor);
+                    continue;
+                }
                 var old = Original[id];
                 var mesh = id == replace ? candidate! : Meshes[id];
                 var delta = Offset(Meshes[id++]);
@@ -90,11 +115,30 @@ public sealed partial class ModelDocument
                 writer.Write(mesh.Indices.Length);
                 foreach (ushort v in mesh.Indices.Span) writer.Write(v);
                 cursor += 4 + old.Indices.Length * 2;
-                Attribute("GNDX"u8, 1);
+                if (mesh.RigidBone is int bone)
+                {
+                    writer.Write("GNDX"u8); writer.Write(rows.Length); writer.Write(mesh.Groups);
+                    writer.Write("MTGC"u8); writer.Write(1); writer.Write(1);
+                    writer.Write("MATS"u8); writer.Write(1); writer.Write(bone);
+                    cursor = record + old.MaterialOffset;
+                }
+                else Attribute("GNDX"u8, 1);
                 Material();
                 CopyTo(record + old.AttributeOffset);
                 if (At("TANG"u8)) Attribute("TANG"u8, 16);
-                if (At("SKIN"u8)) Attribute("SKIN"u8, _index.Version >= 1400 ? 16 : 8, 8);
+                if (At("SKIN"u8))
+                {
+                    bool wide = _index.Version >= 1400;
+                    if (mesh.RigidBone == null) Attribute("SKIN"u8, wide ? 16 : 8, 8);
+                    else
+                    {
+                        cursor += 8 + old.Skin.Length * (wide ? 2 : 1);
+                        writer.Write("SKIN"u8);
+                        writer.Write(mesh.Skin.Length);
+                        foreach (ushort value in mesh.Skin)
+                            if (wide) writer.Write(value); else writer.Write(checked((byte)value));
+                    }
+                }
                 if (At("UVAS"u8))
                 {
                     int layers = Int(cursor + 4);
@@ -112,7 +156,7 @@ public sealed partial class ModelDocument
                 if (cursor != limit) throw Unsupported();
                 Patch(target, (int)output.Position - target);
             }
-            if (chunk == chunks[^1])
+            if (chunk.Tag == "GEOS" && chunk == chunks[^1])
                 for (; id < Meshes.Count; id++)
                 {
                     var added = id == replace ? candidate! : Meshes[id];

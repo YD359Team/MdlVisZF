@@ -11,6 +11,30 @@ public sealed record Geoset(ReadOnlyMemory<Vector3> Positions, ReadOnlyMemory<us
     internal int[][] Matrices { get; init; } = [];
     internal ushort[] Skin { get; init; } = [];
 
+    internal int? RigidBone { get; init; }
+
+    public float Weight(int vertex, int bone)
+    {
+        if ((uint)vertex >= Positions.Length) throw new ArgumentOutOfRangeException(nameof(vertex));
+        int total = 0, matched = 0;
+        if (Skin.Length == Positions.Length * 8)
+        {
+            int p = vertex * 8;
+            for (int i = 0; i < 4; i++)
+            {
+                total += Skin[p+4+i];
+                if (Skin[p+i] == bone) matched += Skin[p+4+i];
+            }
+        }
+        else if (vertex < Groups.Length && Groups[vertex] < Matrices.Length)
+        {
+            var ids = Matrices[Groups[vertex]];
+            total = ids.Length;
+            foreach (int id in ids) if (id == bone) matched++;
+        }
+        return total == 0 ? 0 : (float)matched / total;
+    }
+
     public Vector3 Deform(int vertex, Vector3 p, IReadOnlyDictionary<int, Matrix4x4> pose)
     {
         Vector3 sum = default;
