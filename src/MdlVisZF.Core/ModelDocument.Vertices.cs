@@ -5,7 +5,7 @@ namespace MdlVisZF.Core;
 public sealed partial class ModelDocument
 {
     // Rows point into the immutable source mesh, even after several pastes and deletions.
-    private sealed record Fragment(int Id, Geoset Mesh, int[] Selected, Vector3 Offset);
+    private sealed record Fragment(int Id, Geoset Mesh, int[] Selected, Vector3 Offset, HashSet<int>? Faces = null);
     private Fragment? _clipboard;
     public bool CanPaste(int id) => _clipboard?.Id == id;
 
@@ -18,8 +18,8 @@ public sealed partial class ModelDocument
         return rows;
     }
 
-    public void CopyVertices(int id, IEnumerable<int> selection) =>
-        _clipboard = new(id, Meshes[id], Selection(id, selection), Offset(Meshes[id]));
+    public void CopyVertices(int id, IEnumerable<int> selection, IEnumerable<int>? faces = null) =>
+        _clipboard = new(id, Meshes[id], Selection(id, selection), Offset(Meshes[id]), faces?.ToHashSet());
 
     public void MoveVertices(int id, IEnumerable<int> selection, Vector3 delta)
     {
@@ -51,6 +51,14 @@ public sealed partial class ModelDocument
     {
         if (_clipboard is not { } clip || clip.Id != id)
             throw new InvalidOperationException("Copy vertices from this geoset first.");
+        return Duplicate(id, clip);
+    }
+
+    public int[] DuplicateVertices(int id, IEnumerable<int> selection, IEnumerable<int>? faces = null) =>
+        Duplicate(id, new(id, Meshes[id], Selection(id, selection), Offset(Meshes[id]), faces?.ToHashSet()));
+
+    private int[] Duplicate(int id, Fragment clip)
+    {
         int n = Meshes[id].Positions.Length;
         if (n + clip.Selected.Length > 65536 ||
             Meshes.Sum(m => m.Positions.Length) + clip.Selected.Length > 1_000_000)
@@ -70,7 +78,7 @@ public sealed partial class ModelDocument
         var faces = new List<ushort>();
         int cursor = 0;
         int available = 3_000_000 - Meshes.Sum(m => m.Indices.Length) + mesh.Indices.Length;
-        void Append(Geoset source, int[] keys, Vector3 shift)
+        void Append(Geoset source, int[] keys, Vector3 shift, HashSet<int>? filter = null)
         {
             int[] map = new int[source.Positions.Length];
             Array.Fill(map, -1);
@@ -88,6 +96,7 @@ public sealed partial class ModelDocument
                 int end = i + source.PrimitiveCounts[group];
                 for (; i < end; i += 3)
                 {
+                    if (filter != null && !filter.Contains(i/3)) continue;
                     int a = map[indices[i]], b = map[indices[i+1]], c = map[indices[i+2]];
                     if (a < 0 || b < 0 || c < 0) continue;
                     if (faces.Count + 3 > available || Math.Max(a, Math.Max(b,c)) > ushort.MaxValue)
@@ -100,7 +109,7 @@ public sealed partial class ModelDocument
             }
         }
         Append(mesh, keep, default);
-        if (paste != null) Append(paste.Mesh, paste.Selected, paste.Offset - offset);
+        if (paste != null) Append(paste.Mesh, paste.Selected, paste.Offset - offset, paste.Faces);
         // All primitive groups are triangle lists. Keep copied faces in the same group.
         if (paste != null && counts.Length > 1)
         {
@@ -116,6 +125,17 @@ public sealed partial class ModelDocument
                 second += counts[g] - len;
             }
         }
+        StoreTopology(id, rows, positions, counts, faces);
+    }
+
+    private void StoreTopology(int id, int[] rows, Vector3[] positions, int[] counts, List<ushort> faces)
+    {
+        var mesh = Meshes[id];
+        int n = rows.Length;
+        var offset = Offset(mesh);
+        if (Meshes.Sum(m => m.Indices.Length) - mesh.Indices.Length + faces.Count > 3_000_000)
+            throw new InvalidOperationException("Triangle limit reached.");
+        if (positions.Any(p => !Finite(p + offset))) throw new InvalidOperationException("Position out of range.");
         var original = Original[id];
         Vector2[] uv = original.UV.IsEmpty ? [] : rows.Select(i => original.UV.Span[i]).ToArray();
         byte[] bindings = original.Groups.Length == original.Positions.Length ?
