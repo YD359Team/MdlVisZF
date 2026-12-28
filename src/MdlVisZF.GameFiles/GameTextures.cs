@@ -138,9 +138,9 @@ public static class GameTextures
             {
                 if (casc)
                 {
-                    if (Child(root, ".build.info", false) != null || Child(root, "Data", true) != null)
-                        ReadArchive(true, root, "CASC");
-                    else Warn("No CASC storage detected.");
+                    // Use the same storage probe as GameCatalog. CascLib can resolve
+                    // a selected subdirectory even if metadata lives above it.
+                    ReadArchive(true, root, "CASC");
                 }
                 else
                 {
