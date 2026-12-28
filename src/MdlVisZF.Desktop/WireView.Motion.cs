@@ -11,8 +11,8 @@ namespace MdlVisZF.Desktop;
 
 internal sealed partial class WireView
 {
-    private readonly Button _play = new() { Text = "Play" };
-    private readonly Button _bones = new() { Text = "Bones" };
+    private readonly Button _play = new() { Text = "Play", Width = 72 };
+    private readonly Button _bones = new() { Text = "Bones", Width = 104 };
     private readonly Button _clip = new();
     private readonly Label _time = new();
     private readonly StackPanel _bar = new()

@@ -16,6 +16,8 @@ try {
     async function click(name) {
         const button = page.getByRole("button", { name }).first();
         await button.waitFor({ state: "attached", timeout: 20000 });
+        // The accessibility mirror can update before the canvas completes layout.
+        await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
         const bounds = await button.boundingBox();
         if (!bounds) throw new Error("No bounds for " + name);
         await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
@@ -33,8 +35,10 @@ try {
     await Promise.all([oneMesh(), click(/^New cube$/)]);
     await checkSolid();
     await click(/^Bones$/);
+    await page.getByRole("button", {name: /^Hide bones$/}).waitFor({state:"attached",timeout:5000});
     await click(/^Play$/);
     await click(/^Pause$/);
+    await page.getByRole("button", {name: /^Play$/}).waitFor({state:"attached",timeout:5000});
     await click(/^Stand.*$/);
     await page.getByRole("button",{name:/Stand Spin/}).waitFor({ state:"attached",timeout:5000 });
     await click(/^Rest$/);
