@@ -29,6 +29,41 @@ try {
     await Promise.all([loaded(), page.goto(url, { timeout: 90000 })]);
     await page.waitForSelector("#status", { state: "detached", timeout: 60000 });
     console.log("Demo loaded on startup");
+    const rotateTool = page.getByRole("button",{name:/^Rotate R$/});
+    const toolBox = await rotateTool.boundingBox({timeout:5000});
+    if (!toolBox || toolBox.width > 40 || toolBox.width < 28) throw new Error("Missing compact Rotate button");
+    const moveBox = await page.getByRole("button",{name:/^Move G$/}).boundingBox();
+    const fitBox = await page.getByRole("button",{name:/^Fit view$/}).boundingBox();
+    if (!moveBox || !fitBox || Math.abs(toolBox.y-fitBox.y)>3) throw new Error("Viewport tools should fit one row");
+    async function readPixels(scan) {
+        await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+        return page.evaluate(scan, {base64:(await page.screenshot()).toString("base64"),toolBox,moveBox});
+    }
+    const toolbarPixels = async ({base64,toolBox:t,moveBox:m}) => {
+        const bmp = await createImageBitmap(await (await fetch("data:image/png;base64,"+base64)).blob());
+        const ctx = new OffscreenCanvas(bmp.width,bmp.height).getContext("2d");
+        ctx.drawImage(bmp,0,0);
+        function count(x,y,w,h,test) {
+            const data = ctx.getImageData(x,y,w,h).data;
+            let total = 0;
+            for (let i=0;i<data.length;i+=4) if (test(data[i],data[i+1],data[i+2])) total++;
+            return total;
+        }
+        const light = (r,g,b) => r>150 && g>150 && b>150;
+        return {
+            stroke:count(t.x+4,t.y+4,t.width-8,t.height-8,light),
+            active:count(m.x,m.y,m.width,m.height,(r,g,b)=>g>180 && b>150 && r<115),
+            hint:count(t.x-40,t.y+t.height+1,280,42,light)
+        };
+    };
+    const plainTools = await readPixels(toolbarPixels);
+    await page.mouse.move(toolBox.x+toolBox.width/2,toolBox.y+toolBox.height/2);
+    await page.waitForTimeout(1000);
+    const hoverTools = await readPixels(toolbarPixels);
+    console.log("Toolbar pixels",plainTools,hoverTools);
+    if (plainTools.stroke<15 || plainTools.active<300 || hoverTools.hint-plainTools.hint<40)
+        throw new Error("Missing vector stroke, active tool or hover label");
+    await page.mouse.move(380,350);
     const oneMesh = () => page.waitForEvent("console", {
         predicate: m => m.text().includes("Loaded 1 geosets"), timeout: 15000
     });
@@ -357,6 +392,18 @@ try {
     console.log("Projected G0", target);
     await page.mouse.click(target.x, target.y);
     await page.getByRole("button", { name: /^Move$/, disabled: false }).waitFor({state:"attached",timeout:5000});
+    const outlinePixels = await readPixels(async ({base64}) => {
+        const bmp = await createImageBitmap(await (await fetch("data:image/png;base64,"+base64)).blob());
+        const ctx = new OffscreenCanvas(bmp.width,bmp.height).getContext("2d");
+        ctx.drawImage(bmp,0,0);
+        const data = ctx.getImageData(20,180,750,500).data;
+        let amber=0;
+        for (let i=0;i<data.length;i+=4)
+            if (data[i]===255 && data[i+1]===183 && data[i+2]===55) amber++;
+        return amber;
+    });
+    if (outlinePixels<300) throw new Error("Missing selection outline "+outlinePixels);
+    console.log("Verified visible selection outline",outlinePixels);
     await click(/View: Textured/);
     await checkSolid();
     await click(/View: Solid/);
