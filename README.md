@@ -5,6 +5,8 @@
 MdlVisZF is an independent Warcraft III model editor in development using C#, .NET 10 and ZeppelinForms 0.22.
 The current preview inspects binary MDX files and displays textured, solid or wireframe geometry. You can move a geoset, undo or redo the move, and export a separate MDX geometry copy.
 
+Try **New cube → Bones → Play** to explore a generated Classic model. Select **Stand Spin** in Outliner → Animations and press **Play** again. **Rest** clears the preview pose. Export a copy and reopen it with **Open MDX**. Animation and skeleton data are currently read-only. See the [roadmap](https://github.com/YD359Team/MdlVisZF/blob/DEV_0.1.0/docs/roadmap.md).
+
 The demo opens with two synthetic crystals. Cycle **View: Textured → Solid → Wire**. Meshes without images use flat shading. Click a crystal to see its material and texture references.
 Try **Next LOD** to compare detail levels. Choose **Open MDX** to inspect a local model and **Reload demo** to return.
 For a quick test, select the left crystal, set X to 0.25 in **Properties** and click **Move**. Try **Undo**, **Redo** and **Export MDX copy**.
@@ -14,6 +16,8 @@ For a local MDX, select a geoset and choose **Load texture…** to preview a pal
 On desktop, open **Game files** beside Outliner. Pick a Classic folder with War3.mpq, a Reforged installation root, or both. The editor remembers your choices locally and looks up textures in the background. **Clear** forgets a folder. [Folder setup and search order](https://github.com/YD359Team/MdlVisZF/blob/DEV_0.1.0/docs/packs.md#desktop-installation-folders)
 
 Choosing a game folder opens **Models**. Return via **Game files → Browse game models**. Search by filename, path or unit rawcode (try `hfoo`), toggle **Units only**, and double-click a result to open it. Classic, Reforged SD and HD are listed separately. The catalog depends on locally available archive names and unit metadata. [Catalog details](https://github.com/YD359Team/MdlVisZF/blob/DEV_0.1.0/docs/packs.md#browsing-game-models)
+
+Single-click a catalog item for an independent 3D preview. Use **Variant** to compare matching relative paths, **Favorite** to bookmark a model and **Library** to cycle between all results, favorites and recent opens.
 
 **Textures ZIP…** attaches a local texture library for this session. It checks game-relative paths automatically when you open a model. **Detach** removes the pack. No installed game is required. The demo contains only synthetic artwork.
 
