@@ -29,6 +29,25 @@ internal sealed partial class WireView
     private double _x, _y, _z, _radius = 1;
     public MdxMotion? Motion { get; private set; }
 
+    public int ClipIndex => _sequence;
+    public long FrameMs => _position;
+    public bool Playing => _clock.IsRunning;
+    public Action? FrameChanged { get; set; }
+
+    public void JumpTo(long ms)
+    {
+        Pause();
+        Seek(ms);
+    }
+
+    public void UpdateKeys(MdxMotion motion, long ms)
+    {
+        Pause();
+        Motion = motion;
+        _timeline.Keys = motion.KeyTimes(_sequence);
+        Seek(ms);
+    }
+
     private StackPanel MotionControls()
     {
         var rest = new Button { Text = "Rest" };
@@ -67,6 +86,7 @@ internal sealed partial class WireView
         int run = ++_run;
         _clock.Restart();
         _play.Text = "Pause";
+        FrameChanged?.Invoke();
         while (run == _run)
         {
             long t = start + _clock.ElapsedMilliseconds;
@@ -79,12 +99,15 @@ internal sealed partial class WireView
     public void Pause()
     {
         _run++;
+        bool running = _clock.IsRunning;
         _clock.Stop();
+        if (running) FrameChanged?.Invoke();
         _play.Text = "Play";
     }
 
     public void BindMotion(MdxMotion? motion, string? error = null)
     {
+        FrameChanged = null;
         Pause();
         Motion = motion;
         _pose = null;
@@ -130,6 +153,7 @@ internal sealed partial class WireView
         finally { _sync = false; }
         _time.Text = position < 0 ? "Rest" : $"{shown} / {duration} ms";
         ApplyPose();
+        if (!playing) FrameChanged?.Invoke();
     }
 
     private Vector3 NormalizePosition(Vector3 p) =>

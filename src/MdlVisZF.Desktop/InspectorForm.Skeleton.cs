@@ -30,6 +30,7 @@ internal sealed partial class SceneEditor
             }
             else if (_activeMesh >= 0 && !_meshes[_activeMesh].Positions.IsEmpty)
                 pivot = doc.Position(_activeMesh, _view.VertexMode && _view.Vertices.Count > 0 ? _view.Vertices : null);
+            _poseMode = false;
             var names = motion.Nodes.Select(n => n.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
             int i = 1;
             while (names.Contains($"Bone.{i:000}")) i++;

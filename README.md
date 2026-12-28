@@ -181,6 +181,25 @@ influences share the balance proportionally, up to four bones per vertex.
 Zero removes an influence only when another remains. Undo restores the previous
 weights. Brush painting is planned.
 
+### Animate a bone
+
+Open **More → Animated cube sample**, select **Root** in Skeleton and click
+**Pose** in Properties. Pause on Stand. Enter 800 in the time field and
+click **Go**. Set Move Z to 16, click **Set key**, then play Stand. Undo
+restores the original bounce. Return to **Edit bone** for rest pivot edits.
+
+Choose Move, Rotate or Scale. Rotation takes a local axis XYZ and an angle
+in degrees. The arrows visit keys on this bone and channel. Use the timeline
+or **Go** to sample another time. **Set key** (I with viewport focus) writes
+the fields at the playhead. To retime an existing key, enter a destination
+in clip-relative milliseconds and click **Move key** without clicking Go.
+**Delete key** affects only the current channel. Changing frame or channel
+discards uncommitted fields. Export a copy to save.
+
+Existing step and linear tracks retain interpolation. New tracks are linear.
+Global sequences, splines, overlapping clips and ambiguous tracks are protected
+from edits. The editor does not recalculate animation bounds.
+
 ### Transform a geoset or selected vertices
 
 Choose **Move G**, **Rotate R** or **Scale S** above the 3D view, then drag an arrow,

@@ -22,7 +22,7 @@ Missing node types, inheritance flags, billboard behavior, animated visibility,
 material tracks, effects and exact in-game spline behavior require more work.
 Compare against reference captures before relying on animation fidelity.
 
-The clip list and draggable timeline show local transform keys. The editor supports bone picking, direct weight display and rigid binding. Next add previous/next key and loop range. Keep rest pose, posed preview and saved data separate.
+The clip list and draggable timeline show local transform keys. The editor supports bone picking, direct weight display and rigid binding. Pose offers previous/next key per channel. Next add loop ranges. Keep rest pose, posed preview and saved data separate.
 Allow key editing only after undo and byte preservation tests cover tracks.
 
 ## 3. Create and change geometry
@@ -40,7 +40,7 @@ reader and in game. Preserve unknown chunks and warn before lossy changes.
 ## 4. Author rigs and animation
 
 The editor supports bone creation, pivot edits, safe reparenting and normalized
-weights on selected vertices. Next add key insertion, retiming, curves,
+weights on selected vertices. Local step and linear keys support insertion, replacement, deletion and retiming. Next add pose gizmos, a dope sheet, curves,
 bind matrix authoring and brush painting. Provide a Warcraft-specific export
 report for missing textures, unsupported tracks, invalid weights and bounds.
 

@@ -77,6 +77,12 @@ internal sealed partial class SceneEditor
         _view.SelectionUpdated += UpdateEditBar;
         _view.KeyDown += (_, e) =>
         {
+            if (e.Key == Key.I && e.Modifiers == KeyModifiers.None && _insertPoseKey != null)
+            {
+                _insertPoseKey();
+                e.Handled = true;
+                return;
+            }
             if (_view.AddShortcut(e) || _view.TransformKey(e)) { e.Handled = true; return; }
             bool ctrl = e.Modifiers.HasFlag(KeyModifiers.Control);
             if (e.Key == Key.Delete && e.Modifiers == KeyModifiers.None)
@@ -158,7 +164,16 @@ internal sealed partial class SceneEditor
     {
         int? id = redo ? _document?.Redo() : _document?.Undo();
         if (id == null) return;
-        if (id.Value < 0) { RefreshRig(~id.Value); return; }
+        if (id.Value < 0)
+        {
+            if (_document!.LastHistoryWasKey && _view.Motion != null)
+            {
+                _view.UpdateKeys(_document.Motion, _view.FrameMs);
+                UpdateEditBar();
+            }
+            else RefreshRig(~id.Value);
+            return;
+        }
         _view.ClearElements();
         if (_nodesById.Count != _meshes.Count) RebuildScene(_nodesById.Count > _meshes.Count ? -1 : id.Value);
         else RevealMove(id);

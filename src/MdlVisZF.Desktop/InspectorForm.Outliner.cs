@@ -93,6 +93,8 @@ internal sealed partial class SceneEditor
         if (_activeMesh != active) _view.ClearElements();
         _activeMesh = active;
         UpdateEditBar();
+        _view.FrameChanged = null;
+        _insertPoseKey = null;
         _properties.Children.Clear();
         int target = TextureTarget(entry);
         _loadTexture.IsVisible = _loadTexture.IsEnabled = target >= 0;
@@ -130,6 +132,18 @@ internal sealed partial class SceneEditor
             {
                 var joint = motion.Nodes[entry.Id];
                 _view.ShowWeights(joint.Id);
+                if (!joint.Helper && _document != null && motion.Clips.Count > 0)
+                {
+                    var toggle = new Button { Text = _poseMode ? "Edit bone" : "Pose" };
+                    toggle.Click += (_, _) =>
+                    {
+                        _poseMode = !_poseMode;
+                        if (_poseMode) _view.JumpTo(Math.Max(0, _view.FrameMs));
+                        Inspect(entry);
+                    };
+                    _properties.Children.Add(toggle);
+                    if (_poseMode) { PoseProperties(joint.Id); return; }
+                }
                 BoneProperties(joint, motion);
                 InspectWeights(joint, Row);
                 Row($"{(joint.Helper ? "Helper" : "Bone")} {joint.Id}   ·   Parent {joint.Parent}");

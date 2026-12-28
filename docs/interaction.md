@@ -302,3 +302,17 @@ Select a few vertices on the cube, choose **50%** and **Bind vertices → Root**
 Inspect both bones and play Stand Spin. Only those points should blend.
 Undo and compare with the original. On SKIN meshes also check 25%, 75%
 and removal at 0%. A failed assignment must leave the entire selection intact.
+
+### Pose and local keys
+
+Use the selected bone's Properties to switch between rest edits and Pose.
+Explicit Set key keeps inspection and playback safe from accidental writes.
+The arrows follow only the current channel. Gold timeline ticks still summarize
+all local tracks. Go uses milliseconds from clip start to reach exact MDX times
+regardless of viewport size. Move key keeps the source at the playhead and
+rejects occupied destinations. A successful move follows the key.
+
+Check Stand on Root at 800 ms. Replace Z with 16 and verify Stand Spin stays
+unchanged. Try moving to 0, then to 720. Delete, undo and redo with the same
+clip selected. Verify a new rotation axis and angle on a child, including
+the final frame. Native input and in-game playback require manual verification.

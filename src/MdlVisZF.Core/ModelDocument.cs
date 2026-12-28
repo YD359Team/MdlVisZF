@@ -20,6 +20,7 @@ public sealed partial class ModelDocument
     public IReadOnlyList<Geoset> Original { get; }
     public IReadOnlyList<Geoset> Meshes { get; }
     public bool CanUndo => _undo.Count > 0;
+    public bool LastHistoryWasKey { get; private set; }
     public bool CanRedo => _redo.Count > 0;
     private readonly Dictionary<Geoset, Vector3> _offsets = new(ReferenceEqualityComparer.Instance);
     public bool HasEdits => _keys.Count != 0 || _rig.Count != 0 || _current.Count != _sourceOffsets.Length || _original.Any(m => m.PositionOffset == 0) || _offsets.Count > 0 || _current.Where((mesh,i) => !ReferenceEquals(mesh, Original[i])).Any();
@@ -114,6 +115,7 @@ public sealed partial class ModelDocument
     public int? Undo()
     {
         if (_undo.Last?.Value is not { } entry) return null;
+        LastHistoryWasKey = entry is KeyChange;
         if (entry is KeyChange key)
         {
             RestoreKeys(key.Bone, key.Before);
@@ -150,6 +152,7 @@ public sealed partial class ModelDocument
     public int? Redo()
     {
         if (!_redo.TryPop(out var entry)) return null;
+        LastHistoryWasKey = entry is KeyChange;
         if (entry is KeyChange key)
         {
             RestoreKeys(key.Bone, key.After);

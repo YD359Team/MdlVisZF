@@ -526,6 +526,25 @@ try {
     await click(/^Undo$/);
     if (!(await transform()).equals(baseline)) throw new Error("Drag must be one undo step");
     console.log("Verified object Z gizmo drag, export and undo");
+    await page.setViewportSize({width:1440,height:1080});
+    await Promise.all([oneMesh(), more(0)]);
+    await click(/^\+ Bone$/);
+    const unkeyed = await transform();
+    await click(/^Pose$/);
+    await click(/^\+40 ms$/);
+    await click(/^Set key$/);
+    const keyed = await transform();
+    const added = keyed.indexOf("Bone.001");
+    if (added < 0 || keyed.toString("ascii", added+92, added+96) !== "KGTR" ||
+        keyed.readInt32LE(added+108) !== 40)
+        throw new Error("Missing local translation key at 40 ms");
+    await click(/^Delete key$/);
+    if (!(await transform()).equals(unkeyed)) throw new Error("Key removal changed unrelated bytes");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(keyed)) throw new Error("Key undo failed");
+    await click(/^Undo$/);
+    await click(/^Undo$/);
+    console.log("Verified pose key insertion, deletion and undo");
     if (errors.length || writes.length) throw new Error(JSON.stringify({errors, writes}));
     console.log("Demo restored at " + url);
 } catch (error) {
