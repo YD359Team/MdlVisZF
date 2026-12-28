@@ -8,7 +8,7 @@ namespace MdlVisZF.Desktop;
 
 internal sealed partial class InspectorForm
 {
-    private enum Kind { Mesh, Material, Texture }
+    private enum Kind { Mesh, Material, Texture, Clip, Joint }
     private sealed record Entry(Kind Kind, int Id, string Caption)
     {
         public override string ToString() => Caption;
@@ -40,6 +40,23 @@ internal sealed partial class InspectorForm
                 _meshNodes.Add(mesh, node);
             }
             _tree.Nodes.Add(geometry);
+            if (_view.Motion is { } rig)
+            {
+                var clips = new TreeNode($"Animations ({rig.Clips.Count})");
+                for (int i = 0; i < rig.Clips.Count; i++)
+                    clips.Children.Add(new TreeNode(new Entry(Kind.Clip, i, Clean(rig.Clips[i].Name))));
+                if (rig.Clips.Count > 0) _tree.Nodes.Add(clips);
+                var bones = new TreeNode($"Skeleton ({rig.Nodes.Count})");
+                var parents = new Dictionary<int, TreeNode>();
+                for (int i = 0; i < rig.Nodes.Count; i++)
+                {
+                    var joint = rig.Nodes[i];
+                    var node = new TreeNode(new Entry(Kind.Joint, i, Clean(joint.Name)));
+                    parents.GetValueOrDefault(joint.Parent, bones).Children.Add(node);
+                    parents[joint.Id] = node;
+                }
+                if (rig.Nodes.Count > 0) _tree.Nodes.Add(bones);
+            }
             var materials = new TreeNode($"Materials ({_assets.MaterialCount})");
             for (int i = 0; i < _assets.MaterialCount; i++)
                 materials.Children.Add(new TreeNode(new Entry(Kind.Material, i, $"Material M{i}")));
@@ -86,6 +103,23 @@ internal sealed partial class InspectorForm
         }
 
         Row(entry.Caption);
+        if (entry.Kind is Kind.Clip or Kind.Joint && _view.Motion is { } motion)
+        {
+            if (entry.Kind == Kind.Clip)
+            {
+                var clip = motion.Clips[entry.Id];
+                Row($"{clip.Start} – {clip.End} ms   ·   {(clip.Loop ? "Loop" : "Once")}");
+                _view.SelectClip(entry.Id);
+            }
+            else
+            {
+                var joint = motion.Nodes[entry.Id];
+                Row($"{(joint.Helper ? "Helper" : "Bone")} {joint.Id}   ·   Parent {joint.Parent}");
+                Row($"Pivot   {joint.Pivot.X:G5}   {joint.Pivot.Y:G5}   {joint.Pivot.Z:G5}");
+            }
+            if (rebuild) RefreshView();
+            return;
+        }
         if (entry.Kind == Kind.Mesh && _meshes[entry.Id].UV.IsEmpty) Row("No UVs · solid preview");
         else if (target >= 0) Row(_images.TryGetValue(target, out var image)
             ? $"T{target}   {image.Width} × {image.Height}   ·   {_gameSource.GetValueOrDefault(target, "preview only")}" : $"T{target} missing · Load texture…");

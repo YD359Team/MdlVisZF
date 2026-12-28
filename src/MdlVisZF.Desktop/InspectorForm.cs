@@ -42,6 +42,17 @@ internal sealed partial class InspectorForm : Form
         Title = "MdlVisZF  •  MDX inspector";
         Size = new Size(1140, 760);
         var open = new PrimaryButton { Text = "Open MDX…" };
+        var create = new Button { Text = "New cube", Docking = Dock.Left };
+        create.Click += async (_, _) =>
+        {
+            if (!await MayReplaceAsync()) return;
+            using var cube = new MemoryStream(StarterModel.Cube(), false);
+            LoadModel("Cube.mdx", cube);
+            _newModel = _document != null;
+            UpdateEditBar();
+            _showOutline?.Invoke();
+        };
+        Closed += (_, _) => _view.Pause();
         var previous = new Button { Text = "Previous" };
         var next = new Button { Text = "Next" };
         open.Click += async (_, _) =>
@@ -143,7 +154,7 @@ internal sealed partial class InspectorForm : Form
             Children = { new StackPanel { Orientation = Orientation.Horizontal, Children = { previous, next } }, _page, _rows }
         };
         var host = new DockHost();
-        var scene = new DockPanel { Children = { navigation, _view } };
+        var scene = new DockPanel { Children = { navigation, _view.MotionControls(), _view } };
         var viewport = new DockItem("viewport", "3D View", scene) { CanClose = false };
         var outline = new DockItem("outline", "Outliner", _tree) { CanClose = false };
         SetupEditing(nativePicker, download);
@@ -160,6 +171,7 @@ internal sealed partial class InspectorForm : Form
         host.DockTo(chunks, DockPosition.Tabbed, outline);
         SetupFolders(host, outline, viewport, nativePicker);
         host.Show(outline);
+        _showOutline = () => host.Show(outline);
         _tree.SelectionChanged += (_, node) => Inspect(node?.Content as Entry);
         _view.Picked += mesh =>
         {
@@ -179,7 +191,7 @@ internal sealed partial class InspectorForm : Form
         var header = new DockPanel
         {
             Docking = Dock.Top, Padding = new(8, 6), Background = new(32, 37, 45),
-            Children = { brand, open, actions, _summary }
+            Children = { brand, open, create, actions, _summary }
         };
         var footer = new DockPanel
         {
@@ -194,11 +206,15 @@ internal sealed partial class InspectorForm : Form
     }
 
     partial void ReturnToEditor();
+    private Action? _showOutline;
+    private bool _newModel;
     private bool? _archiveHd;
 
     private void LoadModel(string path, Stream? input = null, bool? archiveHd = null)
     {
         ReturnToEditor();
+        _newModel = false;
+        _view.BindMotion(null);
         _archiveHd = archiveHd;
         Title = "MdlVisZF  •  MDX inspector";
         CancelLookup();
@@ -229,6 +245,8 @@ internal sealed partial class InspectorForm : Form
             _index = MdxIndex.Read(file);
             _assets = ModelAssets.Read(file, _index);
             ReadDemoTextures(file);
+            try { _view.BindMotion(MdxMotion.Read(file, _index)); }
+            catch (InvalidDataException ex) { _view.BindMotion(null, ex.Message); }
             _resource.Text = _assets.Warning ?? "";
             _summary.Text = $"{Path.GetFileName(path)}     /     MDX {_index.Version}";
             ShowPage(0);

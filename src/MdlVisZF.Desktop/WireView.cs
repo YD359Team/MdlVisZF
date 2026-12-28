@@ -45,6 +45,7 @@ internal sealed partial class WireView : InteractiveControl
     public void SetMeshes(Geoset[] meshes, IReadOnlyList<Geoset> document, bool reset, ModelDocument? edits = null)
     {
         _meshes.Clear();
+        _edits = null;
         _surface = null;
         if (reset) ResetCamera();
         else InvalidateVisual();
@@ -63,17 +64,10 @@ internal sealed partial class WireView : InteractiveControl
         double z = ((double)min.Z + max.Z) / 2;
         double radius = Math.Sqrt(Math.Pow(max.X - x, 2) + Math.Pow(max.Y - y, 2) + Math.Pow(max.Z - z, 2));
         if (radius == 0) radius = 1;
+        (_x, _y, _z, _radius, _edits) = (x, y, z, radius, edits);
         foreach (var mesh in meshes)
-        {
-            var points = mesh.Positions.ToArray();
-            var offset = edits?.Offset(mesh) ?? Vector3.Zero;
-            for (int i = 0; i < points.Length; i++)
-            {
-                var p = points[i] + offset;
-                points[i] = new((float)((p.X - x) / radius), (float)((p.Y - y) / radius), (float)((p.Z - z) / radius));
-            }
-            _meshes.Add((mesh, points, new Point[points.Length], mesh.Indices));
-        }
+            _meshes.Add((mesh, new Vector3[mesh.Positions.Length], new Point[mesh.Positions.Length], mesh.Indices));
+        ApplyPose();
     }
 
     public void ResetCamera()
@@ -129,6 +123,7 @@ internal sealed partial class WireView : InteractiveControl
                 g.DrawLine(c, a, color, width);
             }
         }
+        DrawBones(g, Project);
         g.Restore();
     }
 

@@ -39,9 +39,10 @@ internal sealed partial class InspectorForm
         _previewInfo.Docking = Dock.Bottom;
         _previewInfo.Margin = new(8, 5);
         var preview = new DockItem("preview", "Asset preview",
-            new DockPanel { Children = { bar, _previewInfo, _preview } }) { CanClose = false };
+            new DockPanel { Children = { bar, _previewInfo, _preview.MotionControls(), _preview } }) { CanClose = false };
         host.DockTo(preview, DockPosition.Tabbed, viewport);
-        _returnView = () => host.Show(viewport);
+        _returnView = () => { _preview.Pause(); host.Show(viewport); };
+        Closed += (_, _) => _preview.Pause();
         back.Click += (_, _) => _returnView();
         _favorite.Click += (_, _) =>
         {
@@ -67,6 +68,7 @@ internal sealed partial class InspectorForm
         _games.SelectionChanged += (_, _) =>
         {
             _previewRequest?.Cancel();
+            _preview.BindMotion(null);
             _preview.SetMeshes([], [], true);
             _preview.Bind(null, []);
             _previewInfo.Text = "";
@@ -75,6 +77,7 @@ internal sealed partial class InspectorForm
             _variant.IsEnabled = model != null && _catalog?.Variants(model).Length > 1;
             if (model == null) return;
             _favorite.Text = _shelf.Favorites.Contains(model.Key) ? "Unfavorite" : "Favorite";
+            _view.Pause();
             host.Show(preview);
             _previewInfo.Text = $"Loading {model.Name}…";
             _previewRequest = new();
@@ -99,12 +102,17 @@ internal sealed partial class InspectorForm
                     token.ThrowIfCancellationRequested();
                     var index = MdxIndex.Read(file);
                     var meshes = MdxGeometry.Read(file, index);
-                    return (meshes, assets: ModelAssets.Read(file, index));
+                    MdxMotion? rig = null;
+                    string? warning = null;
+                    try { rig = MdxMotion.Read(file, index); }
+                    catch (InvalidDataException ex) { warning = ex.Message; }
+                    return (meshes, rig, warning, assets: ModelAssets.Read(file, index));
                 }, token);
                 token.ThrowIfCancellationRequested();
                 int lod = data.meshes.Where(m => m.LevelOfDetail >= 0).Select(m => m.LevelOfDetail).DefaultIfEmpty(-1).Min();
                 var visible = data.meshes.Where(m => m.Indices.Length > 0 &&
                     (m.LevelOfDetail < 0 || m.LevelOfDetail == lod)).ToArray();
+                _preview.BindMotion(data.rig, data.warning);
                 _preview.SetMeshes(visible, visible, true);
                 _previewInfo.Text = $"{item.Source}   ·   {item.Category} {item.Race}   ·   {item.RelativePath}   ·   " +
                     $"{visible.Sum(m => m.Indices.Length / 3):N0} triangles";

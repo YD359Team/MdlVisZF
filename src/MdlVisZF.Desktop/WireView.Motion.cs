@@ -1,0 +1,152 @@
+using System.Diagnostics;
+using System.Numerics;
+using MdlVisZF.Core;
+using ZeppelinForms.Drawing;
+using ZeppelinForms.Drawing.Primitives;
+using ZeppelinForms.Forms.Controls;
+using ZeppelinForms.Forms.Controls.Text;
+using ZeppelinForms.Forms.Enums;
+
+namespace MdlVisZF.Desktop;
+
+internal sealed partial class WireView
+{
+    private readonly Button _play = new() { Text = "Play" };
+    private readonly Button _bones = new() { Text = "Bones" };
+    private readonly Button _clip = new();
+    private readonly Label _time = new();
+    private readonly StackPanel _bar = new()
+    {
+        Docking = Dock.Bottom, Orientation = Orientation.Horizontal, Spacing = 4,
+        Padding = new(6, 4), OverflowX = Overflow.Auto, IsVisible = false
+    };
+    private readonly Stopwatch _clock = new();
+    private bool _overlay;
+    private int _sequence, _run;
+    private long _position = -1;
+    private Dictionary<int, Matrix4x4>? _pose;
+    private ModelDocument? _edits;
+    private double _x, _y, _z, _radius = 1;
+    public MdxMotion? Motion { get; private set; }
+
+    public StackPanel MotionControls()
+    {
+        var rest = new Button { Text = "Rest" };
+        var step = new Button { Text = "+40 ms" };
+        _play.Click += async (_, _) =>
+        {
+            if (_clock.IsRunning) { Pause(); return; }
+            if (Motion == null || Motion.Clips.Count == 0) return;
+            var clip = Motion.Clips[_sequence];
+            long length = clip.End - clip.Start;
+            if (length == 0) { Seek(0); return; }
+            long start = _position < 0 || (!clip.Loop && _position >= length) ? 0 : _position;
+            int run = ++_run;
+            _clock.Restart();
+            _play.Text = "Pause";
+            while (run == _run)
+            {
+                long t = start + _clock.ElapsedMilliseconds;
+                Seek(t);
+                if (!clip.Loop && t >= length) { Pause(); break; }
+                await Task.Delay(33);
+            }
+        };
+        rest.Click += (_, _) => { Pause(); Seek(-1); };
+        step.Click += (_, _) => { Pause(); Seek(_position < 0 ? 0 : _position + 40); };
+        _clip.Click += (_, _) =>
+        {
+            if (Motion == null || Motion.Clips.Count == 0) return;
+            SelectClip((_sequence + 1) % Motion.Clips.Count);
+        };
+        _bones.Click += (_, _) =>
+        {
+            _overlay = !_overlay;
+            _bones.Text = _overlay ? "Hide bones" : "Bones";
+            InvalidateVisual();
+        };
+        foreach (var b in new[] { _bones, _play, rest, step, _clip }) _bar.Children.Add(b);
+        _bar.Children.Add(_time);
+        return _bar;
+    }
+
+    public void Pause()
+    {
+        _run++;
+        _clock.Stop();
+        _play.Text = "Play";
+    }
+
+    public void BindMotion(MdxMotion? motion, string? error = null)
+    {
+        Pause();
+        Motion = motion;
+        _pose = null;
+        _position = -1;
+        _sequence = 0;
+        _overlay = false;
+        _bones.Text = "Bones";
+        _bones.IsEnabled = motion?.Nodes.Count > 0;
+        _bar.IsVisible = error != null || _bones.IsEnabled || motion?.Clips.Count > 0;
+        _time.Text = error ?? "Rest";
+        _play.IsEnabled = _clip.IsEnabled = motion?.Clips.Count > 0;
+        _clip.Text = _clip.IsEnabled ? motion!.Clips[0].Name + "  ›" : "No clips";
+    }
+
+    public void SelectClip(int index)
+    {
+        if (Motion == null || index < 0 || index >= Motion.Clips.Count) return;
+        Pause();
+        _sequence = index;
+        _clip.Text = Motion.Clips[index].Name + "  ›";
+        Seek(0);
+    }
+
+    private void Seek(long position)
+    {
+        if (Motion == null || Motion.Clips.Count == 0) return;
+        long duration = Motion.Clips[_sequence].End - Motion.Clips[_sequence].Start;
+        _position = position;
+        _pose = position < 0 ? null : Motion.Pose(_sequence, position);
+        long shown = Motion.Clips[_sequence].Loop && duration > 0 ? position % duration : Math.Min(duration, position);
+        _time.Text = position < 0 ? "Rest" : $"{shown} / {duration} ms";
+        ApplyPose();
+    }
+
+    private Vector3 NormalizePosition(Vector3 p) =>
+        new((float)((p.X - _x)/_radius), (float)((p.Y - _y)/_radius), (float)((p.Z - _z)/_radius));
+
+    private void ApplyPose()
+    {
+        foreach (var (mesh, points, _, _) in _meshes)
+        {
+            var offset = _edits?.Offset(mesh) ?? Vector3.Zero;
+            var source = mesh.Positions.Span;
+            for (int i = 0; i < points.Length; i++)
+            {
+                var p = source[i] + offset;
+                points[i] = NormalizePosition(_pose == null ? p : mesh.Deform(i, p, _pose));
+            }
+        }
+        _surface = null;
+        InvalidateVisual();
+    }
+
+    private void DrawBones(Graphics g, Func<Vector3, Point> project)
+    {
+        if (!_overlay || Motion == null || _meshes.Count == 0) return;
+        var points = new Dictionary<int, Point>();
+        foreach (var node in Motion.Nodes)
+        {
+            Vector3 p = node.Pivot;
+            if (_pose != null) p = Vector3.Transform(p, _pose[node.Id]);
+            if (!float.IsFinite(p.LengthSquared())) continue;
+            Point joint = project(NormalizePosition(p));
+            points[node.Id] = joint;
+            Color color = node.Helper ? new(177, 152, 250) : new(255, 202, 82);
+            if (points.TryGetValue(node.Parent, out var parent)) g.DrawLine(parent, joint, color, 2);
+            g.DrawLine(new(joint.X-3, joint.Y), new(joint.X+3, joint.Y), color, 2);
+            g.DrawLine(new(joint.X, joint.Y-3), new(joint.X, joint.Y+3), color, 2);
+        }
+    }
+}

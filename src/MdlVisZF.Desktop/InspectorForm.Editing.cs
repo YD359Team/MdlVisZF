@@ -30,12 +30,12 @@ internal sealed partial class InspectorForm
     {
         _undo.IsEnabled = _document?.CanUndo == true;
         _redo.IsEnabled = _document?.CanRedo == true;
-        _export.IsEnabled = _document?.HasEdits == true;
+        _export.IsEnabled = _newModel || _document?.HasEdits == true;
         _move.IsEnabled = _document != null && _tree.SelectedNode?.Content is Entry { Kind: Kind.Mesh };
         _transform.IsVisible = _move.IsEnabled;
         _editStatus.Text = _document == null
             ? (_meshes.Count > 0 ? "Read only above 64 MiB" : "")
-            : _document.HasEdits ? "Edited · vertices only, bounds unchanged" :
+            : _newModel && !_document.HasEdits ? "New cube · ready to export" : _document.HasEdits ? "Edited · vertices only, bounds unchanged" :
               _move.IsEnabled ? "Enter a delta in model units" : "Select a geoset to move";
     }
 
@@ -83,7 +83,7 @@ internal sealed partial class InspectorForm
         _redo.Click += (_, _) => RevealMove(_document?.Redo());
         _export.Click += async (_, _) =>
         {
-            if (_document is not { HasEdits: true } document) return;
+            if (_document is not { } document || (!_newModel && !document.HasEdits)) return;
             try
             {
                 if (download != null)
