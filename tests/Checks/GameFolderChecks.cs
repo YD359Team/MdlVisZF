@@ -64,11 +64,11 @@ internal static class GameFolderChecks
             if (Environment.GetEnvironmentVariable("MDLVIS_CASC_FIXTURE") is string storage)
             {
                 var catalog = GameCatalog.Scan(new(null, storage));
-                var hd = catalog.Search("HD t002", true).Single();
-                var sd = catalog.Search("SD t002", true).Single();
-                if (catalog.Models.Length != 2 || hd.Edition != ModelEdition.HD || sd.Edition != ModelEdition.SD ||
-                    MdxIndex.Read(new MemoryStream(hd.Read())).Version != 1100 ||
-                    MdxIndex.Read(new MemoryStream(sd.Read())).Version != 800)
+                var hdModel = catalog.Search("HD t002", true).Single();
+                var sdModel = catalog.Search("SD t002", true).Single();
+                if (catalog.Models.Length != 2 || hdModel.Edition != ModelEdition.HD || sdModel.Edition != ModelEdition.SD ||
+                    MdxIndex.Read(new MemoryStream(hdModel.Read())).Version != 1100 ||
+                    MdxIndex.Read(new MemoryStream(sdModel.Read())).Version != 800)
                     throw new Exception("Simulated CASC model lookup failed.");
                 Console.WriteLine("Verified simulated CASC enumeration, UnitSkin links and exact SD/HD selection.");
             }

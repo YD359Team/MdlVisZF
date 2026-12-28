@@ -143,7 +143,7 @@ internal sealed partial class InspectorForm
             using var stream = new MemoryStream(bytes, false);
             bool? hd = item.Edition == ModelEdition.Classic ? null : item.Edition == ModelEdition.HD;
             LoadModel(item.Path, stream, hd);
-            _summary.Text = $"{item.Name}   /   {item.Source}   /   MDX {_index?.Version}";
+            if (_index != null) _summary.Text = $"{item.Name}   /   {item.Source}   /   MDX {_index.Version}";
         }
         catch (Exception ex) { if (_ready) await MessageBox.ShowAsync(this, ex.Message); }
         finally

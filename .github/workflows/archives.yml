@@ -3,6 +3,7 @@ on:
   push:
     branches: [DEV_0.1.0]
     paths:
+      - 'tests/Checks/GameFolderChecks.cs'
       - 'tools/TexturePack/**'
       - 'src/MdlVisZF.GameFiles/**'
       - '.github/workflows/archives.yml'
