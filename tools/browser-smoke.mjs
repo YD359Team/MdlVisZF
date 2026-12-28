@@ -276,8 +276,8 @@ try {
     await page.mouse.down();
     await page.mouse.move(ux + 16,uy,{steps:4});
     await page.mouse.up();
-    const shifted = await transform();
-    const u = shifted.readFloatLE(shifted.indexOf("UVBS")+8);
+    const uvShift = await transform();
+    const u = uvShift.readFloatLE(uvShift.indexOf("UVBS")+8);
     if (!(u > 0 && u < 1)) throw new Error("UV drag failed");
     await click(/^Undo$/);
     await click(/^Done$/);
