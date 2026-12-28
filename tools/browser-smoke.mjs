@@ -341,6 +341,17 @@ try {
     await page.keyboard.press("Control+a");
     await page.keyboard.type("0.25");
     await click(/^Move$/);
+    const absolute = await transform();
+    if (Math.abs(absolute.readFloatLE(absolute.indexOf("VRTX")+8) - 1.25) > 0.00001)
+        throw new Error("Position must set the crystal center to X=0.25");
+    await click(/^Undo$/);
+    await click(/^Position$/);
+    await page.getByRole("button",{name:/^Delta$/}).waitFor({state:"attached",timeout:5000});
+    await page.mouse.click(field.x + 14, field.y + field.height / 2);
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("0.25");
+    await click(/^Move$/);
+    console.log("Verified absolute mesh center and relative displacement controls");
     await page.getByRole("button", { name: "Undo", disabled: false }).waitFor({state:"attached",timeout:5000});
     await click(/^Undo$/);
     await page.getByRole("button", { name: "Redo", disabled: false }).waitFor({state:"attached",timeout:5000});
