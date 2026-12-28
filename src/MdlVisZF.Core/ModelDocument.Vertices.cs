@@ -73,7 +73,7 @@ public sealed partial class ModelDocument
         var offset = Offset(mesh);
         int n = keep.Length + (paste?.Selected.Length ?? 0);
         int[] rows = new int[n];
-        Vector2[] uv = mesh.UV.IsEmpty ? [] : new Vector2[n];
+        Vector2[] uv = Original[id].UV.IsEmpty ? [] : new Vector2[n];
         Vector3[] positions = new Vector3[n];
         int[] counts = new int[mesh.PrimitiveCounts.Length];
         var faces = new List<ushort>();
