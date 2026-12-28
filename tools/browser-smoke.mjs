@@ -105,7 +105,8 @@ try {
     },(await page.screenshot()).toString("base64"));
     await page.mouse.move(divider,350);
     await page.mouse.down();
-    await page.mouse.move(divider-48,350,{steps:8});
+    await page.mouse.move(divider-48,350);
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
     await page.mouse.up();
     await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
     await newB.evaluate((node,x) => new Promise((resolve,reject) => {
