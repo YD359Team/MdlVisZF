@@ -16,8 +16,13 @@ internal sealed partial class WireView
     };
     private sealed class ClipList : ListBox
     {
-        public bool OnRow(Point point) => !IsOverScrollBar(point) && SelectedIndex >= 0 &&
-            (int)Math.Floor((point.Y - GetAbsolutePosition().Y - Padding.Top + ScrollY) / ItemHeight) == SelectedIndex;
+        public bool OnRow(Point point)
+        {
+            if (IsOverScrollBar(point) || SelectedIndex < 0 || ContainerFromIndex(SelectedIndex) is not { } row)
+                return false;
+            float y = point.Y - row.GetAbsolutePosition().Y;
+            return y >= 0 && y < row.ActualSize.Height;
+        }
     }
 
     private readonly ClipList _clips = new()

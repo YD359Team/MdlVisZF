@@ -157,3 +157,23 @@ Grid cycles between model Z = 0, the bottom of the unedited mesh bounds and
 hidden. X is red and Y is green. The grid stays fixed during animation and
 edits. Changing clips while playing immediately plays the new clip from its
 start. Paused changes remain paused. Scrubbing still pauses playback.
+
+## Vertex editing and animation rows
+
+Double-click either clip row in New cube, including its top or bottom pixel.
+Playback starts even for an already selected clip. Single-click still preserves
+the play state. The asset preview uses the same list.
+
+Choose Vertices on New cube. Entry returns to the rest pose. Click a corner to
+select all three coincident records. Grouping by position avoids tearing seams
+when moving flat-shaded corners. Box selection is always through the mesh.
+Shift-click toggles and Shift-drag adds. Check orbit and pan retain selection.
+Move the corner, then undo. Select all, copy and paste. The 24 pasted vertices
+start selected. Move them along X, cut, paste again and verify the binding with
+Stand Spin. Export and reopen. Check both cubes and the animation.
+
+The clipboard is per geoset to preserve matrix group, material and LOD identity.
+Deleting vertices removes incident triangles. Only complete triangles are copied.
+Undo restores boundary faces, while paste creates independent geometry. Empty
+geosets keep their IDs. Try these operations manually on local game models
+before relying on the output in game.

@@ -38,6 +38,18 @@ try {
     await click(/^Grid: Base$/);
     await click(/^Grid: Off$/);
     await page.getByRole("button", {name:/^Grid: Z = 0$/}).waitFor({state:"attached",timeout:5000});
+    const options = page.getByRole("option");
+    const first = await options.nth(0).boundingBox({timeout:5000});
+    const second = await options.nth(1).boundingBox({timeout:5000});
+    if (!first || !second || Math.abs(second.y - first.y - first.height) > 0.5)
+        throw new Error("Gap between clip rows " + JSON.stringify({first,second}));
+    await page.mouse.dblclick(second.x + 12, second.y + 1);
+    await page.getByRole("button", {name:/^Pause$/}).waitFor({state:"attached",timeout:5000});
+    await page.getByRole("button", {name:/^Stand Spin/}).waitFor({state:"attached",timeout:5000});
+    await click(/^Pause$/);
+    await page.mouse.click(first.x + 12, first.y + first.height - 1);
+    await page.getByRole("button", {name:/^Stand ›/}).waitFor({state:"attached",timeout:5000});
+    console.log("Verified contiguous animation rows and double-click playback");
     await click(/^Bones$/);
     await page.getByRole("button", {name: /^Hide bones$/}).waitFor({state:"attached",timeout:5000});
     await click(/^Play$/);
@@ -197,6 +209,29 @@ try {
     }
     if (!expected.equals(saved)) throw new Error("Export did not match vertex edits");
     console.log("Verified browser move, undo, redo and MDX download");
+    await click(/^Vertices$/);
+    await click(/^All$/);
+    await page.getByRole("button",{name:/^Copy$/,disabled:false}).waitFor({state:"attached",timeout:5000});
+    await page.keyboard.press("Control+c");
+    await page.getByRole("button",{name:/^Paste$/,disabled:false}).waitFor({state:"attached",timeout:5000});
+    await click(/^Paste$/);
+    async function checkVertices(n) {
+        const [file] = await Promise.all([page.waitForEvent("download",{timeout:10000}), click(/Export MDX copy/)]);
+        const bytes = await readFile(await file.path());
+        const actual = bytes.readUInt32LE(bytes.indexOf("VRTX")+4);
+        if (actual !== n) throw new Error("Expected " + n + " vertices, got " + actual);
+    }
+    await checkVertices(count * 2);
+    await click(/^Cut$/);
+    await checkVertices(count);
+    await click(/^Paste$/);
+    await page.keyboard.press("Delete");
+    await checkVertices(count);
+    await click(/^Undo$/);
+    await checkVertices(count * 2);
+    await click(/^Redo$/);
+    await checkVertices(count);
+    console.log("Verified vertex keyboard commands, clipboard, history and exported counts");
     if (errors.length || writes.length) throw new Error(JSON.stringify({errors, writes}));
     console.log("Demo restored at " + url);
 } catch (error) {

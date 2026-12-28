@@ -15,7 +15,6 @@ internal sealed partial class InspectorForm
     }
 
     private readonly TreeView _tree = new() { ItemText = node => node.Content?.ToString() ?? "" };
-    private readonly Dictionary<Geoset, TreeNode> _meshNodes = new(ReferenceEqualityComparer.Instance);
     private readonly List<TreeNode> _nodesById = [];
     private readonly StackPanel _properties = new()
     {
@@ -38,7 +37,6 @@ internal sealed partial class InspectorForm
                 string lod = mesh.LevelOfDetail < 0 ? "Shared" : $"LOD {mesh.LevelOfDetail}";
                 var node = new TreeNode(new Entry(Kind.Mesh, i, $"G{i}   {lod}   ·   M{mesh.MaterialId}"));
                 geometry.Children.Add(node);
-                _meshNodes.Add(mesh, node);
                 _nodesById.Add(node);
             }
             _tree.Nodes.Add(geometry);

@@ -26,7 +26,7 @@ Each build includes GeometryDemo.mdx. See [Build and run](docs/platforms.md) for
 Choose **New cube** on any platform. The editor generates a Classic MDX 800 with
 a UV-mapped mesh, two bones and two example clips. Toggle **Bones**, press
 **Play**, then select **Stand Spin** under **Outliner → Animations** to switch
-without interrupting playback. Select a clip from the left **Animations** list. **Clips** collapses or restores
+without interrupting playback. Double-click a row in **Animations** to play it from the start. **Clips** collapses or restores
 the list. Drag the timeline below the viewport to pause and inspect a pose.
 Gold ticks mark local transform keys. **Rest** returns to the original pose. **+40 ms** steps forward.
 Export a copy immediately or select the cube and move the geoset first.
@@ -61,7 +61,7 @@ It contains synthetic materials and no skeleton or image files.
 
 ### Inspect the model
 
-The docked workspace has a **3D View**, an **Outliner**, read-only **Properties**
+The docked workspace has a **3D View**, an **Outliner**, **Properties**
 and a **Chunks** tab. Drag a splitter to resize a panel or move a tab to rearrange it.
 
 - Left-click inside a projected triangle to pick the nearest visible geoset, including back faces.
@@ -70,6 +70,21 @@ and a **Chunks** tab. Drag a splitter to resize a panel or move a tab to rearran
   Navigation preserves the camera. Changing LOD manually clears a geoset selection.
 - Expand **Materials** and choose M1 to isolate its users on the current level.
   Click empty space or **Show all** to clear the selection and filter.
+
+### Edit vertices
+
+Select a mesh and choose **Vertices**. **New cube** selects its only mesh on entry.
+Use **Pointer: Select**. Click a corner, Shift-click to toggle it, or drag a box
+through the mesh. Shift-drag adds to the selection. Coincident seam vertices
+are selected together. **All** (A) selects the mesh, Esc clears the selection.
+The counter shows MDX vertex records, including UV and normal splits.
+
+- Use X/Y/Z and **Move** for the selected vertices. **Object** returns to whole-mesh edits.
+- **Copy** (Ctrl+C) stores the selected vertices and fully selected triangles within the current geoset.
+- **Paste** (Ctrl+V) inserts at the copied coordinates. Use **Move** to separate the selected copy.
+- **Delete** removes vertices and every touching triangle. **Cut** (Ctrl+X) copies then deletes.
+  Pasting a partial cut cannot recreate triangles crossing the selection boundary. Use Undo for that.
+- Shortcuts apply in the viewport. Ctrl+Z undoes and Ctrl+Y redoes. History is memory bounded.
 
 ### Move a geoset and export a copy
 
@@ -82,8 +97,10 @@ keeps the original framing, so large translations can move geometry off screen.
 Export before closing the window or refreshing the page. Reopening a file starts a
 new history. Files larger than 64 MiB remain viewable without editing.
 
-**Experimental geometry export** changes only VRTX coordinates of translated
-geosets. Bounds, collision shapes, skeleton, animation and other LODs stay unchanged.
+**Experimental geometry export** patches moved positions. Vertex count changes also
+remap triangle indices, normals, tangents, bone bindings and UV sets. The editor
+rejects topology changes on unrecognized attribute layouts. Normals and tangents
+are preserved without recomputation. Bounds, collision shapes, skeleton, animation and other LODs stay unchanged.
 This can cause culling or animation mismatches in game. The exported bytes are
 reparsed before writing. Only synthetic files have been tested.
 

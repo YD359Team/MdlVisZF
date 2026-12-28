@@ -44,11 +44,6 @@ internal sealed partial class InspectorForm
     {
         if (id is not int index) return;
         var node = _nodesById[index];
-        if (!_meshNodes.ContainsKey(_meshes[index]))
-        {
-            _meshNodes.Remove(_meshNodes.First(pair => ReferenceEquals(pair.Value, node)).Key);
-            _meshNodes.Add(_meshes[index], node);
-        }
         node.ExpandAncestors();
         if (ReferenceEquals(_tree.SelectedNode, node)) Inspect(node.Content as Entry);
         else _tree.SelectedNode = node;

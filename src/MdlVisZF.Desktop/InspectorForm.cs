@@ -183,7 +183,10 @@ internal sealed partial class InspectorForm : Form
         {
             if (mesh == null) { ClearSelection(); return; }
             host.Show(outline);
-            var node = _meshNodes[mesh];
+            int index = 0;
+            while (index < _meshes.Count && !ReferenceEquals(_meshes[index], mesh)) index++;
+            if (index >= _nodesById.Count) return;
+            var node = _nodesById[index];
             node.ExpandAncestors();
             _tree.SelectedNode = node;
         };
@@ -239,7 +242,6 @@ internal sealed partial class InspectorForm : Form
         _view.Highlight(null);
         _tree.SelectedNode = null;
         _tree.Nodes.Clear();
-        _meshNodes.Clear();
         _nodesById.Clear();
         _properties.Children.Clear();
         _assets = null;
@@ -264,7 +266,7 @@ internal sealed partial class InspectorForm : Form
                 if (file.Length <= ModelDocument.MaxEditBytes)
                     _document = new ModelDocument(file);
                 _meshes = _document?.Meshes ?? MdxGeometry.Read(file, _index);
-                _levels = _meshes.Where(m => m.Indices.Length > 0).Select(m => m.LevelOfDetail).Where(l => l >= 0).Distinct().Order().ToArray();
+                _levels = _meshes.Where(m => m.Positions.Length > 0).Select(m => m.LevelOfDetail).Where(l => l >= 0).Distinct().Order().ToArray();
                 _level = 0;
                 RefreshView(reset: true);
                 if (_meshes.Any(m => m.Indices.Length > 0))

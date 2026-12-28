@@ -29,8 +29,8 @@ Allow key editing only after undo and byte preservation tests cover tracks.
 ## 3. Create and change geometry
 
 New cube is an editable starter, with a basic rig to demonstrate motion.
-Existing geoset translation supports undo, redo and copy export. Next add
-static primitives, vertex/edge/face selection and constrained transforms with
+Geoset translation and vertex edits support undo, redo and copy export. Next add
+more primitives, edge and face selection and constrained transforms with
 a pivot and numeric entry. Update extents, normals and skin bindings when
 geometry changes. Add UV editing and material assignment before topology
 tools such as extrude, merge and split. Validate exports in an independent
