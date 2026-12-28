@@ -13,8 +13,8 @@ try {
         if (!["GET", "HEAD"].includes(req.method())) writes.push(req.url());
     });
 
-    async function click(name) {
-        const button = page.getByRole("button", { name }).first();
+    async function click(name, pane = 0) {
+        const button = page.getByRole("button", { name }).nth(pane);
         await button.waitFor({ state: "attached", timeout: 20000 });
         // The accessibility mirror can update before the canvas completes layout.
         await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -47,6 +47,59 @@ try {
     await choose(0);
     await page.getByRole("button",{name:/^Undo$/,disabled:false}).waitFor({state:"attached",timeout:5000});
     await checkMesh(24,12);
+    // Locate the blue Z endpoint in the rendered canvas, independently of dock sizes.
+    const tip = await page.evaluate(async base64 => {
+        const bmp = await createImageBitmap(await (await fetch("data:image/png;base64," + base64)).blob());
+        const ctx = new OffscreenCanvas(bmp.width,bmp.height).getContext("2d");
+        ctx.drawImage(bmp,0,0);
+        const rgba = ctx.getImageData(0,0,bmp.width,bmp.height).data;
+        let x=0,y=0,n=0;
+        for (let j=90;j<300;j++) for(let i=540;i<1010;i++) {
+            const k = (j*bmp.width+i)*4;
+            if (rgba[k]===91 && rgba[k+1]===161 && rgba[k+2]===255) { x+=i; y+=j; n++; }
+        }
+        if(n<100) throw new Error("Missing Z compass endpoint");
+        return {x:x/n,y:y/n};
+    },(await page.screenshot()).toString("base64"));
+    await page.mouse.click(tip.x,tip.y);
+    await page.getByRole("button",{name:/^Top ›$/}).waitFor({state:"attached",timeout:5000});
+    await click(/^Fit view$/);
+    await click(/^Split$/);
+    await click(/^Copy mesh$/);
+    await click(/^Paste mesh$/,1);
+    async function rightScene() {
+        const [file] = await Promise.all([page.waitForEvent("download",{timeout:8000}),click(/^Export MDX copy$/,1)]);
+        return readFile(await file.path());
+    }
+    const transferred = await rightScene();
+    if (!transferred.includes("VRTX") || transferred.readUInt32LE(transferred.indexOf("VRTX")+4)!==24)
+        throw new Error("Scene B did not receive cube");
+    await click(/^Single$/);
+    await click(/^Split$/);
+    if (!(await rightScene()).equals(transferred)) throw new Error("Hidden scene changed");
+    await click(/^Undo$/,1);
+    if ((await rightScene()).includes("VRTX")) throw new Error("Scene B undo failed");
+    await checkMesh(24,12);
+    await page.mouse.click(815,365);
+    await page.keyboard.press("Control+v");
+    if (!(await rightScene()).equals(transferred)) throw new Error("Keyboard transfer failed");
+    await click(/^Copy mesh$/,1);
+    await page.keyboard.press("Control+c");
+    await click(/^Paste mesh$/,0);
+    const returned = await transform();
+    if (returned.indexOf("VRTX",returned.indexOf("VRTX")+4)<0) throw new Error("Reverse transfer failed");
+    await click(/^Undo$/,0);
+    await checkMesh(24,12);
+    const newB = page.getByRole("button",{name:/^New model$/}).nth(1);
+    const beforeSplit = await newB.boundingBox();
+    await page.mouse.move(640,350);
+    await page.mouse.down();
+    await page.mouse.move(592,350,{steps:5});
+    await page.mouse.up();
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    if ((await newB.boundingBox()).x > beforeSplit.x - 30) throw new Error("Divider did not move");
+    await click(/^Single$/);
+    console.log("Verified compass, split, clipboard, separate undo, hide and restore");
     await click(/^\+ Add$/);
     await choose(1);
     const pair = await transform();
