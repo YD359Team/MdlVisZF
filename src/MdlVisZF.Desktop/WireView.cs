@@ -77,6 +77,7 @@ internal sealed partial class WireView : InteractiveControl
     public void ResetCamera()
     {
         _camera.Reset();
+        FreeView();
         InvalidateVisual();
     }
 
@@ -189,7 +190,7 @@ internal sealed partial class WireView : InteractiveControl
         if (_anchor != null) { _last = Local(e.Location); InvalidateVisual(); return; }
         Vector2 delta = new(e.Location.X - _last.X, e.Location.Y - _last.Y);
         if (_pan) _camera.Pan(delta);
-        else _camera.Orbit(delta);
+        else { _camera.Orbit(delta); FreeView(); }
         _last = e.Location;
         InvalidateVisual();
     }

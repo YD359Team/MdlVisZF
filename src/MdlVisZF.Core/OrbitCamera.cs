@@ -20,6 +20,17 @@ public sealed class OrbitCamera
         Offset = Vector2.Zero;
     }
 
+    public void Align(int view)
+    {
+        (Yaw, Pitch) = view switch
+        {
+            1 => (0f,0f),
+            2 => (-MathF.PI/2,0f),
+            3 => (0f,-MathF.PI/2),
+            _ => (-.6f,.35f)
+        };
+    }
+
     public void Orbit(Vector2 delta)
     {
         Yaw = MathF.IEEERemainder(Yaw + delta.X * 0.01f, MathF.Tau);

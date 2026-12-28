@@ -18,7 +18,8 @@ internal sealed partial class WireView
     public void SetVertexMode(bool enabled)
     {
         VertexMode = enabled;
-        Vertices.Clear();
+        ClearElements();
+        Mode3D = Element.Vertex;
         if (enabled)
         {
             Pause();
@@ -50,8 +51,15 @@ internal sealed partial class WireView
         var b = Local(location);
         var (mesh, points, screen, _) = _meshes.Find(m => ReferenceEquals(m.Mesh, _selection));
         if (mesh == null) return;
-        if (!_extend) Vertices.Clear();
+        if (!_extend) ClearElements();
         bool box = Math.Abs(a.X-b.X) > 3 || Math.Abs(a.Y-b.Y) > 3;
+        if (Mode3D != Element.Vertex)
+        {
+            PickElements(mesh, points, screen, a, b, box);
+            InvalidateVisual();
+            SelectionUpdated?.Invoke();
+            return;
+        }
         float best = 81, depth = float.PositiveInfinity;
         int hit = -1;
         var rotation = Matrix4x4.CreateRotationZ(_camera.Yaw) * Matrix4x4.CreateRotationX(-_camera.Pitch);
@@ -88,7 +96,8 @@ internal sealed partial class WireView
 
     private void DrawVertices(Graphics g, Point[] screen)
     {
-        for (int i = 0; i < screen.Length; i++)
+        if (Mode3D != Element.Vertex) DrawElements(g, screen);
+        else for (int i = 0; i < screen.Length; i++)
         {
             var p = screen[i];
             if (p.X < -5 || p.Y < -5 || p.X > LocalBounds.Width + 5 || p.Y > LocalBounds.Height + 5) continue;

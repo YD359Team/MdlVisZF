@@ -134,7 +134,7 @@ internal sealed partial class InspectorForm : Form
         {
             Orientation = Orientation.Horizontal, Spacing = 4, Docking = Dock.Top,
             Padding = new(6, 4), OverflowX = Overflow.Auto,
-            Children = { tool, _vertexMode, minus, plus, reset, lod, clear, _mode, _view.GridButton() }
+            Children = { tool, _vertexMode, minus, plus, reset, lod, clear, _mode, _view.GridButton(), _view.ViewButton() }
         };
         var actions = new StackPanel
         {
@@ -162,7 +162,7 @@ internal sealed partial class InspectorForm : Form
         _loadTexture.Margin = new(8, 4);
         _resource.Margin = new(8, 2);
         _resource.TextTrimming = TextTrimming.CharacterEllipsis;
-        var inspector = new DockPanel { Children = { _gizmoTools, _transform, _loadTexture, _resource, _properties } };
+        var inspector = new DockPanel { Children = { _gizmoTools, _transform, _topology, _loadTexture, _resource, _properties } };
         var properties = new DockItem("properties", "Properties", inspector) { CanClose = false };
         var chunks = new DockItem("chunks", "Chunks", details) { CanClose = false };
         host.DockTo(viewport);

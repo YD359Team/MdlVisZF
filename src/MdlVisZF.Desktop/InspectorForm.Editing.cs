@@ -67,12 +67,13 @@ internal sealed partial class InspectorForm
             return value;
         }
 
+        _readDelta = () => new Vector3(Number(x), Number(y), Number(z));
         _move.Click += (_, _) =>
         {
             if (_document == null || _tree.SelectedNode?.Content is not Entry { Kind: Kind.Mesh } entry) return;
             try
             {
-                var delta = new Vector3(Number(x), Number(y), Number(z));
+                var delta = _readDelta();
                 if (_view.VertexMode && _view.Vertices.Count > 0)
                 {
                     _document.MoveVertices(entry.Id, _view.Vertices, delta);

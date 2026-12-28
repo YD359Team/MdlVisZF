@@ -50,6 +50,7 @@ internal sealed partial class InspectorForm
             UpdateEditBar();
             _view.Focus();
         };
+        SetupTopology();
         foreach (var (button, key) in new[] { (_all, Key.A), (_copy, Key.C), (_cut, Key.X),
                      (_paste, Key.V), (_delete, Key.Delete) })
         {
@@ -62,12 +63,23 @@ internal sealed partial class InspectorForm
         {
             if (_view.TransformKey(e)) { e.Handled = true; return; }
             bool ctrl = e.Modifiers.HasFlag(KeyModifiers.Control);
-            if (ctrl && e.Key is Key.Z or Key.Y)
+            if (e.Key is Key.NumPad1 or Key.NumPad3 or Key.NumPad7)
+            {
+                _view.AlignView(e.Key == Key.NumPad1 ? 1 : e.Key == Key.NumPad3 ? 2 : 3);
+                e.Handled = true;
+            }
+            else if (_view.VertexMode && e.Key is Key.D1 or Key.D2 or Key.D3)
+            {
+                SwitchMode((WireView.Element)((int)e.Key - (int)Key.D1));
+                e.Handled = true;
+            }
+            else if (ctrl && e.Key is Key.Z or Key.Y)
             {
                 e.Handled = true;
                 History(e.Key == Key.Y || e.Modifiers.HasFlag(KeyModifiers.Shift));
             }
-            else if (_view.VertexMode && (e.Key is Key.Delete or Key.Escape or Key.A ||
+            else if (_view.VertexMode && (e.Key is Key.Delete or Key.Escape or Key.A or Key.F or Key.M or Key.E ||
+                (e.Key == Key.D && e.Modifiers.HasFlag(KeyModifiers.Shift)) ||
                 (ctrl && e.Key is Key.C or Key.X or Key.V)))
             {
                 e.Handled = true;
@@ -83,7 +95,7 @@ internal sealed partial class InspectorForm
         _gizmoTools.IsVisible = _document != null && _activeMesh >= 0;
         _gizmoTools.IsEnabled = !_view.VertexMode || _view.Vertices.Count > 0;
         _vertexBar.IsVisible = _view.VertexMode;
-        if (!_view.VertexMode) return;
+        if (!_view.VertexMode) { UpdateTopology(); return; }
         int count = _view.Vertices.Count;
         _all.IsEnabled = _activeMesh >= 0;
         _copy.IsEnabled = _cut.IsEnabled = _delete.IsEnabled = _move.IsEnabled = count > 0;
@@ -92,13 +104,14 @@ internal sealed partial class InspectorForm
             $"G{_activeMesh}   ·   {count} / {_meshes[_activeMesh].Positions.Length} selected";
         _editStatus.Text = count == 0 ? "Click or drag a box · Shift adds · A selects all" :
             "Shift-click toggles · Esc clears · Move uses X/Y/Z";
+        UpdateTopology();
     }
 
     private void History(bool redo)
     {
         int? id = redo ? _document?.Redo() : _document?.Undo();
         if (id == null) return;
-        _view.Vertices.Clear();
+        _view.ClearElements();
         RevealMove(id);
     }
 
@@ -109,35 +122,34 @@ internal sealed partial class InspectorForm
         var selected = _view.Vertices;
         try
         {
-            switch (key)
+            if (!TopologyCommand(key, _document, id)) switch (key)
             {
                 case Key.A:
-                    selected.UnionWith(Enumerable.Range(0, _meshes[id].Positions.Length));
+                    _view.SelectEverything(_meshes[id]);
                     break;
                 case Key.Escape:
-                    selected.Clear();
+                    _view.ClearElements();
                     break;
                 case Key.C:
-                    _document.CopyVertices(id, selected);
+                    _document.CopyVertices(id, selected, _view.Mode3D == WireView.Element.Face ? _view.Faces : null);
                     break;
                 case Key.X:
                 case Key.Delete:
                     _document.DeleteVertices(id, selected, cut: key == Key.X);
-                    selected.Clear();
+                    _view.ClearElements();
                     RevealMove(id);
                     break;
                 case Key.V:
-                    var pasted = _document.PasteVertices(id);
-                    selected.Clear();
-                    selected.UnionWith(pasted);
-                    RevealMove(id);
+                    SelectResult(_document.PasteVertices(id));
                     break;
             }
             _view.RefreshVertices();
             UpdateEditBar();
             if (key == Key.C) _editStatus.Text = $"Copied {selected.Count} vertices from G{id}";
+            if (key == Key.D) _editStatus.Text = "Duplicated in place · G to move";
             if (key == Key.V) _editStatus.Text = "Pasted in place · use Move to separate";
         }
+        catch (FormatException) { _editStatus.Text = "Enter finite X/Y/Z values"; }
         catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException)
         {
             _editStatus.Text = ex.Message;

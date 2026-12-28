@@ -84,7 +84,7 @@ internal sealed partial class InspectorForm
     {
         void Row(string text) => _properties.Children.Add(new Label { Text = text, HorizontalContentAlign = HorizontalContentAlignment.Left, TextTrimming = TextTrimming.CharacterEllipsis });
         int active = entry?.Kind == Kind.Mesh ? entry.Id : -1;
-        if (_activeMesh != active) _view.Vertices.Clear();
+        if (_activeMesh != active) _view.ClearElements();
         _activeMesh = active;
         UpdateEditBar();
         _properties.Children.Clear();
