@@ -198,3 +198,29 @@ A committed transform is a single undo entry. Check G X 3, R Z 90 and S Z 2
 on a cube and a subset. Repeat with zoom, orbit and pan. Verify that changing
 focus while previewing leaves the export unchanged. Compare normals and
 bounds independently in game before using an edited model.
+
+## Components and standard views
+
+Ortho cycles through front, right, top and the initial oblique angle without
+resetting zoom or pan. Numpad 1, 3 and 7 jump directly. The top view looks
+down the Z axis. Fit view still resets the camera.
+
+Enter Vertices, then choose 1 Vertex, 2 Edge or 3 Face (digit row).
+The active component type determines what Delete removes. Faces and edges
+are indexed by MDX rows inside one geoset. Selection does not weld coincident
+UV seams. Click selects the nearest projected triangle or edge. Shift toggles.
+A box includes triangle centers or edge midpoints through the mesh. Switching
+component type clears selection to avoid silently expanding the next edit.
+
+On New cube go to Top and choose Edge. Delete the diagonal. Only the two top
+triangles disappear. Undo, choose Face and Shift-select both triangles. With
+X/Y/Z zero, Extrude should produce 28 vertices and 20 triangles. Check the
+sides by orbiting. Undo restores 24 vertices and 12 triangles. Duplicate a
+single face and move its copy with G. Merge the three copied rows to one and
+check only the isolated copy collapses. Compare an export before and after undo.
+
+Use explicit X/Y/Z for directed extrusion or zero for a short normal offset.
+One command creates the cap and boundary walls together, so no intermediate
+zero-height extrusion is recorded. Duplicate is separate from movement so
+a user can rotate, scale or move the copy. Edge deletion leaves the vertex
+rows available for repair, since MDX cannot store an independent loose edge.

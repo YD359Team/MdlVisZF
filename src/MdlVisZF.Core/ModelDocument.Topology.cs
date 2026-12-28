@@ -48,15 +48,24 @@ public sealed partial class ModelDocument
         return set;
     }
 
-    public void DeleteFaces(int id, IEnumerable<int> selection)
+    public void DeleteFaces(int id, IEnumerable<int> selection, bool cut = false)
     {
         var mesh = Meshes[id];
         var remove = FaceSet(id, selection);
+        Fragment? fragment = null;
+        if (cut)
+        {
+            var keys = new HashSet<int>();
+            foreach (int f in remove)
+                for (int j = 0; j < 3; j++) keys.Add(mesh.Indices.Span[3*f+j]);
+            fragment = new(id, mesh, keys.Order().ToArray(), Offset(mesh), remove);
+        }
         var (counts, faces) = Rewrite(mesh, (f,a,b,c,list) =>
         {
             if (!remove.Contains(f)) Triangle(list,a,b,c);
         });
         StoreTopology(id, SourceRows(mesh), mesh.Positions.ToArray(), counts, faces);
+        if (fragment != null) _clipboard = fragment;
     }
 
     public void CreateFace(int id, IEnumerable<int> selection)

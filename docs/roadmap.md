@@ -30,10 +30,11 @@ Allow key editing only after undo and byte preservation tests cover tracks.
 
 New cube is an editable starter, with a basic rig to demonstrate motion.
 Geosets and vertices support interactive translation, rotation and scaling,
-axis constraints, numeric entry, undo, redo and copy export. Next add more
-primitives, edge and face selection and configurable pivots. Update extents, normals and skin bindings when
-geometry changes. Add UV editing and material assignment before topology
-tools such as extrude, merge and split. Validate exports in an independent
+axis constraints, numeric entry, undo, redo and copy export. Edge and face
+selection, triangle creation, merge, duplicate and face extrusion are available.
+Next add more primitives and configurable pivots. Update extents, normals and skin bindings when
+geometry changes. Add UV editing and material assignment alongside
+seam-aware editing and splitting. Validate exports in an independent
 reader and in game. Preserve unknown chunks and warn before lossy changes.
 
 ## 4. Author rigs and animation

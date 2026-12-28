@@ -89,6 +89,8 @@ internal sealed partial class InspectorForm
             case Key.D when mode != Element.Edge:
                 SelectResult(doc.DuplicateVertices(id, vertices, mode == Element.Face ? faces : null));
                 break;
+            case Key.D:
+                throw new InvalidOperationException("Choose vertices or faces to duplicate.");
             case Key.M when mode == Element.Vertex:
                 SelectResult([doc.MergeVertices(id,vertices)]);
                 break;
@@ -102,8 +104,7 @@ internal sealed partial class InspectorForm
             case Key.C or Key.X when mode == Element.Edge:
                 throw new InvalidOperationException("MDX stores triangles. Select faces to copy or cut.");
             case Key.X or Key.Delete when mode != Element.Vertex:
-                if (key == Key.X) doc.CopyVertices(id,vertices,faces);
-                doc.DeleteFaces(id,mode == Element.Face ? faces : _view.AdjacentFaces(_meshes[id]));
+                doc.DeleteFaces(id,mode == Element.Face ? faces : _view.AdjacentFaces(_meshes[id]), cut: key == Key.X);
                 _view.ClearElements();
                 RevealMove(id);
                 break;

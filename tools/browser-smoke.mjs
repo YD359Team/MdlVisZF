@@ -83,6 +83,48 @@ try {
     const cube = await readFile(await cubeFile.path());
     if (!["MDLX","SEQS","BONE","PIVT","KGTR","KGRT"].every(tag => cube.includes(tag)))
         throw new Error("Missing cube animation data");
+    await click(/^Hide bones$/);
+    await click(/^Clips$/);
+    await click(/^Vertices$/);
+    await click(/^Ortho ›$/);
+    await click(/^Front ›$/);
+    await click(/^Right ›$/);
+    await click(/2 Edge/);
+    const edgeButton = await page.getByRole("button",{name:/2 Edge/}).boundingBox();
+    const cx = rail.x + rail.width/2;
+    const cy = (rail.y + edgeButton.y + edgeButton.height + 2)/2;
+    async function checkMesh(vertices, triangles) {
+        const bytes = await transform();
+        const n = bytes.readUInt32LE(bytes.indexOf("VRTX")+4);
+        const t = bytes.readUInt32LE(bytes.indexOf("PVTX")+4)/3;
+        if (n!==vertices || t!==triangles) throw new Error("Expected " + vertices + "/" + triangles +
+            " but exported " + n + "/" + t);
+    }
+    await page.mouse.click(cx,cy);
+    await page.keyboard.press("Delete");
+    await checkMesh(24,10);
+    await click(/^Undo$/);
+    await click(/3 Face/);
+    await page.mouse.click(cx+52,cy+48);
+    await page.keyboard.down("Shift");
+    await page.mouse.click(cx-52,cy-48);
+    await page.keyboard.up("Shift");
+    await page.keyboard.press("e");
+    await checkMesh(28,20);
+    await click(/^Undo$/);
+    await click(/3 Face/);
+    await page.mouse.click(cx+52,cy+48);
+    await page.keyboard.press("Shift+d");
+    await checkMesh(27,13);
+    await click(/^Merge M$/);
+    await checkMesh(25,12);
+    await click(/^Undo$/);
+    await click(/^Undo$/);
+    if (!(await transform()).equals(cube)) throw new Error("Mesh edits did not undo to original cube");
+    await click(/^Object$/);
+    await click(/^Top ›$/);
+    await click(/^Clips$/);
+    console.log("Verified orthographic views, edge deletion, face picking, extrusion, duplication and merge");
     const [reopen] = await Promise.all([
         page.waitForEvent("filechooser", {timeout:15000}), click(/Open MDX/)
     ]);

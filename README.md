@@ -86,6 +86,32 @@ The counter shows MDX vertex records, including UV and normal splits.
   Pasting a partial cut cannot recreate triangles crossing the selection boundary. Use Undo for that.
 - Shortcuts apply in the viewport. Ctrl+Z undoes and Ctrl+Y redoes. History is memory bounded.
 
+### Components and topology
+
+**Ortho ›** cycles Front, Right, Top and the default oblique view. Numpad 1/3/7
+jump to the three standard views without resetting zoom or pan.
+In **Vertices**, use the digit row or buttons to switch selection type.
+
+| Mode | Selection | Delete |
+| --- | --- | --- |
+| 1 Vertex | Coincident corners | Vertices and touching triangles |
+| 2 Edge | Indexed edge | Adjacent triangles, keeping vertices |
+| 3 Face | Triangle | Selected triangles, keeping vertices |
+
+Shift-click toggles. A box selects through the mesh using edge midpoints or
+triangle centers. Transform tools operate on the selected vertex records.
+
+- **Shift+D** duplicates vertices or selected faces in place. Press **G** to move the copy.
+- **F** builds one triangle from three distinct corners in vertex mode.
+- **M** merges selected rows at their bounding center. The lowest index supplies
+  UV, normal and skin attributes. This can collapse seams. Undo restores them.
+- **E** extrudes selected faces by the Properties X/Y/Z vector. With all three
+  zero, the default is 25% of the shortest selected edge along the area-weighted
+  normal. New cap vertices stay selected. Indexed seams act as boundaries.
+
+New walls inherit the original vertex attributes. UVs can stretch or collapse
+and normals are not regenerated. Check exports in a separate viewer before use.
+
 ### Transform a geoset or selected vertices
 
 Choose **Grab G**, **Rotate R** or **Scale S** in Properties, then drag an arrow,

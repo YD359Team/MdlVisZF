@@ -19,6 +19,11 @@ internal static class TopologyChecks
         if (Reopen().Indices.Length != mesh.Indices.Length) throw new Exception("Triangle fill failed.");
         doc.Undo();
         Undo();
+        doc.DeleteFaces(0,[0], cut: true);
+        if (doc.PasteVertices(0).Length != 3 || Reopen().Indices.Length != mesh.Indices.Length)
+            throw new Exception("Face clipboard included unrelated triangles.");
+        doc.Undo();
+        Undo();
         doc.CopyVertices(0,first);
         doc.DuplicateVertices(0,Enumerable.Range(0,mesh.Positions.Length),[1]);
         if (Reopen().Indices.Length != mesh.Indices.Length+3) throw new Exception("Face mask ignored.");
