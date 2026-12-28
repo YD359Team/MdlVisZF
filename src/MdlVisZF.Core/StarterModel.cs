@@ -6,7 +6,10 @@ namespace MdlVisZF.Core;
 /// <summary>A self-contained Classic cube with flat normals, UVs and a two-node rig.</summary>
 public static class StarterModel
 {
-    public static byte[] Cube()
+    public static byte[] Cube() => Build(true);
+    public static byte[] Empty() => Build(false);
+
+    private static byte[] Build(bool sample)
     {
         using var buffer = new MemoryStream();
         using var w = new BinaryWriter(buffer, Encoding.ASCII, true);
@@ -36,8 +39,8 @@ public static class StarterModel
         }
         w.Write("MDLX"u8);
         Header("VERS", 4); w.Write(800);
-        Block("MODL", () => { Name("Cube"); w.Write(new byte[264]); Bounds(); w.Write(150); });
-        Block("SEQS", () =>
+        Block("MODL", () => { Name(sample ? "Cube" : "Untitled"); w.Write(new byte[264]); Bounds(); w.Write(150); });
+        if (sample) Block("SEQS", () =>
         {
             foreach (var (name, start) in new[] { ("Stand", 0), ("Stand Spin", 2000) })
             {
@@ -50,7 +53,8 @@ public static class StarterModel
             w.Write(28); w.Write(0); w.Write(0); w.Write(0); w.Write(-1); w.Write(0); w.Write(1f);
         }));
         Header("TEXS", 268); w.Write(1); w.Write(new byte[264]);
-        Block("GEOS", () => Block(null, () =>
+        if (!sample) Header("GEOS", 0);
+        else Block("GEOS", () => Block(null, () =>
         {
             Vector3 x = Vector3.UnitX, y = Vector3.UnitY, z = Vector3.UnitZ;
             Vector3[] normals = [x, -x, y, -y, z, -z];
@@ -76,12 +80,13 @@ public static class StarterModel
         }));
         Block("BONE", () =>
         {
-            for (int id = 0; id < 2; id++)
+            for (int id = 0; id < (sample ? 2 : 1); id++)
             {
                 Block(null, () =>
                 {
                     Name(id == 0 ? "Root" : "Cube");
                     w.Write(id); w.Write(id - 1); w.Write(256);
+                    if (!sample) return;
                     if (id == 0)
                     {
                         Header("KGTR", 3); w.Write(1); w.Write(-1);
@@ -103,7 +108,9 @@ public static class StarterModel
                 w.Write(id == 0 ? -1 : 0); w.Write(-1);
             }
         });
-        Header("PIVT", 24); Point(new(0,0,-16)); Point(default);
+        Header("PIVT", sample ? 24 : 12);
+        if (sample) Point(new(0,0,-16));
+        Point(default);
         return buffer.ToArray();
     }
 }

@@ -38,6 +38,7 @@ public sealed record Geoset(ReadOnlyMemory<Vector3> Positions, ReadOnlyMemory<us
         return sum / total;
     }
 
+    internal Vector3[]? GeneratedNormals { get; init; }
     internal int[]? Rows { get; init; }
     internal int[] PrimitiveCounts { get; init; } = [];
     internal int FaceOffset { get; init; }

@@ -21,7 +21,8 @@ public sealed partial class ModelDocument
         }
         void Patch(int p, int value) => BinaryPrimitives.WriteInt32LittleEndian(output.GetBuffer().AsSpan(p), value);
 
-        foreach (var chunk in _index.Chunks.Where(c => c.Tag == "GEOS"))
+        var chunks = _index.Chunks.Where(c => c.Tag == "GEOS").ToArray();
+        foreach (var chunk in chunks)
         {
             int end = (int)(chunk.DataOffset + chunk.Size);
             CopyTo((int)chunk.DataOffset);
@@ -82,6 +83,13 @@ public sealed partial class ModelDocument
                 if (cursor != limit) throw Unsupported();
                 Patch(target, (int)output.Position - target);
             }
+            if (chunk == chunks[^1])
+                for (; id < Meshes.Count; id++)
+                {
+                    var added = id == replace ? candidate! : Meshes[id];
+                    WriteGenerated(writer, added, Offset(Meshes[id]), _index.Version);
+                    if (output.Length > MaxEditBytes) throw new InvalidDataException("64 MiB editing limit reached.");
+                }
             Patch(start - 4, (int)output.Position - start);
         }
         CopyTo(_source.Length);

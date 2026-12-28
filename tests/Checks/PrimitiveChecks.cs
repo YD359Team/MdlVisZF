@@ -1,0 +1,46 @@
+using System.Numerics;
+using MdlVisZF.Core;
+
+internal static class PrimitiveChecks
+{
+    public static void Run(byte[] modern)
+    {
+        byte[] empty = StarterModel.Empty();
+        var model = new ModelDocument(new MemoryStream(empty));
+        if (model.Meshes.Count != 0 || model.HasEdits) throw new Exception("New document has geometry.");
+        foreach (var type in Enum.GetValues<Primitive>())
+        {
+            int id = model.AddPrimitive(type);
+            var current = model.Meshes[id];
+            var t = current.Indices.Span;
+            var p = current.Positions.Span;
+            for (int i = 0; i < t.Length; i += 3)
+            {
+                Vector3 a = p[t[i]], b = p[t[i+1]], c = p[t[i+2]];
+                var normal = Vector3.Cross(b-a,c-a);
+                if (Vector3.Dot(normal,type == Primitive.Plane ? Vector3.UnitZ : a) <= 0)
+                    throw new Exception($"Degenerate or inverted {type}.");
+            }
+            model.Translate(id, Vector3.UnitX * id);
+            var check = new ModelDocument(new MemoryStream(model.ExportGeometry()));
+            if (check.Meshes.Count != id+1 || !check.Meshes[id].UV.Span.SequenceEqual(current.UV.Span))
+                throw new Exception("Lost primitive UVs.");
+        }
+        var saved = model.ExportGeometry();
+        model.DeleteVertices(1,[1,2,3]);
+        model.ExportGeometry();
+        model.Undo();
+        while (model.CanUndo) model.Undo();
+        if (model.HasEdits || !empty.SequenceEqual(model.ExportGeometry())) throw new Exception("Primitive undo failed.");
+        while (model.Meshes.Count != 4 || model.Offset(model.Meshes[3]) == default)
+            if (model.Redo() == null) throw new Exception("Primitive redo failed.");
+        if (!saved.SequenceEqual(model.ExportGeometry())) throw new Exception("Creation history mismatch.");
+        var imported = new ModelDocument(new MemoryStream(modern));
+        int added = imported.AddPrimitive(Primitive.Cylinder);
+        if (new ModelDocument(new MemoryStream(imported.ExportGeometry())).Meshes.Count != added+1)
+            throw new Exception("Add to imported Reforged model failed.");
+        imported.Undo();
+        if (!modern.SequenceEqual(imported.ExportGeometry())) throw new Exception("Original model changed.");
+        Console.WriteLine("Empty document, primitive winding, export, undo, redo and Reforged insertion passed.");
+    }
+}

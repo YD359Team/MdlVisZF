@@ -8,10 +8,12 @@ public sealed partial class ModelDocument
     public const int MaxEditBytes = 64 * 1024 * 1024;
     private readonly byte[] _source;
     private readonly record struct State(Geoset Mesh, Vector3 Offset);
-    private sealed record Change(int Id, State Before, State After, long Cost);
+    private sealed record Change(int Id, State? Before, State After, long Cost);
     private readonly LinkedList<Change> _undo = new();
     private readonly Stack<Change> _redo = new();
-    private readonly Geoset[] _current;
+    private readonly List<Geoset> _current;
+    private readonly List<Geoset> _original;
+    private readonly int _imported;
     private readonly MdxIndex _index;
     private long _cost;
     public IReadOnlyList<Geoset> Original { get; }
@@ -19,7 +21,7 @@ public sealed partial class ModelDocument
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
     private readonly Dictionary<Geoset, Vector3> _offsets = new(ReferenceEqualityComparer.Instance);
-    public bool HasEdits => _offsets.Count > 0 || _current.Where((mesh,i) => !ReferenceEquals(mesh, Original[i])).Any();
+    public bool HasEdits => _current.Count != _imported || _offsets.Count > 0 || _current.Where((mesh,i) => !ReferenceEquals(mesh, Original[i])).Any();
 
     public ModelDocument(Stream stream)
     {
@@ -29,9 +31,11 @@ public sealed partial class ModelDocument
         stream.ReadExactly(_source);
         using var snapshot = new MemoryStream(_source, false);
         _index = MdxIndex.Read(snapshot);
-        Original = MdxGeometry.Read(snapshot, _index);
-        _current = Original.ToArray();
-        Meshes = Array.AsReadOnly(_current);
+        _original = MdxGeometry.Read(snapshot, _index).ToList();
+        _imported = _original.Count;
+        Original = _original.AsReadOnly();
+        _current = [.. _original];
+        Meshes = _current.AsReadOnly();
     }
 
     public Vector3 Offset(Geoset mesh) => _offsets.GetValueOrDefault(mesh);
@@ -58,15 +62,20 @@ public sealed partial class ModelDocument
         long cost = ReferenceEquals(old, mesh) ? 128 :
             128 + (long)(old.Positions.Length + mesh.Positions.Length) * 48 +
             (old.Indices.Length + mesh.Indices.Length) * 2L + mesh.PrimitiveCounts.Length * 4L;
-        _undo.AddLast(new Change(id, new(old, Offset(old)), new(mesh, offset), cost));
-        _cost += cost;
+        Remember(new Change(id, new State(old, Offset(old)), new(mesh, offset), cost));
+        Set(id, new(mesh, offset));
+    }
+
+    private void Remember(Change change)
+    {
+        _undo.AddLast(change);
+        _cost += change.Cost;
         while (_cost > MaxEditBytes && _undo.Count > 1)
         {
             _cost -= _undo.First!.Value.Cost;
             _undo.RemoveFirst();
         }
         _redo.Clear();
-        Set(id, new(mesh, offset));
     }
 
     private void Set(int id, State value)
@@ -81,7 +90,14 @@ public sealed partial class ModelDocument
         if (_undo.Last?.Value is not { } change) return null;
         _undo.RemoveLast();
         _cost -= change.Cost;
-        Set(change.Id, change.Before);
+        if (change.Before is State before) Set(change.Id, before);
+        else
+        {
+            _offsets.Remove(_current[change.Id]);
+            _current.RemoveAt(change.Id);
+            _original.RemoveAt(change.Id);
+            if (_clipboard?.Id == change.Id) _clipboard = null;
+        }
         _redo.Push(change);
         return change.Id;
     }
@@ -89,7 +105,12 @@ public sealed partial class ModelDocument
     public int? Redo()
     {
         if (!_redo.TryPop(out var change)) return null;
-        Set(change.Id, change.After);
+        if (change.Before == null)
+        {
+            _original.Add(change.After.Mesh);
+            _current.Add(change.After.Mesh);
+        }
+        else Set(change.Id, change.After);
         _undo.AddLast(change);
         _cost += change.Cost;
         return change.Id;

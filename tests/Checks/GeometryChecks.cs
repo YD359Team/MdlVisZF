@@ -315,6 +315,7 @@ internal static class GeometryChecks
         }
         Console.WriteLine("Vertex cut, copy, paste, delete, move, history and MDX roundtrip passed.");
         TransformChecks.Run();
+        PrimitiveChecks.Run(Fixture(1800, skin: true));
         TopologyChecks.Run(StarterModel.Cube());
         TopologyChecks.Run(Fixture(1100, skin: true));
         TopologyChecks.Run(Fixture(1800, skin: true));

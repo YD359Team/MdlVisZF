@@ -116,11 +116,11 @@ internal static class GameFolderChecks
                 int slot = 0;
                 foreach (var chunk in bossIndex.Chunks.Where(c => c.Tag == "TEXS"))
                 {
-                    var path = boss.AsSpan((int)chunk.DataOffset + 4,260);
-                    path.Clear();
+                    var texturePath = boss.AsSpan((int)chunk.DataOffset + 4,260);
+                    texturePath.Clear();
                     System.Text.Encoding.ASCII.GetBytes(slot++ == 0
                         ? "Units/Other/FleshGolemBoss/FleshGolem_Main_Diffuse.tif"
-                        : "Textures/Shared_Diffuse.tif",path);
+                        : "Textures/Shared_Diffuse.tif",texturePath);
                 }
                 var resolved = GameTextures.Resolve(new(null, storage), ModelAssets.Read(fixture,bossIndex), false, existing, preferReforged:true);
                 if (resolved.Images.Count != 1 || resolved.Images[0].Source != "CASC HD index" ||
