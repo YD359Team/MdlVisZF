@@ -464,9 +464,9 @@ try {
         ctx.drawImage(bitmap, 0, 0);
         const pixels = ctx.getImageData(0,0,bitmap.width,bitmap.height).data;
         let longest = 0, result;
-        for (let x = 20; x < bitmap.width * .67; x++) {
+        for (let x = 20; x < bitmap.width * .57; x++) {
             let streak = 0;
-            for (let y = 160; y < bitmap.height - 60; y++) {
+            for (let y = 260; y < bitmap.height - 60; y++) {
                 const i = (y*bitmap.width+x)*4;
                 streak = pixels[i+2]>170 && pixels[i+2]-pixels[i]>95 &&
                     pixels[i+2]-pixels[i+1]>45 ? streak + 1 : 0;
@@ -475,6 +475,7 @@ try {
         }
         return result;
     },gizmoShot.toString("base64"));
+    console.log("Z shaft", handle);
     if (!handle || handle.longest < 20) throw new Error("Missing Z handle " + JSON.stringify(handle));
     await page.mouse.move(handle.x,handle.y);
     await page.mouse.down();
@@ -482,7 +483,7 @@ try {
     await page.mouse.up();
     const dragged = await transform();
     if (!(dragged.readFloatLE(pos+8) > 0) || dragged.readFloatLE(pos)!==baseline.readFloatLE(pos))
-        throw new Error("Gizmo axis drag failed");
+        throw new Error("Gizmo axis drag failed " + [dragged.readFloatLE(pos), dragged.readFloatLE(pos+8)]);
     await click(/^Undo$/);
     if (!(await transform()).equals(baseline)) throw new Error("Drag must be one undo step");
     console.log("Verified object Z gizmo drag, export and undo");
