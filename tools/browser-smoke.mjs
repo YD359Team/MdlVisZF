@@ -232,6 +232,63 @@ try {
     await click(/^Redo$/);
     await checkVertices(count);
     console.log("Verified vertex keyboard commands, clipboard, history and exported counts");
+    async function transform(...keys) {
+        for (const key of keys) await page.keyboard.press(key);
+        const [file] = await Promise.all([page.waitForEvent("download",{timeout:10000}), click(/Export MDX copy/)]);
+        return readFile(await file.path());
+    }
+    await click(/^All$/);
+    const baseline = await transform("g","x","3","Escape");
+    if (!baseline.equals(saved)) throw new Error("Esc changed geometry");
+    await click(/^All$/);
+    const shifted = await transform("g","x","3","Enter");
+    const pos = header + 8;
+    if (shifted.readFloatLE(pos) !== saved.readFloatLE(pos)+3) throw new Error("G X 3 failed");
+    await click(/^Undo$/);
+    await click(/^All$/);
+    const rotated = await transform("r","z","9","0","Enter");
+    if (Math.abs(rotated.readFloatLE(pos+4)-1)>0.001) throw new Error("R Z 90 failed");
+    await click(/^Undo$/);
+    await click(/^All$/);
+    const scaled = await transform("s","z","2","Enter");
+    if (scaled.readFloatLE(pos+12*4+8) !== saved.readFloatLE(pos+12*4+8)*2)
+        throw new Error("S Z 2 failed");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(baseline)) throw new Error("Transform undo mismatch");
+    console.log("Verified keyboard transforms, axis constraints, Escape and undo");
+    // Locate the blue Z shaft by its rendered pixels, independent of dock widths.
+    await click(/^Object$/);
+    await click(/Grab G/);
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const gizmoShot = await page.screenshot();
+    const handle = await page.evaluate(async base64 => {
+        const bitmap = await createImageBitmap(await (await fetch("data:image/png;base64," + base64)).blob());
+        const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
+        ctx.drawImage(bitmap, 0, 0);
+        const pixels = ctx.getImageData(0,0,bitmap.width,bitmap.height).data;
+        let longest = 0, result;
+        for (let x = 20; x < bitmap.width * .67; x++) {
+            let streak = 0;
+            for (let y = 160; y < bitmap.height - 60; y++) {
+                const i = (y*bitmap.width+x)*4;
+                streak = pixels[i+2]>170 && pixels[i+2]-pixels[i]>95 &&
+                    pixels[i+2]-pixels[i+1]>45 ? streak + 1 : 0;
+                if (streak > longest) { longest = streak; result = {x, y:y-Math.floor(streak/2), longest}; }
+            }
+        }
+        return result;
+    },gizmoShot.toString("base64"));
+    if (!handle || handle.longest < 20) throw new Error("Missing Z handle " + JSON.stringify(handle));
+    await page.mouse.move(handle.x,handle.y);
+    await page.mouse.down();
+    await page.mouse.move(handle.x,handle.y-36,{steps:6});
+    await page.mouse.up();
+    const dragged = await transform();
+    if (!(dragged.readFloatLE(pos+8) > 0) || dragged.readFloatLE(pos)!==baseline.readFloatLE(pos))
+        throw new Error("Gizmo axis drag failed");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(baseline)) throw new Error("Drag must be one undo step");
+    console.log("Verified object Z gizmo drag, export and undo");
     if (errors.length || writes.length) throw new Error(JSON.stringify({errors, writes}));
     console.log("Demo restored at " + url);
 } catch (error) {

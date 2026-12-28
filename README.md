@@ -31,6 +31,18 @@ Choose **New cube → Vertices**. Click a corner, Shift-click another, or drag a
 
 **Delete** removes vertices and touching triangles. **Cut** (Ctrl+X) copies before deleting. Only fully selected triangles go to the clipboard. Paste stays within the source geoset. Use **Undo** to restore boundary triangles. Keyboard shortcuts work in the viewport.
 
+### Transform a geoset or selected vertices
+
+Choose **Grab G**, **Rotate R** or **Scale S** in Properties, then drag an arrow,
+ring or square. Red, green and blue correspond to X, Y and Z. Release to apply.
+The pivot is the center of the selected bounds in the rest pose.
+
+With the viewport focused, press **G**, **R** or **S** and move the mouse.
+Press **X**, **Y** or **Z** to lock a model axis. Repeat to unlock. Enter or
+left-click applies once. Esc, right-click or changing focus cancels the preview.
+Try **G X 3 Enter**, **R Z 90 Enter** or **S Z 2 Enter**. Rotation uses degrees
+and scale uses a factor. Use Backspace to correct a number.
+
 **Experimental export** remaps the affected triangles and vertex attributes. Normals and tangents are preserved without recalculation. Bounds, skeletons, animation, collisions and other detail levels stay unchanged. Editing is limited to 64 MiB per file. Export before closing or refreshing the page.
 
 Files stay in your browser. The web version does not load external DLLs.
