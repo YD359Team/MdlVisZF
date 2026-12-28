@@ -34,13 +34,23 @@ try {
     });
     await Promise.all([oneMesh(), click(/^New cube$/)]);
     await checkSolid();
+    await click(/^Grid: Z = 0$/);
+    await click(/^Grid: Base$/);
+    await click(/^Grid: Off$/);
+    await page.getByRole("button", {name:/^Grid: Z = 0$/}).waitFor({state:"attached",timeout:5000});
     await click(/^Bones$/);
     await page.getByRole("button", {name: /^Hide bones$/}).waitFor({state:"attached",timeout:5000});
     await click(/^Play$/);
-    await click(/^Pause$/);
-    await page.getByRole("button", {name: /^Play$/}).waitFor({state:"attached",timeout:5000});
     await click(/^Stand.*$/);
     await page.getByRole("button",{name:/Stand Spin/}).waitFor({ state:"attached",timeout:5000 });
+    await page.waitForFunction(() => Number(document.querySelector('[role="slider"]')?.getAttribute("aria-valuenow")) > 100,
+        null, {timeout: 5000});
+    await click(/^Pause$/);
+    await page.getByRole("button", {name: /^Play$/}).waitFor({state:"attached",timeout:5000});
+    await click(/^Stand Spin/);
+    await page.getByRole("button", {name:/^Stand ›/}).waitFor({state:"attached",timeout:5000});
+    if (await page.getByRole("button",{name:/^Pause$/}).count()) throw new Error("Paused switch restarted playback");
+    console.log("Verified grid modes, playing and paused clip changes");
     const slider = page.getByRole("slider").first();
     await slider.waitFor({state:"attached",timeout:10000});
     const rail = await slider.boundingBox();

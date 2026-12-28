@@ -35,22 +35,8 @@ internal sealed partial class WireView
         var step = new Button { Text = "+40 ms" };
         _play.Click += async (_, _) =>
         {
-            if (_clock.IsRunning) { Pause(); return; }
-            if (Motion == null || Motion.Clips.Count == 0) return;
-            var clip = Motion.Clips[_sequence];
-            long length = clip.End - clip.Start;
-            if (length == 0) { Seek(0); return; }
-            long start = _position < 0 || _position >= length ? 0 : _position;
-            int run = ++_run;
-            _clock.Restart();
-            _play.Text = "Pause";
-            while (run == _run)
-            {
-                long t = start + _clock.ElapsedMilliseconds;
-                Seek(t, playing: true);
-                if (!clip.Loop && t >= length) { Pause(); break; }
-                await Task.Delay(33);
-            }
+            if (_clock.IsRunning) Pause();
+            else await PlayAsync();
         };
         rest.Click += (_, _) => { Pause(); Seek(-1); };
         step.Click += (_, _) => { Pause(); Seek(_position < 0 ? 0 : _position + 40); };
@@ -68,6 +54,25 @@ internal sealed partial class WireView
         foreach (var b in new[] { _showClips, _play, rest, step, _bones, _clip }) _bar.Children.Add(b);
         _bar.Children.Add(_time);
         return _bar;
+    }
+
+    private async Task PlayAsync()
+    {
+        if (Motion == null || Motion.Clips.Count == 0) return;
+        var clip = Motion.Clips[_sequence];
+        long length = clip.End - clip.Start;
+        if (length == 0) { Seek(0); return; }
+        long start = _position < 0 || _position >= length ? 0 : _position;
+        int run = ++_run;
+        _clock.Restart();
+        _play.Text = "Pause";
+        while (run == _run)
+        {
+            long t = start + _clock.ElapsedMilliseconds;
+            Seek(t, playing: true);
+            if (!clip.Loop && t >= length) { Pause(); break; }
+            await Task.Delay(33);
+        }
     }
 
     public void Pause()
@@ -97,11 +102,13 @@ internal sealed partial class WireView
     public void SelectClip(int index)
     {
         if (Motion == null || index < 0 || index >= Motion.Clips.Count) return;
+        bool resume = _clock.IsRunning;
         Pause();
         _sequence = index;
         SyncClip(reload: false);
         _clip.Text = Motion.Clips[index].Name + "  ›";
         Seek(0);
+        if (resume) _ = PlayAsync();
     }
 
     private void Seek(long position, bool playing = false)

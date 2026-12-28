@@ -40,11 +40,7 @@ internal sealed partial class InspectorForm
         var refresh = new Button { Text = "Rescan" };
         refresh.Click += (_, _) => ReloadCatalog();
         _query.TextChanged += (_, _) => FilterCatalog();
-        _games.SelectionChanged += (_, _) =>
-        {
-            var item = _games.SelectedItem as GameModel;
-            _openGame.IsEnabled = item != null && !_opening;
-        };
+        var categories = SetupCategories();
         _openGame.Click += async (_, _) => await OpenGameAsync();
         _games.DoubleClick += async (_, _) => await OpenGameAsync();
         _games.KeyDown += async (_, e) =>
@@ -55,9 +51,9 @@ internal sealed partial class InspectorForm
         };
         _query.KeyDown += async (_, e) =>
         {
-            if (e.Key != Key.Enter || _games.Items.Count == 0) return;
+            if (e.Key != Key.Enter || _rowsShown.Length == 0) return;
             e.Handled = true;
-            _games.SelectedIndex = 0;
+            RevealGame(_rowsShown[0]);
             await OpenGameAsync();
         };
         var header = new StackPanel
@@ -65,14 +61,17 @@ internal sealed partial class InspectorForm
             Docking = Dock.Top, Spacing = 5, Padding = new(6),
             Children =
             {
-                new Label { Text = "Name, race, category or rawcode" }, _query,
+                new Label { Text = "Name, race, category or rawcode" },
+                new DockPanel { Children = { categories, _query } },
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, OverflowX = Overflow.Auto, Children = { units, scope, refresh } },
                 _count
             }
         };
+        categories.Docking = Dock.Right;
+        categories.Margin = new(4, 0, 0, 0);
         _count.MaxLines = 2;
         var tab = new DockItem("models", "Models",
-            new DockPanel { Children = { header, _games } }) { CanClose = false };
+            new DockPanel { Children = { header, _games, _categories } }) { CanClose = false };
         host.DockTo(tab, DockPosition.Tabbed, outline);
         return tab;
     }
@@ -80,10 +79,8 @@ internal sealed partial class InspectorForm
     private void FilterCatalog()
     {
         if (_catalog == null) return;
-        var rows = _rowsShown = _shelf.Filter(_catalog.Search(_query.Text ?? "", _unitsOnly), _scope);
-        _games.SelectedIndex = -1;
-        _games.DataSource = rows;
-        _games.ScrollTo(0, 0);
+        var rows = _shelf.Filter(_catalog.Search(_query.Text ?? "", _unitsOnly), _scope);
+        PresentRows(rows, _selectedGame);
         _count.Text = $"{rows.Length:N0} / {_catalog.Models.Length:N0} models" +
             (_catalog.Warnings.FirstOrDefault() is string warning ? "\n" + warning :
                 _catalog.Models.Length == 0 ? "\nNo named MDX files. Check Game files." : "");
@@ -95,9 +92,7 @@ internal sealed partial class InspectorForm
         _games.ResetThumbnails();
         _games.Gate = _archiveGate;
         _catalog = null;
-        _rowsShown = [];
-        _games.SelectedIndex = -1;
-        _games.DataSource = Array.Empty<GameModel>();
+        PresentRows([], null);
         if (_folders.Classic == null && _folders.Reforged == null)
         {
             _count.Text = "Choose a folder in Game files.";
@@ -132,7 +127,7 @@ internal sealed partial class InspectorForm
 
     private async Task OpenGameAsync()
     {
-        if (_opening || _games.SelectedItem is not GameModel item) return;
+        if (_opening || _selectedGame is not { } item) return;
         var catalog = _catalog;
         var index = _index;
         _previewRequest?.Cancel();
@@ -145,7 +140,7 @@ internal sealed partial class InspectorForm
             byte[] bytes;
             try { bytes = await Task.Run(item.Read); }
             finally { _archiveGate.Release(); }
-            if (!_ready || _catalog != catalog || _index != index || _games.SelectedItem != item) return;
+            if (!_ready || _catalog != catalog || _index != index || _selectedGame != item) return;
             if (!await MayReplaceAsync() || !_ready || _catalog != catalog || _index != index) return;
             using var stream = new MemoryStream(bytes, false);
             bool? hd = item.Edition == ModelEdition.Classic ? null : item.Edition == ModelEdition.HD;
@@ -161,7 +156,7 @@ internal sealed partial class InspectorForm
         {
             _opening = false;
             _openGame.Text = "Open model";
-            _openGame.IsEnabled = _games.SelectedItem != null;
+            _openGame.IsEnabled = _selectedGame != null;
         }
     }
 }

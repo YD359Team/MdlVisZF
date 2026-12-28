@@ -46,6 +46,7 @@ internal sealed partial class WireView : InteractiveControl
     {
         _meshes.Clear();
         _edits = null;
+        (_x, _y, _z, _radius, _baseZ) = (0, 0, 0, 1, 0);
         _surface = null;
         if (reset) ResetCamera();
         else InvalidateVisual();
@@ -64,6 +65,7 @@ internal sealed partial class WireView : InteractiveControl
         double z = ((double)min.Z + max.Z) / 2;
         double radius = Math.Sqrt(Math.Pow(max.X - x, 2) + Math.Pow(max.Y - y, 2) + Math.Pow(max.Z - z, 2));
         if (radius == 0) radius = 1;
+        _baseZ = min.Z;
         (_x, _y, _z, _radius, _edits) = (x, y, z, radius, edits);
         foreach (var mesh in meshes)
             _meshes.Add((mesh, new Vector3[mesh.Positions.Length], new Point[mesh.Positions.Length], mesh.Indices));
@@ -95,13 +97,7 @@ internal sealed partial class WireView : InteractiveControl
             var v = Vector3.Transform(p, rotation);
             return new(cx + v.X * scale, cy - v.Z * scale);
         }
-        var grid = new Color(40, 46, 56);
-        for (int i = -10; i <= 10; i++)
-        {
-            float t = i / 10f;
-            g.DrawLine(Project(new(t, -1, 0)), Project(new(t, 1, 0)), grid, 1);
-            g.DrawLine(Project(new(-1, t, 0)), Project(new(1, t, 0)), grid, 1);
-        }
+        DrawGrid(g, Project, scale);
         if (Mode != Shading.Wire) PaintTextures(g, rect, rotation, scale, cx, cy);
         int group = 0;
         foreach (var (mesh, points, screen, indices) in _meshes)

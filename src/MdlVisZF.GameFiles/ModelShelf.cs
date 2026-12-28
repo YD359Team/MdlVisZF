@@ -6,6 +6,7 @@ public enum ShelfFilter { All, Favorites, Recent }
 
 public sealed class ModelShelf
 {
+    public bool Categories { get; set; }
     public HashSet<string> Favorites { get; init; } = [];
     public List<string> Recent { get; init; } = [];
 

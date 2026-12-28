@@ -34,7 +34,7 @@ internal sealed partial class InspectorForm
         var bar = new StackPanel
         {
             Docking = Dock.Top, Orientation = Orientation.Horizontal, Spacing = 5, Padding = new(6),
-            Children = { back, _favorite, _variant, _openGame }
+            OverflowX = Overflow.Auto, Children = { back, _favorite, _variant, _openGame, _preview.GridButton() }
         };
         _previewInfo.Docking = Dock.Bottom;
         _previewInfo.MaxLines = 4;
@@ -47,7 +47,7 @@ internal sealed partial class InspectorForm
         back.Click += (_, _) => _returnView?.Invoke();
         _favorite.Click += (_, _) =>
         {
-            if (_games.SelectedItem is not GameModel model) return;
+            if (_selectedGame is not GameModel model) return;
             if (!_shelf.Favorites.Add(model.Key)) _shelf.Favorites.Remove(model.Key);
             _favorite.Text = _shelf.Favorites.Contains(model.Key) ? "Unfavorite" : "Favorite";
             if (_scope == ShelfFilter.Favorites) FilterCatalog();
@@ -55,27 +55,24 @@ internal sealed partial class InspectorForm
         };
         _variant.Click += (_, _) =>
         {
-            if (_games.SelectedItem is not GameModel item || _catalog == null) return;
+            if (_selectedGame is not GameModel item || _catalog == null) return;
             var variants = _catalog.Variants(item);
             if (variants.Length == 0) return;
             var next = variants[(Array.IndexOf(variants, item) + 1) % variants.Length];
             if (!_rowsShown.Contains(next))
             {
-                _rowsShown = variants;
-                _games.DataSource = variants;
+                PresentRows(variants, item);
                 _count.Text = "Variants · change search to return";
             }
-            _games.SelectedIndex = Array.IndexOf(_rowsShown, next);
-            _games.ScrollIntoView(_games.SelectedIndex);
+            RevealGame(next);
         };
-        _games.SelectionChanged += (_, _) =>
+        GameSelected += model =>
         {
             _previewRequest?.Cancel();
             _preview.BindMotion(null);
             _preview.SetMeshes([], [], true);
             _preview.Bind(null, []);
             _previewInfo.Text = "";
-            var model = _games.SelectedItem as GameModel;
             _favorite.IsEnabled = model != null;
             _variant.IsEnabled = model != null && _catalog?.Variants(model).Length > 1;
             if (model == null)

@@ -134,7 +134,7 @@ internal sealed partial class InspectorForm : Form
         {
             Orientation = Orientation.Horizontal, Spacing = 4, Docking = Dock.Top,
             Padding = new(6, 4), OverflowX = Overflow.Auto,
-            Children = { tool, minus, plus, reset, lod, clear, _mode }
+            Children = { tool, minus, plus, reset, lod, clear, _mode, _view.GridButton() }
         };
         var actions = new StackPanel
         {

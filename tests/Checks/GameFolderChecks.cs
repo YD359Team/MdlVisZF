@@ -66,13 +66,17 @@ internal static class GameFolderChecks
                     previews++;
                 });
                 if (previews != 2) throw new Exception("Missing MPQ thumbnails.");
-                var shelf = new ModelShelf();
+                var foldersTree = ModelFolder.Build(catalog.Models);
+                if (foldersTree.Count != 2 || foldersTree.Children.First().Name != "Effects" ||
+                    ModelFolder.Build(units).Children.Single().Children.Single().Files.Single() != units[0])
+                    throw new Exception("Classic folder grouping failed.");
+                var shelf = new ModelShelf { Categories = true };
                 shelf.Opened(units[0]);
                 shelf.Opened(units[0]);
                 shelf.Favorites.Add(units[0].Key);
                 shelf.Save(file);
                 shelf = ModelShelf.Load(file);
-                if (catalog.Search("Glass Knight", true).Single() != units[0] || shelf.Recent.Count != 1 ||
+                if (!shelf.Categories || catalog.Search("Glass Knight", true).Single() != units[0] || shelf.Recent.Count != 1 ||
                     shelf.Filter(catalog.Models, ShelfFilter.Favorites).Single() != units[0] ||
                     shelf.Filter(catalog.Models, ShelfFilter.Recent).Single() != units[0])
                     throw new Exception("Unit titles or saved shelf mismatch.");
@@ -85,6 +89,11 @@ internal static class GameFolderChecks
                 var sdModel = catalog.Search("SD Abomination t002", true).Single();
                 if (catalog.Variants(sdModel).Length != 2 || catalog.Models.Length != 2 || hdModel.Edition != ModelEdition.HD || sdModel.Edition != ModelEdition.SD)
                     throw new Exception("Simulated CASC model lookup failed.");
+                var merged = ModelFolder.Build(catalog.Models).Children.Single().Children.Single().Children.Single();
+                if (merged.Path != "/Units/Undead/Abomination" || merged.Count != 2 ||
+                    !merged.Files.Contains(sdModel) || !merged.Files.Contains(hdModel))
+                    throw new Exception("CASC did not merge identical directories across editions.");
+                Console.WriteLine("Verified category hierarchy and distinct SD/HD leaves.");
                 foreach (var model in new[] { hdModel, sdModel })
                 {
                     bool high = model.Edition == ModelEdition.HD;

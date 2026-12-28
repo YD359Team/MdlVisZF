@@ -107,7 +107,7 @@ The cube provides a first action even without an installation. Show motion
 controls only when the file contains animation data or a parsing warning.
 The Outliner gives direct access to clips and the skeleton. Preserve zoom,
 camera and mesh selection during playback. Rest clears the sampled pose.
-Selecting a clip starts at its first frame and waits for Play.
+Selecting a clip starts at its first frame and preserves playback state.
 
 Manual check: play Stand, pause and step. Display bones, then choose Stand Spin.
 The root stays still in the second clip. Return to rest and verify the same
@@ -144,3 +144,16 @@ Check that an asset without sequences hides the timeline. In New cube, drag
 Stand to 0.8 seconds and switch to Stand Spin, which should reset to zero.
 Scroll through a real desktop archive at several window widths. Each model
 has its own thumbnail, left-aligned name and right-hand edition column.
+
+## Archive categories, grid and playback
+
+In Models, choose Categories to browse the original directory hierarchy.
+Matching paths share one branch across Classic, SD and HD. Leaves still open
+the exact version. List returns to thumbnails. Both modes use the same search,
+favorites and recent filters. Check switching modes with a selected model,
+then filter by rawcode and use Enter. The shelf stores the chosen mode locally.
+
+Grid cycles between model Z = 0, the bottom of the unedited mesh bounds and
+hidden. X is red and Y is green. The grid stays fixed during animation and
+edits. Changing clips while playing immediately plays the new clip from its
+start. Paused changes remain paused. Scrubbing still pauses playback.
