@@ -13,13 +13,28 @@ namespace MdlVisZF.Desktop;
 
 internal sealed partial class SceneEditor
 {
-    internal static ZeppelinForms.Theming.Theme EditorTheme =>
-        ZeppelinForms.Theming.Themes.FluentDark.WithAccent(new Color(63, 196, 185));
+    internal static ZeppelinForms.Theming.Theme EditorTheme
+    {
+        get
+        {
+            var theme = ZeppelinForms.Theming.Themes.FluentDark.WithAccent(new Color(52, 207, 183));
+            return theme.WithColors(theme.Colors with
+            {
+                Background = new(18,24,34), Surface = new(33,43,59),
+                SurfaceHover = new(52,69,92), SurfacePressed = new(32,84,92),
+                Border = new(64,78,99), Text = new(239,244,251), TextSecondary = new(180,198,219),
+                TextDisabled = new(130,146,165), ControlFill = new(43,55,72),
+                ControlStroke = new(72,88,109), ControlStrokeSecondary = new(51,66,85),
+                Selection = new(32,94,100), ScrollThumb = new(124,147,172)
+            });
+        }
+    }
 
     internal static void StyleToolbar(StackPanel strip)
     {
         foreach (var button in strip.Children.OfType<Button>())
         {
+            if (button.Icon != null) continue;
             button.Padding = new(8, 4);
             if (button is PrimaryButton) continue;
             button.BackgroundColor = new(38, 44, 53);
@@ -44,7 +59,7 @@ internal sealed partial class SceneEditor
     private readonly WireView _view = new();
     private readonly Button _lod = new() { Text = "Next LOD", IsVisible = false };
     private readonly Button _clear = new() { Text = "Show all", IsVisible = false };
-    private readonly Label _stats = new() { HorizontalContentAlign = HorizontalContentAlignment.Left, TextColor = new(164, 180, 198) };
+    private readonly Label _stats = new() { HorizontalContentAlign = HorizontalContentAlignment.Left, TextColor = new(184, 203, 224) };
     private IReadOnlyList<Geoset> _meshes = [];
     private int[] _levels = [];
     private int _level;
@@ -63,6 +78,16 @@ internal sealed partial class SceneEditor
         _owner.ClipboardChanged += UpdateTransfer;
         var open = new PrimaryButton { Text = "Open MDX…" };
         var create = new Button { Text = "New model", Docking = Dock.Left };
+        EditorIcons.Set(open, EditorIcons.Open, "Open MDX…");
+        EditorIcons.Active(open, true);
+        EditorIcons.Set(create, EditorIcons.New, "New model");
+        EditorIcons.Set(_splitButton, EditorIcons.Split, "Split", "Split view · Show scene B");
+        EditorIcons.Set(_undo, EditorIcons.Undo, "Undo", "Undo · Ctrl+Z");
+        EditorIcons.Set(_redo, EditorIcons.Redo, "Redo", "Redo · Ctrl+Y");
+        EditorIcons.Set(_export, EditorIcons.Export, "Export MDX copy");
+        EditorIcons.Set(_copyMesh, EditorIcons.Copy, "Copy mesh", "Copy mesh to other scene · Ctrl+C");
+        EditorIcons.Set(_pasteMesh, EditorIcons.Paste, "Paste mesh", "Paste mesh into this scene · Ctrl+V");
+        EditorIcons.Set(_detach, EditorIcons.Close, "Detach", "Detach texture ZIP");
         create.Click += async (_,_) => await CreateAsync(false);
         SetupCreation();
         _owner.Closed += (_, _) => _view.Pause();
@@ -130,24 +155,37 @@ internal sealed partial class SceneEditor
         };
         _clear.Click += (_, _) => ClearSelection();
         var tool = new Button { Text = "Select", ToolTip = "Left mouse tool · Select, Orbit or Pan" };
+        void PointerIcon()
+        {
+            var path = _view.Tool switch
+            {
+                WireView.PointerTool.Orbit => EditorIcons.Orbit,
+                WireView.PointerTool.Pan => EditorIcons.Pan,
+                _ => EditorIcons.Select
+            };
+            EditorIcons.Set(tool, path, _view.Tool.ToString(), $"{_view.Tool} · Cycle Select / Orbit / Pan");
+            EditorIcons.Active(tool, _view.Tool != WireView.PointerTool.Select);
+        }
+        PointerIcon();
+        EditorIcons.Set(reset, EditorIcons.Fit, "Fit view");
+        EditorIcons.Set(_lod, EditorIcons.Lod, "Next LOD", "Next level of detail");
+        EditorIcons.Set(_clear, EditorIcons.Eye, "Show all", "Show all meshes");
+        EditorIcons.Set(_loadTexture, EditorIcons.Image, "Load texture…");
+        EditorIcons.Set(_mode, EditorIcons.Texture, "View: Textured", "Textured · Cycle viewport shading");
         tool.Click += (_, _) =>
         {
             _view.CycleTool();
-            tool.Text = _view.Tool.ToString();
+            PointerIcon();
         };
-        _view.OperationChanged += _ => tool.Text = _view.Tool.ToString();
+        _view.OperationChanged += _ => PointerIcon();
         var plus = new MenuItem { Text = "Zoom in" };
         var minus = new MenuItem { Text = "Zoom out" };
         plus.Click += (_, _) => _view.Zoom(1);
         minus.Click += (_, _) => _view.Zoom(-1);
         SetupTextures(nativePicker);
         SetupPacks(nativePicker);
-        var navigation = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Spacing = 4, Docking = Dock.Top,
-            Padding = new(6, 4), OverflowX = Overflow.Auto,
-            Children = { tool, reset, _lod, _clear, _mode, _view.GridButton(), _view.ViewButton() }
-        };
+        Button[] navigation = [tool, reset, _lod, _clear, _mode, _view.GridButton(), _view.ViewButton()];
+        tool.Margin = new(10,0,0,0);
         var actions = _actions = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 4, Docking = Dock.Right,
@@ -167,6 +205,7 @@ internal sealed partial class SceneEditor
             options.Add(demo);
         }
         more.Click += (_,_) => Popup(more,options);
+        EditorIcons.Set(more, EditorIcons.More, "More ›", "More commands");
         actions.Children.Add(more);
         var details = new StackPanel
         {
@@ -174,11 +213,12 @@ internal sealed partial class SceneEditor
             Children = { new StackPanel { Orientation = Orientation.Horizontal, Children = { previous, next } }, _page, _rows }
         };
         var host = new DockHost();
-        var scene = new DockPanel { Children = { _gizmoTools, navigation, _vertexBar, _view.MotionWorkspace() } };
+        var scene = new DockPanel { Children = { _gizmoTools, _vertexBar, _view.MotionWorkspace() } };
         var viewport = new DockItem("viewport", "3D View", scene) { CanClose = false };
         var outline = new DockItem("outline", "Outliner", _tree) { CanClose = false };
         SetupEditing(nativePicker, download);
-        foreach (var strip in new[] { navigation, actions, _vertexBar, _gizmoTools })
+        foreach (var button in navigation) _gizmoTools.Children.Add(button);
+        foreach (var strip in new[] { actions, _vertexBar, _gizmoTools })
             StyleToolbar(strip);
         var surface = new StackPanel
         {
@@ -225,16 +265,16 @@ internal sealed partial class SceneEditor
             Margin = new(4, 0, 14, 0)
         };
         open.Docking = Dock.Left;
-        _summary.TextColor = new(178,192,207);
+        _summary.TextColor = new(204,218,235);
         _summary.Margin = new(12, 0);
         var header = _header = new DockPanel
         {
-            Docking = Dock.Top, Padding = new(8, 6), Background = new(32, 37, 45),
+            Docking = Dock.Top, Padding = new(8, 6), Background = new(13,19,29),
             Children = { brand, _splitButton, create, open, actions, _summary }
         };
         var footer = new DockPanel
         {
-            Docking = Dock.Bottom, Padding = new(10, 5), Background = new(32, 37, 45),
+            Docking = Dock.Bottom, Padding = new(10, 5), Background = new(13,19,29),
             Children = { _editStatus, _stats }
         };
         Root = new DockPanel

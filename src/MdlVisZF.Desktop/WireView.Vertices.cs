@@ -17,6 +17,7 @@ internal sealed partial class WireView
 
     public void SetVertexMode(bool enabled)
     {
+        if (VertexMode != enabled) _surface = null;
         VertexMode = enabled;
         ClearElements();
         Mode3D = Element.Vertex;

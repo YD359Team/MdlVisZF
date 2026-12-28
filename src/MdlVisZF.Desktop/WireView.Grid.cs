@@ -13,7 +13,8 @@ internal sealed partial class WireView
 
     public Button GridButton()
     {
-        var button = new Button { Text = "Grid: Z = 0", Width = 104 };
+        var button = new Button();
+        EditorIcons.Set(button, EditorIcons.Grid, "Grid: Z = 0", "Grid · World Z = 0");
         button.Click += (_, _) =>
         {
             _grid = _grid switch
@@ -22,12 +23,14 @@ internal sealed partial class WireView
                 GridPlane.Base => GridPlane.Off,
                 _ => GridPlane.World
             };
-            button.Text = _grid switch
+            var (path, label) = _grid switch
             {
-                GridPlane.World => "Grid: Z = 0",
-                GridPlane.Base => "Grid: Base",
-                _ => "Grid: Off"
+                GridPlane.World => (EditorIcons.Grid, "Grid: Z = 0"),
+                GridPlane.Base => (EditorIcons.Base, "Grid: Base"),
+                _ => (EditorIcons.Off, "Grid: Off")
             };
+            EditorIcons.Set(button,path,label);
+            EditorIcons.Active(button,_grid == GridPlane.Base);
             InvalidateVisual();
         };
         return button;
@@ -56,11 +59,11 @@ internal sealed partial class WireView
                 bool axis = Math.Abs(center + coordinate) < step * .001;
                 bool major = Math.Abs(Math.IEEERemainder(center + coordinate, step * 4)) < step * .001;
                 float t = (float)(coordinate / _radius);
-                Color color = axis ? (alongY ? new(62, 115, 93) : new(138, 72, 79)) :
-                    major ? new(52, 60, 73) : new(36, 42, 52);
+                Color color = axis ? (alongY ? new(75, 185, 137) : new(232, 98, 109)) :
+                    major ? new(152, 108, 132, 159) : new(80, 90, 115, 145);
                 var a = alongY ? new Vector3(t, -extent, z) : new Vector3(-extent, t, z);
                 var b = alongY ? new Vector3(t, extent, z) : new Vector3(extent, t, z);
-                g.DrawLine(project(a), project(b), color, axis ? 1.5f : 1);
+                g.DrawLine(project(a), project(b), color, axis ? 1.8f : 1);
             }
         }
     }

@@ -11,6 +11,10 @@ namespace MdlVisZF.Desktop;
 
 internal sealed partial class WireView : InteractiveControl
 {
+    private static readonly GradientStop[] Studio =
+    [
+        new(new Color(53,70,91), 0), new(new Color(31,43,61), .58f), new(new Color(14,21,32), 1)
+    ];
     private static readonly Color[] Palette = [new(96, 219, 207), new(248, 182, 98), new(155, 172, 255)];
     private readonly List<(Geoset Mesh, Vector3[] Points, Point[] Screen, ReadOnlyMemory<ushort> Indices)> _meshes = [];
     public event Action<Geoset?>? Picked;
@@ -18,6 +22,7 @@ internal sealed partial class WireView : InteractiveControl
     public void Highlight(Geoset? mesh)
     {
         FinishTransform(false);
+        if (!ReferenceEquals(_selection, mesh)) _surface = null;
         _selection = mesh;
         InvalidateVisual();
     }
@@ -89,7 +94,8 @@ internal sealed partial class WireView : InteractiveControl
         if (rect.Width <= 0 || rect.Height <= 0) return;
         g.Save();
         g.ClipRect(rect);
-        g.FillRectangle(rect, new Color(23, 27, 34));
+        g.FillRadialGradient(rect, default, Studio,
+            new Point(rect.Width*.48f, rect.Height*.38f), Math.Max(rect.Width,rect.Height)*.72f);
         float cx = rect.Width / 2f, cy = rect.Height / 2f;
         float scale = Math.Min(cx, cy) * 0.93f * _camera.Zoom;
         cx += _camera.Offset.X;
@@ -108,8 +114,8 @@ internal sealed partial class WireView : InteractiveControl
             bool selected = ReferenceEquals(mesh, _selection);
             Color color = _selection == null ? Palette[group++ % Palette.Length] :
                 selected ? new Color(255, 194, 75) : new Color(100, 127, 156);
-            if (Mode != Shading.Wire && !selected && _drawn.Contains(mesh)) continue;
-            if (selected && VertexMode) color = new Color(82, 137, 151);
+            if (Mode != Shading.Wire && !(selected && VertexMode) && _drawn.Contains(mesh)) continue;
+            if (selected && VertexMode) color = new Color(75, 186, 206);
             float width = selected && !VertexMode ? 2 : 1;
             for (int i = 0; i < points.Length; i++) screen[i] = Project(points[i]);
             var faces = indices.Span;

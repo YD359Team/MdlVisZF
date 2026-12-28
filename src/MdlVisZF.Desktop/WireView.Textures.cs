@@ -54,6 +54,7 @@ internal sealed partial class WireView
             int w = Math.Max(1, (int)(rect.Width * ratio)), h = Math.Max(1, (int)(rect.Height * ratio));
             var pixels = new byte[w * h * 4];
             var depth = new float[w * h];
+            var selection = _selection != null && !VertexMode ? new bool[w*h] : null;
             Array.Fill(depth, float.PositiveInfinity);
             int budget = 16_000_000;
             foreach (var (mesh, points, _, indices) in _meshes)
@@ -80,11 +81,13 @@ internal sealed partial class WireView
                         normal = Vector3.TransformNormal(Vector3.Normalize(normal), rotation);
                         if (normal.Y > 0) normal = -normal;
                         float light = -.42f * normal.X - .62f * normal.Y + .65f * normal.Z;
-                        shade = (byte)(72 + 139 * Math.Clamp(light, 0, 1));
+                        // Strong key, soft sky fill and a glancing rim on untextured faces.
+                        float rim = MathF.Pow(1 - Math.Clamp(-normal.Y,0,1), 3);
+                        shade = (byte)Math.Clamp(72 + 145*Math.Max(light,0) + 18*normal.Z + 38*rim, 59, 232);
                     }
                     Raster(projected[a], projected[b], projected[c],
                         uv.IsEmpty ? default : uv[a], uv.IsEmpty ? default : uv[b], uv.IsEmpty ? default : uv[c],
-                        texture, material.Flags, shade, w, h, pixels, depth, ref budget, material.Opaque);
+                        texture, material.Flags, shade, w, h, pixels, depth, ref budget, material.Opaque, selection, ReferenceEquals(mesh, _selection));
                     if (budget < 0) break;
                 }
                 if (budget < 0)
@@ -95,9 +98,29 @@ internal sealed partial class WireView
                 }
                 _drawn.Add(mesh);
             }
+            if (selection != null && budget >= 0) Outline(pixels,selection,w,h);
             _surface = new Image(w, h, pixels);
         }
         g.DrawImage(rect, _surface);
+    }
+
+    // Use the nearest visible fragment, including texture cutouts. No back edges
+    // or interior triangle seams should obscure the texture in object mode.
+    private static void Outline(byte[] pixels, bool[] selected, int width, int height)
+    {
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+            {
+                int p = y*width+x;
+                bool inside = selected[p];
+                if ((x == 0 || selected[p-1] == inside) && (x+1 == width || selected[p+1] == inside) &&
+                    (y == 0 || selected[p-width] == inside) && (y+1 == height || selected[p+width] == inside))
+                    continue;
+                pixels[p*4] = 255;
+                pixels[p*4+1] = 183;
+                pixels[p*4+2] = 55;
+                pixels[p*4+3] = 255;
+            }
     }
 
     private static int Texel(float t, int size, bool wrap)
@@ -107,7 +130,8 @@ internal sealed partial class WireView
     }
 
     private static void Raster(Vector3 a, Vector3 b, Vector3 c, Vector2 ta, Vector2 tb, Vector2 tc,
-        PreviewTexture? texture, uint flags, byte shade, int w, int h, byte[] pixels, float[] depth, ref int budget, bool opaque = false)
+        PreviewTexture? texture, uint flags, byte shade, int w, int h, byte[] pixels, float[] depth, ref int budget, bool opaque = false,
+        bool[]? selection = null, bool selected = false)
     {
         Vector3 ab = b - a, ac = c - a;
         float det = ab.X * ac.Y - ab.Y * ac.X;
@@ -131,6 +155,7 @@ internal sealed partial class WireView
                 if (z >= depth[p]) continue;
                 if (texture == null)
                 {
+                    if (selection != null) selection[p] = selected;
                     depth[p] = z;
                     pixels[p * 4] = shade;
                     pixels[p * 4 + 1] = (byte)(shade + 10);
@@ -145,6 +170,7 @@ internal sealed partial class WireView
                 int index = 4 * (ty * texture.Width + tx);
                 if (!opaque && source[index + 3] < 128) continue;
                 depth[p] = z;
+                if (selection != null) selection[p] = selected;
                 source.Slice(index, 3).CopyTo(pixels.AsSpan(p * 4));
                 pixels[p * 4 + 3] = 255;
             }

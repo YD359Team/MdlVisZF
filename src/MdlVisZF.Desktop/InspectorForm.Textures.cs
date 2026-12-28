@@ -52,7 +52,12 @@ internal sealed partial class SceneEditor
                 WireView.Shading.Solid => WireView.Shading.Wire,
                 _ => WireView.Shading.Textured
             });
-            _mode.Text = $"View: {_view.Mode}";
+            EditorIcons.Set(_mode, _view.Mode switch
+            {
+                WireView.Shading.Textured => EditorIcons.Texture,
+                WireView.Shading.Solid => EditorIcons.Solid,
+                _ => EditorIcons.Wire
+            }, $"View: {_view.Mode}", $"{_view.Mode} · Cycle viewport shading");
         };
         _loadTexture.Click += async (_, _) =>
         {
@@ -86,7 +91,7 @@ internal sealed partial class SceneEditor
                 _fixedImages[id] = texture;
                 ApplyPack();
                 _view.SetMode(WireView.Shading.Textured);
-                _mode.Text = "View: Textured";
+                EditorIcons.Set(_mode, EditorIcons.Texture, "View: Textured", "Textured · Cycle viewport shading");
                 Inspect(_tree.SelectedNode?.Content as Entry);
             }
             catch (Exception ex) { await MessageBox.ShowAsync(_owner, ex.Message); }

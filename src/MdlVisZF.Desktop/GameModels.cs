@@ -30,6 +30,13 @@ internal sealed partial class SceneEditor
         foreach (var scope in Enum.GetValues<ShelfFilter>())
         {
             var button = new Button { Text = scope == ShelfFilter.All ? "Library" : scope.ToString(), Padding = new(7,4) };
+            EditorIcons.Set(button, scope switch
+            {
+                ShelfFilter.All => EditorIcons.Lod,
+                ShelfFilter.Favorites => EditorIcons.Star,
+                _ => EditorIcons.History
+            }, button.Text!);
+            EditorIcons.Active(button, scope == _scope);
             _collections.Add(scope,button);
             button.Click += (_,_) => { _scope = scope; FilterCatalog(); };
             collections.Children.Add(button);
@@ -69,7 +76,8 @@ internal sealed partial class SceneEditor
             await OpenGameAsync();
         };
         refresh.Docking = _resetCatalog.Docking = Dock.Right;
-        refresh.Padding = _resetCatalog.Padding = new(7, 4);
+        EditorIcons.Set(refresh, EditorIcons.Refresh, "Rescan", "Rescan game archives");
+        EditorIcons.Set(_resetCatalog, EditorIcons.Close, "Show all", "Clear search and filters");
         _resetCatalog.TextColor = new(103, 226, 206);
         _resetCatalog.Margin = new(4, 0, 0, 0);
         var header = new StackPanel
@@ -96,7 +104,7 @@ internal sealed partial class SceneEditor
     {
         if (_catalog == null || _clearingFilters) return;
         foreach (var (scope,button) in _collections)
-            button.TextColor = scope == _scope ? new(103,226,206) : new(175,185,199);
+            EditorIcons.Active(button, scope == _scope);
         bool searching = !string.IsNullOrWhiteSpace(_query.Text);
         _resetCatalog.IsVisible = searching || _unitsOnly.IsChecked || _scope != ShelfFilter.All;
         var rows = _shelf.Filter(_catalog.Search(_query.Text ?? "", _unitsOnly.IsChecked), _scope);

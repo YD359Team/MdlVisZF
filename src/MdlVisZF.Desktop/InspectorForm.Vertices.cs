@@ -23,12 +23,21 @@ internal sealed partial class SceneEditor
     private readonly StackPanel _gizmoTools = new()
     {
         Docking = Dock.Top, Orientation = Orientation.Horizontal, Spacing = 4,
-        Margin = new(8, 4), OverflowX = Overflow.Auto
+        Padding = new(8, 5), Background = new(26,35,49), OverflowX = Overflow.Auto
     };
     private int _activeMesh = -1;
 
     private void SetupVertices()
     {
+        EditorIcons.Set(_add, EditorIcons.Add, "+ Add", "Add mesh · Shift+A");
+        EditorIcons.Set(_delete, EditorIcons.Delete, "Delete", "Delete selection · Del");
+        _delete.TextColor = new(255,144,139);
+        _delete.HoverBackgroundColor = new(121,46,57);
+        _delete.Margin = new(6,0,8,0);
+        EditorIcons.Set(_all, EditorIcons.All, "All", "Select all · A");
+        EditorIcons.Set(_copy, EditorIcons.Copy, "Copy", "Copy selection · Ctrl+C");
+        EditorIcons.Set(_cut, EditorIcons.Cut, "Cut", "Cut selection · Ctrl+X");
+        EditorIcons.Set(_paste, EditorIcons.Paste, "Paste", "Paste · Ctrl+V");
         _gizmoTools.Children.Add(_add);
         _gizmoTools.Children.Add(_vertexMode);
         foreach (var (op, title) in new[] { (WireView.Operation.Move, "Move G"),
@@ -36,9 +45,14 @@ internal sealed partial class SceneEditor
         {
             var button = new Button { Text = title };
             button.Click += (_, _) => _view.ChooseOperation(op);
-            button.ToolTip = "Select tool and drag an axis in the viewport";
-            void Activate(WireView.Operation current) =>
-                button.TextColor = op == current ? new(100, 235, 211) : new(183, 195, 209);
+            EditorIcons.Set(button, op switch
+            {
+                WireView.Operation.Move => EditorIcons.Move,
+                WireView.Operation.Rotate => EditorIcons.Rotate,
+                _ => EditorIcons.Scale
+            }, title, $"{op} · {title[^1]} · Drag an axis");
+            if (op == WireView.Operation.Move) button.Margin = new(8,0,0,0);
+            void Activate(WireView.Operation current) => EditorIcons.Active(button, op == current);
             _view.OperationChanged += Activate;
             Activate(WireView.Operation.Move);
             _gizmoTools.Children.Add(button);
@@ -143,7 +157,9 @@ internal sealed partial class SceneEditor
     private void UpdateVertices()
     {
         _vertexMode.IsEnabled = _document != null && _meshes.Count > 0;
-        _vertexMode.Text = _view.VertexMode ? "Object" : "Vertices";
+        EditorIcons.Set(_vertexMode, _view.VertexMode ? EditorIcons.Object : EditorIcons.Vertices,
+            _view.VertexMode ? "Object" : "Vertices", _view.VertexMode ? "Return to object mode" : "Edit vertices, edges and faces");
+        EditorIcons.Active(_vertexMode, _view.VertexMode);
         _delete.IsEnabled = _document != null && _activeMesh >= 0;
         _manageClip.IsEnabled = _newBone.IsEnabled = _document != null && _view.Motion != null;
         UpdateBindingTools();

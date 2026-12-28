@@ -88,7 +88,9 @@ internal sealed partial class SceneEditor
     {
         if (_copyMesh.IsVisible == split) return;
         _brand.Text = split ? (_second ? "B" : "A") : "MdlVisZF";
-        _splitButton.Text = split ? "Single" : "Split";
+        EditorIcons.Set(_splitButton, split ? EditorIcons.Single : EditorIcons.Split,
+            split ? "Single" : "Split", split ? "Single view · Hide scene B" : "Split view · Show scene B");
+        EditorIcons.Active(_splitButton, split);
         _copyMesh.IsVisible = _pasteMesh.IsVisible = split;
         if (split)
         {

@@ -28,11 +28,14 @@ internal sealed partial class SceneEditor
 
     private Button SetupCategories()
     {
-        var toggle = new Button { Text = _shelf.Categories ? "List" : "Categories" };
+        var toggle = new Button();
+        void RefreshIcon() => EditorIcons.Set(toggle, _shelf.Categories ? EditorIcons.List : EditorIcons.Tree,
+            _shelf.Categories ? "List" : "Categories", _shelf.Categories ? "Switch to list" : "Browse by folder");
+        RefreshIcon();
         toggle.Click += (_, _) =>
         {
             _shelf.Categories = !_shelf.Categories;
-            toggle.Text = _shelf.Categories ? "List" : "Categories";
+            RefreshIcon();
             PresentRows(_rowsShown, _selectedGame);
             SaveShelf();
         };

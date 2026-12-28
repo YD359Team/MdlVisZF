@@ -11,6 +11,12 @@ internal sealed partial class SceneEditor
 {
     private readonly WireView _preview = new();
     private readonly Label _previewInfo = FolderLabel();
+    private void FavoriteIcon(bool starred)
+    {
+        EditorIcons.Set(_favorite, EditorIcons.Star, starred ? "Unfavorite" : "Favorite");
+        if (starred) _favorite.TextColor = new(255,195,77);
+    }
+
     private readonly Button _favorite = new() { Text = "Favorite", IsEnabled = false };
     private readonly Button _variant = new() { Text = "Variant", IsEnabled = false };
     private readonly string _shelfFile = Path.ChangeExtension(GameFolders.SettingsFile, "shelf.json");
@@ -39,7 +45,7 @@ internal sealed partial class SceneEditor
                 Categories = _shelf.Categories, Favorites = shelf.Favorites, Recent = shelf.Recent
             };
             if (_selectedGame is { } item)
-                _favorite.Text = _shelf.Favorites.Contains(item.Key) ? "Unfavorite" : "Favorite";
+                FavoriteIcon(_shelf.Favorites.Contains(item.Key));
             if (_scope != ShelfFilter.All) FilterCatalog();
         };
         var back = new Button { Text = "Back", ToolTip = "Return to editor" };
@@ -48,6 +54,9 @@ internal sealed partial class SceneEditor
             Docking = Dock.Top, Orientation = Orientation.Horizontal, Spacing = 5, Padding = new(6),
             OverflowX = Overflow.Auto, Children = { back, _favorite, _variant, _openGame, _preview.GridButton() }
         };
+        EditorIcons.Set(back, EditorIcons.Back, "Back", "Return to editor");
+        EditorIcons.Set(_variant, EditorIcons.Lod, "Variant", "Next model variant");
+        FavoriteIcon(false);
         StyleToolbar(bar);
         _previewInfo.Docking = Dock.Bottom;
         _previewInfo.MaxLines = 4;
@@ -62,7 +71,7 @@ internal sealed partial class SceneEditor
         {
             if (_selectedGame is not GameModel model) return;
             if (!_shelf.Favorites.Add(model.Key)) _shelf.Favorites.Remove(model.Key);
-            _favorite.Text = _shelf.Favorites.Contains(model.Key) ? "Unfavorite" : "Favorite";
+            FavoriteIcon(_shelf.Favorites.Contains(model.Key));
             if (_scope == ShelfFilter.Favorites) FilterCatalog();
             SaveShelf();
         };
@@ -94,7 +103,7 @@ internal sealed partial class SceneEditor
                 _previewInfo.Text = "Select a model in Models to preview it here.";
                 return;
             }
-            _favorite.Text = _shelf.Favorites.Contains(model.Key) ? "Unfavorite" : "Favorite";
+            FavoriteIcon(_shelf.Favorites.Contains(model.Key));
             _view.Pause();
             host.Show(preview);
             _previewInfo.Text = $"Loading {model.Name}…";

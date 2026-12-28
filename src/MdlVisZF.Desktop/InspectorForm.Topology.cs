@@ -23,6 +23,10 @@ internal sealed partial class SceneEditor
 
     private void SetupTopology()
     {
+        EditorIcons.Set(_duplicate, EditorIcons.Copy, "Duplicate", "Duplicate · Shift+D");
+        EditorIcons.Set(_merge, EditorIcons.Merge, "Merge M", "Merge · M");
+        EditorIcons.Set(_fill, EditorIcons.Fill, "Face F", "Create face · F");
+        EditorIcons.Set(_extrude, EditorIcons.Extrude, "Extrude E", "Extrude · E");
         foreach (var mode in Enum.GetValues<Element>())
         {
             var button = new Button();
@@ -50,7 +54,15 @@ internal sealed partial class SceneEditor
         if (!_view.VertexMode) return;
         var mode = _view.Mode3D;
         foreach (var (item,button) in _modes)
-            button.Text = (item == mode ? "• " : "") + $"{(int)item+1} {item}";
+        {
+            EditorIcons.Set(button, item switch
+            {
+                Element.Vertex => EditorIcons.Vertex,
+                Element.Edge => EditorIcons.Edge,
+                _ => EditorIcons.Face
+            }, (item == mode ? "• " : "") + $"{(int)item+1} {item}", $"{item} selection · {(int)item+1}");
+            EditorIcons.Active(button, item == mode);
+        }
         int n = _view.Vertices.Count;
         _merge.IsVisible = _fill.IsVisible = mode == Element.Vertex;
         _extrude.IsVisible = mode == Element.Face;

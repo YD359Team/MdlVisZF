@@ -66,6 +66,9 @@ internal sealed partial class SceneEditor
         void Tool(string text, Matrix3x2 transform)
         {
             var button = new Button { Text = text };
+            if (text == "Flip U") EditorIcons.Set(button, EditorIcons.FlipU, text);
+            if (text == "Flip V") EditorIcons.Set(button, EditorIcons.FlipV, text);
+            if (text == "90°") EditorIcons.Set(button, EditorIcons.Rotate, text, "Rotate UV · 90°");
             button.Click += (_, _) => Apply(transform);
             _uvTools.Children.Add(button);
         }
