@@ -7,10 +7,41 @@ public sealed record Geoset(ReadOnlyMemory<Vector3> Positions, ReadOnlyMemory<us
     uint MaterialId, int LevelOfDetail)
 {
     public ReadOnlyMemory<Vector2> UV { get; init; }
+    internal byte[] Groups { get; init; } = [];
+    internal int[][] Matrices { get; init; } = [];
+    internal byte[] Skin { get; init; } = [];
+
+    public Vector3 Deform(int vertex, Vector3 p, IReadOnlyDictionary<int, Matrix4x4> pose)
+    {
+        Vector3 sum = default;
+        int total = 0;
+        if (Skin.Length == Positions.Length * 8)
+        {
+            int offset = vertex * 8;
+            for (int i = 0; i < 4; i++)
+            {
+                int weight = Skin[offset + 4 + i];
+                if (weight == 0) continue;
+                total += weight;
+                sum += weight * (pose.TryGetValue(Skin[offset+i], out var m) ? Vector3.Transform(p, m) : p);
+            }
+        }
+        else if (vertex < Groups.Length && Groups[vertex] < Matrices.Length)
+        {
+            foreach (int id in Matrices[Groups[vertex]])
+            {
+                total++;
+                sum += pose.TryGetValue(id, out var m) ? Vector3.Transform(p, m) : p;
+            }
+        }
+        if (total == 0 || !float.IsFinite(sum.LengthSquared())) return p;
+        return sum / total;
+    }
+
     internal long PositionOffset { get; init; }
 }
 
-/// <summary>Reads static triangles only. Animation and skinning payloads stay in the file.</summary>
+/// <summary>Reads triangles and their Classic or HD bone bindings.</summary>
 public static class MdxGeometry
 {
     public static IReadOnlyList<Geoset> Read(Stream source, MdxIndex index)
@@ -94,9 +125,22 @@ public static class MdxGeometry
                     if (indices[i] >= vertices)
                         throw new InvalidDataException($"Invalid vertex index in geoset {meshes.Count}.");
                 }
-                Skip("GNDX", 1);
-                Skip("MTGC", 4);
-                Skip("MATS", 4);
+                byte[] bindings = reader.ReadBytes(Count("GNDX", 1, vertices));
+                int groupCount = Count("MTGC", 4, 65536);
+                int[] lengths = new int[groupCount];
+                for (int i = 0; i < groupCount; i++) lengths[i] = reader.ReadInt32();
+                int remaining = Count("MATS", 4);
+                var matrices = new int[Math.Min(groupCount, 256)][];
+                for (int i = 0; i < matrices.Length; i++)
+                {
+                    int n = lengths[i];
+                    if (n < 0 || n > remaining) throw new InvalidDataException("Invalid skin group.");
+                    matrices[i] = new int[n <= 32 ? n : 0];
+                    for (int j = 0; j < matrices[i].Length; j++) matrices[i][j] = reader.ReadInt32();
+                    source.Position += (n - matrices[i].Length) * 4L;
+                    remaining -= n;
+                }
+                source.Position += remaining * 4L;
                 Require(12 + (index.Version > 800 ? 84 : 0) + 32);
                 uint material = reader.ReadUInt32();
                 source.Position += 8;
@@ -113,7 +157,7 @@ public static class MdxGeometry
                     return actual == tag;
                 }
                 if (Next("TANG")) Skip("TANG", 16);
-                if (Next("SKIN")) Skip("SKIN", 1);
+                byte[] skin = Next("SKIN") ? reader.ReadBytes(Count("SKIN", 1, vertices * 8)) : [];
                 Vector2[] uv = [];
                 if (Next("UVAS") && Count("UVAS", 8, 32) > 0)
                 {
@@ -127,7 +171,7 @@ public static class MdxGeometry
                             throw new InvalidDataException("Non-finite UV coordinate.");
                     }
                 }
-                meshes.Add(new(positions, indices, material, lod) { PositionOffset = positionOffset, UV = uv });
+                meshes.Add(new(positions, indices, material, lod) { PositionOffset = positionOffset, UV = uv, Groups = bindings, Matrices = matrices, Skin = skin });
                 source.Position = limit;
             }
         }
