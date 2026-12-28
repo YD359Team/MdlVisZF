@@ -11,13 +11,13 @@ The demo opens with two synthetic crystals. Cycle **View: Textured → Solid →
 Try **Next LOD** to compare detail levels. Choose **Open MDX** to inspect a local model and **Reload demo** to return.
 For a quick test, select the left crystal, set X to 0.25 in **Properties** and click **Move**. Try **Undo**, **Redo** and **Export MDX copy**.
 
-For a local MDX, select a geoset and choose **Load texture…** to preview a paletted or four-channel single-scan JPEG BLP1 or DXT1/3/5 DDS. The preview uses UV0 and the first static layer’s base texture. For Classic materials with a team-color base it prefers the second layer’s ordinary bitmap. Overrides are temporary.
+For a local MDX, select a geoset and choose **Load texture…** to preview a paletted or four-channel single-scan JPEG BLP1 or DDS (DXT1/3/5 or DX10 BC1/2/3/7). The preview uses UV0 and the first static layer’s base texture. For Classic materials with a team-color base it prefers the second layer’s ordinary bitmap. Overrides are temporary.
 
 On desktop, open **Game files** beside Outliner. Pick a Classic folder with War3.mpq, a Reforged installation root, or both. The editor remembers your choices locally and looks up textures in the background. **Clear** forgets a folder. [Folder setup and search order](https://github.com/YD359Team/MdlVisZF/blob/DEV_0.1.0/docs/packs.md#desktop-installation-folders)
 
 Choosing a game folder opens **Models**. Return via **Game files → Browse game models**. Search by filename, path or unit rawcode (try `hfoo`), toggle **Units only**, and double-click a result to open it. Classic, Reforged SD and HD are listed separately. The catalog depends on locally available archive names and unit metadata. [Catalog details](https://github.com/YD359Team/MdlVisZF/blob/DEV_0.1.0/docs/packs.md#browsing-game-models)
 
-Single-click a catalog item for an independent 3D preview. Use **Variant** to compare matching relative paths, **Favorite** to bookmark a model and **Library** to cycle between all results, favorites and recent opens.
+Single-click a catalog item for an independent 3D preview. The scrollable list loads solid thumbnails on demand. Check the preview footer for the MDX revision, triangle count and texture lookup results. Use **Variant** to compare matching relative paths, **Favorite** to bookmark a model and **Library** to cycle between all results, favorites and recent opens.
 
 **Textures ZIP…** attaches a local texture library for this session. It checks game-relative paths automatically when you open a model. **Detach** removes the pack. No installed game is required. The demo contains only synthetic artwork.
 
