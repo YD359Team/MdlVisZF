@@ -2,19 +2,43 @@ namespace MdlVisZF.Core;
 
 public sealed partial class ModelDocument
 {
-    private HashSet<int>? _bones;
+    private RigNode[]? _bones;
+
+    private RigNode[] Bones()
+    {
+        if (_bones != null) return _bones;
+        using var stream = new MemoryStream(_source, false);
+        return _bones = MdxMotion.Read(stream, _index).Nodes.Where(n => !n.Helper).ToArray();
+    }
+
+    private RigNode? UniqueBone(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return null;
+        var matches = Bones().Where(n => n.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+        return matches.Length == 1 ? matches[0] : null;
+    }
+
+    private string? RigidName(Geoset mesh, int[] keys)
+    {
+        int first = keys[0], bone = -1;
+        if (mesh.Skin.Length == mesh.Positions.Length * 8)
+        {
+            for (int i = first*8; i < first*8+4; i++)
+                if (mesh.Skin[i+4] != 0) { bone = mesh.Skin[i]; break; }
+        }
+        else if (first < mesh.Groups.Length && mesh.Groups[first] < mesh.Matrices.Length)
+            bone = mesh.Matrices[mesh.Groups[first]].FirstOrDefault(-1);
+        if (bone < 0 || keys.Any(i => mesh.Weight(i, bone) != 1)) return null;
+        var source = Bones().FirstOrDefault(n => n.Id == bone);
+        return UniqueBone(source?.Name)?.Name;
+    }
 
     public bool BindMesh(int id, int bone)
     {
-        if (_bones == null)
-        {
-            using var stream = new MemoryStream(_source, false);
-            _bones = MdxMotion.Read(stream, _index).Nodes.Where(n => !n.Helper).Select(n => n.Id).ToHashSet();
-        }
-        if (!_bones.Contains(bone)) throw new InvalidOperationException("Choose a bone from this model.");
+        if (!Bones().Any(n => n.Id == bone)) throw new InvalidOperationException("Choose a bone from this model.");
         var mesh = Meshes[id];
         if (mesh.Positions.IsEmpty) throw new InvalidOperationException("No vertices to bind.");
-        if (!mesh.Skin.AsSpan().IsEmpty && bone > (_index.Version >= 1400 ? ushort.MaxValue : byte.MaxValue))
+        if (mesh.Skin.Length > 0 && bone > (_index.Version >= 1400 ? ushort.MaxValue : byte.MaxValue))
             throw new InvalidOperationException("Bone ID exceeds this SKIN format.");
         if (mesh.RigidBone == bone) return false;
         var bound = Rigid(mesh with { Rows = SourceRows(mesh) }, bone);

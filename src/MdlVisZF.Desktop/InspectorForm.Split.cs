@@ -75,7 +75,7 @@ internal sealed partial class SceneEditor
     private readonly StackPanel _actions;
     private readonly Button _splitButton = new() { Docking = Dock.Left, Text = "Split", ToolTip = "Show or hide scene B" };
     private readonly Button _copyMesh = new() { Text = "Copy mesh", IsVisible = false, ToolTip = "Copy rest geometry and UV0 · Ctrl+C" };
-    private readonly Button _pasteMesh = new() { Text = "Paste mesh", IsVisible = false, ToolTip = "New geoset using target material and node 0 · Ctrl+V" };
+    private readonly Button _pasteMesh = new() { Text = "Paste mesh", IsVisible = false, ToolTip = "Paste with target material and matching rigid bone when unique · Ctrl+V" };
     internal DockPanel Root { get; }
 
     internal void SuspendScene()
@@ -140,7 +140,9 @@ internal sealed partial class SceneEditor
             int id = _document.PasteMesh(copy, material);
             RebuildScene(id);
             _showOutline?.Invoke();
-            _editStatus.Text = $"Pasted G{id} · M{material} · node 0 · G to move";
+            string binding = _meshes[id].RigidBone is int bone
+                ? $"{Clean(copy.BoneName!)} (#{bone})" : "node 0 · check binding";
+            _editStatus.Text = $"Pasted G{id} · M{material} · {binding}";
         }
         catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException)
         {

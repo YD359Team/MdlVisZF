@@ -19,6 +19,20 @@ internal static class RigEditingChecks
         w.Write("ZZZZ"u8); w.Write(1); w.Write((byte)77);
         var original = buffer.ToArray();
         var doc = new ModelDocument(buffer);
+        var source = new ModelDocument(new MemoryStream(StarterModel.Cube()));
+        var copy = source.CopyMesh(0);
+        if (copy.BoneName != "Cube") throw new Exception("Rigid source bone not detected.");
+        var named = original.ToArray();
+        int node = named.AsSpan().IndexOf("BONE"u8)+12;
+        "Cube"u8.CopyTo(named.AsSpan(node));
+        var target = new ModelDocument(new MemoryStream(named));
+        int pasted = target.PasteMesh(copy);
+        if (new ModelDocument(new MemoryStream(target.ExportGeometry())).Meshes[pasted].Weight(0,bone) != 1)
+            throw new Exception("Unique name failed to map to target bone.");
+        "Cube"u8.CopyTo(named.AsSpan(node+104));
+        var duplicate = new ModelDocument(new MemoryStream(named));
+        int fallback = duplicate.PasteMesh(copy);
+        if (duplicate.Meshes[fallback].RigidBone != null) throw new Exception("Ambiguous bone name accepted.");
         int n = doc.Meshes.Count;
         doc.BindMesh(1,bone);
         doc.DeleteVertices(1,[0]);

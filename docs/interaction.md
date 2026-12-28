@@ -40,7 +40,7 @@ These contracts are proposals. The README tracks implemented behavior.
 
 ## Geometry editing preview
 
-The movement bar applies a relative translation to one geoset. Preserve original
+Delta mode applies a relative translation to one geoset. Preserve original
 document bounds during moves, picking and undo so the camera stays stable. An
 export is a separate geometry copy. Keep original bytes and the history intact.
 Test a decimal comma, a rejected invalid input, a move followed by undo and redo,
@@ -180,7 +180,7 @@ before relying on the output in game.
 
 ## Interactive transforms
 
-Choose a geoset or select vertices. Properties offers Grab, Rotate and Scale.
+Choose a geoset or select vertices. The viewport toolbar offers Move, Rotate and Scale.
 Drag the colored arrow, ring or square to apply the tool on one model axis.
 The handles have a screen-space size to stay usable at different zoom levels.
 A handle pointing directly into the screen may be hidden. Use its axis key.
@@ -276,3 +276,17 @@ the difference between the entered target and selection center in Position
 mode. Untouched fields give zero displacement, including when display rounding
 hides significant digits. Adding beside existing geometry uses model +X to
 keep the new object visible without intersecting the current LOD in rest pose.
+
+## Selection scope and rigging
+
+Delete acts only in the focused viewport or Outliner. The toolbar button
+uses the same selection and never falls back to deleting an entire object
+when component selection is empty. Deleting a geoset clears selection to
+avoid accidentally deleting its neighbor on key repeat. Changing tools
+returns the primary button to Select and the rig to its rest pose.
+
+Inspect direct joint weights from the Skeleton tree or by clicking projected
+joints in object mode. Check overlay points during playback. Rigid binding
+replaces all influences on one geoset in one undo step. Cross-scene transfer
+matches unique rigid joint names, never a foreign numeric ID. Verify target
+motion before export because names alone do not ensure equivalent pivots.

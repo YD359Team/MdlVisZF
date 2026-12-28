@@ -9,7 +9,8 @@ public sealed partial class ModelDocument
     public sealed class MeshCopy
     {
         internal Geoset Data { get; }
-        internal MeshCopy(Geoset data) => Data = data;
+        public string? BoneName { get; }
+        internal MeshCopy(Geoset data, string? boneName) => (Data, BoneName) = (data, boneName);
         public int VertexCount => Data.Positions.Length;
     }
 
@@ -57,13 +58,22 @@ public sealed partial class ModelDocument
             indices.Add((ushort)b);
             indices.Add((ushort)c);
         }
+        string? name;
+        try { name = RigidName(mesh, keys); }
+        catch (InvalidDataException) { name = null; } // Motion may be unavailable on an otherwise editable file.
         return new MeshCopy(new Geoset(points, indices.ToArray(), 0, -1)
         {
             GeneratedNormals = normals, UV = uv, Groups = new byte[keys.Length],
             Matrices = [[0]], PrimitiveCounts = [indices.Count]
-        });
+        }, name);
     }
 
-    public int PasteMesh(MeshCopy copy, uint material = 0) =>
-        AppendGeometry(copy.Data with { MaterialId = material });
+    public int PasteMesh(MeshCopy copy, uint material = 0)
+    {
+        var mesh = copy.Data with { MaterialId = material };
+        RigNode? match;
+        try { match = UniqueBone(copy.BoneName); }
+        catch (InvalidDataException) { match = null; }
+        return AppendGeometry(match == null ? mesh : Rigid(mesh, match.Id));
+    }
 }

@@ -114,7 +114,9 @@ again to restore it. Export both documents separately before quitting.
 
 This is a geometry transfer. It carries rest positions including edits, complete
 selected triangles, normals and UV0. Missing UVs default to zero and missing
-normals to +Z. New geometry binds to node 0 like an added primitive. Source
+normals to +Z. Rigid geometry follows a same-name bone when that name is unique in both
+skeletons. Otherwise the new geoset defaults to node 0. Check the paste status
+and use **Bind bone** to choose a different target. Source
 materials, textures, rig, weights, animations, extra UV layers and tangents
 are excluded. Check target bindings and bounds before using an export in game.
 
@@ -147,9 +149,25 @@ triangle centers. Transform tools operate on the selected vertex records.
 New walls inherit the original vertex attributes. UVs can stretch or collapse
 and normals are not regenerated. Check exports in a separate viewer before use.
 
+### Delete geometry and inspect bones
+
+Select a geoset in the viewport or Outliner. In object mode **Delete** removes
+the entire geoset, including its geoset animation records. Surviving geoset
+and animation indices in BONE and GEOA are updated. Materials and joints remain
+available for reuse. Undo restores the original geometry. In component mode
+Delete applies only to selected vertices, edges or faces.
+
+In **More → Animated cube sample**, enable **Bones** and click a joint in the
+3D view or choose a node under **Skeleton**. Blue through orange marks show
+increasing direct influence on visible vertices. Properties counts all LODs.
+Select the mesh in object mode and choose **Bind bone → Root**. Play Stand Spin
+to compare, then undo. This replaces all vertex weights of one geoset with a
+100% binding to an existing bone. It does not move the rest pose or create
+new animation tracks. Helpers and per-vertex painting are outside this tool.
+
 ### Transform a geoset or selected vertices
 
-Choose **Grab G**, **Rotate R** or **Scale S** in Properties, then drag an arrow,
+Choose **Move G**, **Rotate R** or **Scale S** above the 3D view, then drag an arrow,
 ring or square. Red, green and blue correspond to X, Y and Z. Release to apply.
 The pivot is the center of the selected bounds in the rest pose.
 
@@ -176,7 +194,7 @@ new history. Files larger than 64 MiB remain viewable without editing.
 **Experimental geometry export** patches moved positions. Vertex count changes also
 remap triangle indices, normals, tangents, bone bindings and UV sets. The editor
 rejects topology changes on unrecognized attribute layouts. Normals and tangents
-are preserved without recomputation. Bounds, collision shapes, skeleton, animation and other LODs stay unchanged.
+are preserved without recomputation. Bounds, collision shapes and animation tracks are not regenerated.
 This can cause culling or animation mismatches in game. The exported bytes are
 reparsed before writing. Only synthetic files have been tested.
 

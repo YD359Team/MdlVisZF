@@ -22,8 +22,7 @@ Missing node types, inheritance flags, billboard behavior, animated visibility,
 material tracks, effects and exact in-game spline behavior require more work.
 Compare against reference captures before relying on animation fidelity.
 
-The clip list and draggable timeline show local transform keys. Next add previous/next key, loop range, bone picking
-and a weight overlay. Keep rest pose, posed preview and saved data separate.
+The clip list and draggable timeline show local transform keys. The editor supports bone picking, direct weight display and rigid binding. Next add previous/next key and loop range. Keep rest pose, posed preview and saved data separate.
 Allow key editing only after undo and byte preservation tests cover tracks.
 
 ## 3. Create and change geometry
