@@ -33,15 +33,15 @@ public sealed partial class ModelDocument
             {
                 if (chunk.Tag is "GEOA" or "BONE")
                 {
-                    bool bone = chunk.Tag == "BONE";
-                    int next = cursor + Int(cursor) + (bone ? 8 : 0);
-                    int link = bone ? next - 8 : cursor + 24;
+                    bool isBone = chunk.Tag == "BONE";
+                    int next = cursor + Int(cursor) + (isBone ? 8 : 0);
+                    int link = isBone ? next - 8 : cursor + 24;
                     int mapped = references!.Mesh(Int(link));
-                    if (!bone && mapped == -1 && Int(link) != -1) { cursor = next; continue; }
+                    if (!isBone && mapped == -1 && Int(link) != -1) { cursor = next; continue; }
                     CopyTo(link);
                     writer.Write(mapped);
                     cursor += 4;
-                    if (bone)
+                    if (isBone)
                     {
                         writer.Write(references.Animation(Int(cursor)));
                         cursor += 4;
