@@ -23,7 +23,7 @@ internal sealed partial class InspectorForm : Form
     private int _start;
     private const int PageSize = 10;
 
-    partial void SetupFolders(DockHost host, DockItem outline, Func<string, string?>? nativePicker);
+    partial void SetupFolders(DockHost host, DockItem outline, DockItem viewport, Func<string, string?>? nativePicker);
     partial void StartLookup();
     partial void CancelLookup();
     private readonly Dictionary<int, string> _gameSource = [];
@@ -158,7 +158,7 @@ internal sealed partial class InspectorForm : Form
         host.DockTo(outline, DockPosition.Right, size: 0.275f);
         host.DockTo(properties, DockPosition.Bottom, outline, 0.42f);
         host.DockTo(chunks, DockPosition.Tabbed, outline);
-        SetupFolders(host, outline, nativePicker);
+        SetupFolders(host, outline, viewport, nativePicker);
         host.Show(outline);
         _tree.SelectionChanged += (_, node) => Inspect(node?.Content as Entry);
         _view.Picked += mesh =>
@@ -193,10 +193,12 @@ internal sealed partial class InspectorForm : Form
         if (!string.IsNullOrWhiteSpace(initialPath)) LoadModel(initialPath);
     }
 
+    partial void ReturnToEditor();
     private bool? _archiveHd;
 
     private void LoadModel(string path, Stream? input = null, bool? archiveHd = null)
     {
+        ReturnToEditor();
         _archiveHd = archiveHd;
         Title = "MdlVisZF  •  MDX inspector";
         CancelLookup();

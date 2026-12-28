@@ -1,0 +1,126 @@
+using MdlVisZF.Core;
+using MdlVisZF.GameFiles;
+using ZeppelinForms.Forms.Controls;
+using ZeppelinForms.Forms.Controls.Docking;
+using ZeppelinForms.Forms.Enums;
+
+namespace MdlVisZF.Desktop;
+
+internal sealed partial class InspectorForm
+{
+    private readonly WireView _preview = new();
+    private readonly Label _previewInfo = FolderLabel();
+    private readonly Button _favorite = new() { Text = "Favorite", IsEnabled = false };
+    private readonly Button _variant = new() { Text = "Variant", IsEnabled = false };
+    private readonly string _shelfFile = Path.ChangeExtension(GameFolders.SettingsFile, "shelf.json");
+    private ModelShelf _shelf = new();
+    private ShelfFilter _scope;
+    private CancellationTokenSource? _previewRequest;
+    private Action? _returnView;
+    partial void ReturnToEditor() => _returnView?.Invoke();
+
+    private void SaveShelf()
+    {
+        try { _shelf.Save(_shelfFile); }
+        catch (Exception ex) { _count.Text = ex.Message; }
+    }
+
+    private void SetupPreview(DockHost host, DockItem viewport)
+    {
+        try { _shelf = ModelShelf.Load(_shelfFile); }
+        catch (Exception ex) { _lookup.Text = ex.Message; }
+        var back = new Button { Text = "Back to editor" };
+        var bar = new StackPanel
+        {
+            Docking = Dock.Top, Orientation = Orientation.Horizontal, Spacing = 5, Padding = new(6),
+            Children = { back, _favorite, _variant, _openGame }
+        };
+        _previewInfo.Docking = Dock.Bottom;
+        _previewInfo.Margin = new(8, 5);
+        var preview = new DockItem("preview", "Asset preview",
+            new DockPanel { Children = { bar, _previewInfo, _preview } }) { CanClose = false };
+        host.DockTo(preview, DockPosition.Tabbed, viewport);
+        _returnView = () => host.Show(viewport);
+        back.Click += (_, _) => _returnView();
+        _favorite.Click += (_, _) =>
+        {
+            if (_games.SelectedItem is not GameModel model) return;
+            if (!_shelf.Favorites.Add(model.Key)) _shelf.Favorites.Remove(model.Key);
+            _favorite.Text = _shelf.Favorites.Contains(model.Key) ? "Unfavorite" : "Favorite";
+            if (_scope == ShelfFilter.Favorites) FilterCatalog();
+            SaveShelf();
+        };
+        _variant.Click += (_, _) =>
+        {
+            if (_games.SelectedItem is not GameModel item || _catalog == null) return;
+            var variants = _catalog.Variants(item);
+            var next = variants[(Array.IndexOf(variants, item) + 1) % variants.Length];
+            if (!_rowsShown.Contains(next))
+            {
+                _rowsShown = variants;
+                _games.DataSource = variants;
+                _count.Text = "Variants · change search to return";
+            }
+            _games.SelectedIndex = Array.IndexOf(_rowsShown, next);
+        };
+        _games.SelectionChanged += (_, _) =>
+        {
+            _previewRequest?.Cancel();
+            _preview.SetMeshes([], [], true);
+            _preview.Bind(null, []);
+            _previewInfo.Text = "";
+            var model = _games.SelectedItem as GameModel;
+            _favorite.IsEnabled = model != null;
+            _variant.IsEnabled = model != null && _catalog?.Variants(model).Length > 1;
+            if (model == null) return;
+            _favorite.Text = _shelf.Favorites.Contains(model.Key) ? "Unfavorite" : "Favorite";
+            host.Show(preview);
+            _previewInfo.Text = $"Loading {model.Name}…";
+            _previewRequest = new();
+            _ = PreviewAsync(model, _previewRequest);
+        };
+        host.Show(viewport);
+    }
+
+    private async Task PreviewAsync(GameModel item, CancellationTokenSource request)
+    {
+        var token = request.Token;
+        var folders = _folders;
+        try
+        {
+            await Task.Delay(180, token);
+            await _archiveGate.WaitAsync(token);
+            try
+            {
+                var data = await Task.Run(() =>
+                {
+                    using var file = new MemoryStream(item.Read(), false);
+                    token.ThrowIfCancellationRequested();
+                    var index = MdxIndex.Read(file);
+                    var meshes = MdxGeometry.Read(file, index);
+                    return (meshes, assets: ModelAssets.Read(file, index));
+                }, token);
+                token.ThrowIfCancellationRequested();
+                int lod = data.meshes.Where(m => m.LevelOfDetail >= 0).Select(m => m.LevelOfDetail).DefaultIfEmpty(-1).Min();
+                var visible = data.meshes.Where(m => m.Indices.Length > 0 &&
+                    (m.LevelOfDetail < 0 || m.LevelOfDetail == lod)).ToArray();
+                _preview.SetMeshes(visible, visible, true);
+                _previewInfo.Text = $"{item.Source}   ·   {item.Category} {item.Race}   ·   {item.RelativePath}   ·   " +
+                    $"{visible.Sum(m => m.Indices.Length / 3):N0} triangles";
+                var result = await Task.Run(() => GameTextures.Resolve(folders, data.assets,
+                    item.Edition == ModelEdition.HD, new Dictionary<int, PreviewTexture>(), token,
+                    item.Edition != ModelEdition.Classic), token);
+                token.ThrowIfCancellationRequested();
+                _preview.Bind(data.assets, result.Images.ToDictionary(p => p.Key, p => p.Value.Image));
+            }
+            finally { _archiveGate.Release(); }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex) { if (!token.IsCancellationRequested) _previewInfo.Text = ex.Message; }
+        finally
+        {
+            if (_previewRequest == request) _previewRequest = null;
+            request.Dispose();
+        }
+    }
+}

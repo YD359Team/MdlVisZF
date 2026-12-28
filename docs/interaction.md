@@ -89,3 +89,14 @@ as Footman, compare SD and HD, toggle Units only, then clear one root during a
 scan. Check that the other root remains and that cancelling an unsaved-change
 prompt retains the current model. CI uses synthetic MPQ entries and a CascLib
 test double for SD/HD selection. Actual game builds need manual verification.
+
+## Asset preview
+
+Single-click to orbit a candidate in Asset preview. Back to editor retains the
+document, selection and undo stack. Double-click commits to opening a model
+after the usual discard prompt. Compare matching relative paths with Variant.
+Cycle Library → Favorites → Recent to narrow the results. Only successful opens
+enter the local history (32 unique entries). Metadata uses available faction
+UnitStrings files. Race and category are path hints. Rapidly change selections
+and verify the last item wins even during a texture read. Check the preview on
+actual installations manually, including non-English strings.

@@ -19,8 +19,18 @@ internal sealed partial class InspectorForm
     private CancellationTokenSource? _scan;
     private bool _unitsOnly, _opening;
 
-    private DockItem SetupCatalog(DockHost host, DockItem outline)
+    private GameModel[] _rowsShown = [];
+
+    private DockItem SetupCatalog(DockHost host, DockItem outline, DockItem viewport)
     {
+        SetupPreview(host, viewport);
+        var scope = new Button { Text = "Library" };
+        scope.Click += (_, _) =>
+        {
+            _scope = (ShelfFilter)(((int)_scope + 1) % 3);
+            scope.Text = _scope == ShelfFilter.All ? "Library" : _scope.ToString();
+            FilterCatalog();
+        };
         var units = new Button { Text = "All models" };
         units.Click += (_, _) =>
         {
@@ -57,8 +67,8 @@ internal sealed partial class InspectorForm
             Docking = Dock.Top, Spacing = 5, Padding = new(6),
             Children =
             {
-                new Label { Text = "Search name, path or rawcode" }, _query,
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Children = { units, refresh } },
+                new Label { Text = "Name, race, category or rawcode" }, _query,
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, OverflowX = Overflow.Auto, Children = { units, scope, refresh } },
                 _count
             }
         };
@@ -66,7 +76,7 @@ internal sealed partial class InspectorForm
         _count.MaxLines = 3;
         var footer = new StackPanel
         {
-            Docking = Dock.Bottom, Spacing = 4, Padding = new(6), Children = { _location, _openGame }
+            Docking = Dock.Bottom, Spacing = 4, Padding = new(6), Children = { _location }
         };
         var tab = new DockItem("models", "Models",
             new DockPanel { Children = { header, footer, _games } }) { CanClose = false };
@@ -77,7 +87,7 @@ internal sealed partial class InspectorForm
     private void FilterCatalog()
     {
         if (_catalog == null) return;
-        var rows = _catalog.Search(_query.Text ?? "", _unitsOnly);
+        var rows = _rowsShown = _shelf.Filter(_catalog.Search(_query.Text ?? "", _unitsOnly), _scope);
         _games.SelectedIndex = -1;
         _games.DataSource = rows;
         _games.ScrollTo(0, 0);
@@ -90,6 +100,7 @@ internal sealed partial class InspectorForm
     {
         _scan?.Cancel();
         _catalog = null;
+        _rowsShown = [];
         _games.SelectedIndex = -1;
         _games.DataSource = Array.Empty<GameModel>();
         if (_folders.Classic == null && _folders.Reforged == null)
@@ -129,6 +140,7 @@ internal sealed partial class InspectorForm
         if (_opening || _games.SelectedItem is not GameModel item) return;
         var catalog = _catalog;
         var index = _index;
+        _previewRequest?.Cancel();
         _opening = true;
         _openGame.IsEnabled = false;
         _openGame.Text = "Reading…";
@@ -143,7 +155,11 @@ internal sealed partial class InspectorForm
             using var stream = new MemoryStream(bytes, false);
             bool? hd = item.Edition == ModelEdition.Classic ? null : item.Edition == ModelEdition.HD;
             LoadModel(item.Path, stream, hd);
-            if (_index != null) _summary.Text = $"{item.Name}   /   {item.Source}   /   MDX {_index.Version}";
+            if (_index == null) return;
+            _shelf.Opened(item);
+            SaveShelf();
+            _returnView?.Invoke();
+            _summary.Text = $"{item.Name}   /   {item.Source}   /   MDX {_index.Version}";
         }
         catch (Exception ex) { if (_ready) await MessageBox.ShowAsync(this, ex.Message); }
         finally

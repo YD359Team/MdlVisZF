@@ -21,9 +21,9 @@ internal sealed partial class InspectorForm
         TextWrapping = TextWrapping.Wrap
     };
 
-    partial void SetupFolders(DockHost host, DockItem outline, Func<string, string?>? nativePicker)
+    partial void SetupFolders(DockHost host, DockItem outline, DockItem viewport, Func<string, string?>? nativePicker)
     {
-        var models = SetupCatalog(host, outline);
+        var models = SetupCatalog(host, outline, viewport);
         var panel = new StackPanel { OverflowY = Overflow.Auto, Padding = new(10), Spacing = 8 };
         try { _folders = GameFolders.Load(GameFolders.SettingsFile); }
         catch (Exception ex) { _lookup.Text = ex.Message; }
@@ -92,7 +92,7 @@ internal sealed partial class InspectorForm
             ReloadCatalog();
             if (_index == null && (_folders.Classic != null || _folders.Reforged != null)) host.Show(models);
         };
-        Closed += (_, _) => { _ready = false; _search?.Cancel(); _scan?.Cancel(); };
+        Closed += (_, _) => { _ready = false; _previewRequest?.Cancel(); _search?.Cancel(); _scan?.Cancel(); };
     }
 
     partial void CancelLookup()

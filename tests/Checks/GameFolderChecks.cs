@@ -59,6 +59,16 @@ internal static class GameFolderChecks
                     units[0].Edition != ModelEdition.Classic || units[0].Name != "Crystal" ||
                     !units[0].Read().SequenceEqual(File.ReadAllBytes("GeometryDemo.mdx")))
                     throw new Exception("MPQ catalog mismatch: " + string.Join(", ", catalog.Models.Select(x => x.Path + x.Codes)));
+                var shelf = new ModelShelf();
+                shelf.Opened(units[0]);
+                shelf.Opened(units[0]);
+                shelf.Favorites.Add(units[0].Key);
+                shelf.Save(file);
+                shelf = ModelShelf.Load(file);
+                if (catalog.Search("Glass Knight", true).Single() != units[0] || shelf.Recent.Count != 1 ||
+                    shelf.Filter(catalog.Models, ShelfFilter.Favorites).Single() != units[0] ||
+                    shelf.Filter(catalog.Models, ShelfFilter.Recent).Single() != units[0])
+                    throw new Exception("Unit titles or saved shelf mismatch.");
                 Console.WriteLine("Verified direct MPQ textures, enumeration, unit rawcode and exact MDX bytes.");
             }
             if (Environment.GetEnvironmentVariable("MDLVIS_CASC_FIXTURE") is string storage)
@@ -66,7 +76,7 @@ internal static class GameFolderChecks
                 var catalog = GameCatalog.Scan(new(null, storage));
                 var hdModel = catalog.Search("HD t002", true).Single();
                 var sdModel = catalog.Search("SD t002", true).Single();
-                if (catalog.Models.Length != 2 || hdModel.Edition != ModelEdition.HD || sdModel.Edition != ModelEdition.SD ||
+                if (catalog.Variants(sdModel).Length != 2 || catalog.Models.Length != 2 || hdModel.Edition != ModelEdition.HD || sdModel.Edition != ModelEdition.SD ||
                     MdxIndex.Read(new MemoryStream(hdModel.Read())).Version != 1100 ||
                     MdxIndex.Read(new MemoryStream(sdModel.Read())).Version != 800)
                     throw new Exception("Simulated CASC model lookup failed.");

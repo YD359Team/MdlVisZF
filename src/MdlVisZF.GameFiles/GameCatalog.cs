@@ -16,6 +16,20 @@ public sealed class GameModel
             Path.Split('/').Contains("_hd.w3mod", StringComparer.OrdinalIgnoreCase) ? ModelEdition.HD : ModelEdition.SD;
         Source = casc ? $"Reforged {Edition}" : System.IO.Path.GetFileName(archive);
         Codes = codes;
+        int mount = Path.LastIndexOf(".w3mod/", StringComparison.OrdinalIgnoreCase);
+        RelativePath = mount < 0 ? Path : Path[(mount + 7)..];
+        Key = $"{Source}/{Path}".ToUpperInvariant();
+        var parts = RelativePath.Split('/');
+        Category = parts[0].ToLowerInvariant() switch
+        {
+            "buildings" => "Buildings",
+            "units" when parts[^1].StartsWith("Hero", StringComparison.OrdinalIgnoreCase) => "Heroes",
+            "units" => "Units",
+            "abilities" or "splats" or "objects" => "Effects",
+            "doodads" => "Doodads",
+            _ => "Other"
+        };
+        if (parts.Length > 2 && Category is "Heroes" or "Units" or "Buildings") Race = parts[1];
         IsUnit = codes.Length != 0 || Path.StartsWith("Units/", StringComparison.OrdinalIgnoreCase) ||
             Path.Contains("/Units/", StringComparison.OrdinalIgnoreCase);
     }
@@ -24,11 +38,16 @@ public sealed class GameModel
     internal string EntryName { get; }
     public string Path { get; }
     public string Source { get; }
+    public string RelativePath { get; }
+    public string Key { get; }
+    public string Category { get; }
+    public string Race { get; } = "";
+    public string Title { get; internal set; } = "";
     public string Codes { get; }
     public ModelEdition Edition { get; }
     public bool IsUnit { get; }
     public string Name => System.IO.Path.GetFileNameWithoutExtension(Path);
-    public override string ToString() => $"{Edition}   {Name}" + (Codes.Length == 0 ? "" : $"   ·   {Codes}");
+    public override string ToString() => $"{Edition}   {(Title.Length > 0 ? Title : Name)}" + (Codes.Length == 0 ? "" : $"   ·   {Codes}");
 
     public byte[] Read()
     {
@@ -44,10 +63,15 @@ public sealed class GameModel
 
 public sealed record GameCatalog(GameModel[] Models, string[] Warnings)
 {
+    public GameModel[] Variants(GameModel model) => Models.Where(other =>
+        other.RelativePath.Equals(model.RelativePath, StringComparison.OrdinalIgnoreCase)).ToArray();
+
     public GameModel[] Search(string text, bool unitsOnly)
     {
         string[] words = text.Replace('\\', '/').Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return Models.Where(m => (!unitsOnly || m.IsUnit) && words.All(word =>
+            m.Title.Contains(word, StringComparison.OrdinalIgnoreCase) ||
+            m.Category.Contains(word, StringComparison.OrdinalIgnoreCase) ||
             m.Path.Contains(word, StringComparison.OrdinalIgnoreCase) ||
             m.Codes.Contains(word, StringComparison.OrdinalIgnoreCase) ||
             m.Source.Contains(word, StringComparison.OrdinalIgnoreCase) ||
@@ -59,6 +83,14 @@ public sealed record GameCatalog(GameModel[] Models, string[] Warnings)
         var models = new List<GameModel>();
         var warnings = new List<string>();
         var codes = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        var titles = new Dictionary<string, string>(StringComparer.Ordinal);
+        void ApplyTitles(int first)
+        {
+            foreach (var m in models.Skip(first))
+                foreach (string id in m.Codes.Split(' '))
+                    if (titles.TryGetValue(id, out string? title)) { m.Title = title; break; }
+            titles.Clear();
+        }
         static string Relative(string path)
         {
             var key = path.Replace('\\', '/').Replace(':', '/');
@@ -98,6 +130,29 @@ public sealed record GameCatalog(GameModel[] Models, string[] Warnings)
                 {
                     warnings.Add(ex.Message);
                 }
+            }
+
+            foreach (string faction in new[] { "Human", "Orc", "Undead", "NightElf", "Neutral", "Campaign", "Common" })
+            {
+                token.ThrowIfCancellationRequested();
+                try
+                {
+                    if (reader.Read($"Units/{faction}UnitStrings.txt", false) is not { } data) continue;
+                    using var lines = new StreamReader(new MemoryStream(data));
+                    string id = "";
+                    while (lines.ReadLine() is { } line)
+                    {
+                        line = line.Trim();
+                        if (line.StartsWith('[')) id = line.Trim('[', ']');
+                        else if (id.Length == 4 && line.StartsWith("Name=", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string title = line[5..].Trim(' ', '"');
+                            if (title.Length is > 0 and <= 100 && !title.Contains('�') && !title.Any(char.IsControl))
+                                titles.TryAdd(id, title);
+                        }
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or InvalidDataException) { warnings.Add(ex.Message); }
             }
 
             // A Classic archive may omit names from its internal listfile.
@@ -144,8 +199,11 @@ public sealed record GameCatalog(GameModel[] Models, string[] Warnings)
                 warnings.Add(ex.Message);
             }
         }
+        ApplyTitles(0);
+        int classicCount = models.Count;
         codes.Clear();
         if (folders.Reforged is string reforged) TryIndex(reforged, null);
+        ApplyTitles(classicCount);
         return new(models.OrderByDescending(m => m.IsUnit).ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(m => m.Edition).ToArray(), warnings.ToArray());
     }
