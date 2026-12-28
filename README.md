@@ -3,9 +3,9 @@
 **[Open the interactive demo](https://yd359team.github.io/MdlVisZF/)** · [Development branch](https://github.com/YD359Team/MdlVisZF/tree/DEV_0.1.0) · [Preview downloads](https://github.com/YD359Team/MdlVisZF/actions/workflows/ci.yml)
 
 MdlVisZF is an independent Warcraft III model editor in development using C#, .NET 10 and ZeppelinForms 0.22.
-The current preview inspects binary MDX files and displays textured, solid or wireframe geometry. You can move a geoset, undo or redo the move, and export a separate MDX geometry copy.
+The current preview inspects binary MDX files and displays textured, solid or wireframe geometry. You can move a geoset, edit its vertices, undo or redo changes, and export a separate MDX geometry copy.
 
-Try **New cube → Bones → Play** to explore a generated Classic model. Select **Stand Spin** in the left **Animations** list to switch without interrupting playback. Drag the timeline to inspect a pose. Gold marks show transform keys. Use **Clips** to hide or restore the list. **Rest** clears the preview pose. Export a copy and reopen it with **Open MDX**. Animation and skeleton data are currently read-only. See the [roadmap](https://github.com/YD359Team/MdlVisZF/blob/DEV_0.1.0/docs/roadmap.md).
+Try **New cube → Bones → Play** to explore a generated Classic model. Select **Stand Spin** in the left **Animations** list to switch without interrupting playback. Double-click an animation row to play from the beginning. Drag the timeline to inspect a pose. Gold marks show transform keys. Use **Clips** to hide or restore the list. **Rest** clears the preview pose. Export a copy and reopen it with **Open MDX**. Animation and skeleton data are currently read-only. See the [roadmap](https://github.com/YD359Team/MdlVisZF/blob/DEV_0.1.0/docs/roadmap.md).
 
 The grid uses model Z = 0. Cycle **Grid** to place it at the lowest original vertex or hide it.
 
@@ -25,7 +25,13 @@ Choose **Categories** in Models to browse archive folders by race and unit, or *
 
 [Preparing packs from MPQ or CASC and hosting a preloaded browser build](https://github.com/YD359Team/MdlVisZF/blob/DEV_0.1.0/docs/packs.md) · [Download the optional .NET importer](https://github.com/YD359Team/MdlVisZF/actions/workflows/archives.yml)
 
-**Experimental export** changes vertex positions only. Bounds, skeletons, animation, collisions and other detail levels stay unchanged. Editing is limited to 64 MiB per file. Export before closing or refreshing the page.
+### Edit vertices
+
+Choose **New cube → Vertices**. Click a corner, Shift-click another, or drag a box through the mesh. Use **All** (A), **Copy** (Ctrl+C), then **Paste** (Ctrl+V). The duplicate starts selected at its original position. Enter 40 for X in Properties and choose **Move**. **Object** returns to whole-mesh selection.
+
+**Delete** removes vertices and touching triangles. **Cut** (Ctrl+X) copies before deleting. Only fully selected triangles go to the clipboard. Paste stays within the source geoset. Use **Undo** to restore boundary triangles. Keyboard shortcuts work in the viewport.
+
+**Experimental export** remaps the affected triangles and vertex attributes. Normals and tangents are preserved without recalculation. Bounds, skeletons, animation, collisions and other detail levels stay unchanged. Editing is limited to 64 MiB per file. Export before closing or refreshing the page.
 
 Files stay in your browser. The web version does not load external DLLs.
 
