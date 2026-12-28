@@ -13,6 +13,8 @@ For a local MDX, select a geoset and choose **Load texture…** to preview a pal
 
 On desktop, open **Game files** beside Outliner. Pick a Classic folder with War3.mpq, a Reforged installation root, or both. The editor remembers your choices locally and looks up textures in the background. **Clear** forgets a folder. [Folder setup and search order](https://github.com/YD359Team/MdlVisZF/blob/DEV_0.1.0/docs/packs.md#desktop-installation-folders)
 
+Choosing a game folder opens **Models**. Return via **Game files → Browse game models**. Search by filename, path or unit rawcode (try `hfoo`), toggle **Units only**, and double-click a result to open it. Classic, Reforged SD and HD are listed separately. The catalog depends on locally available archive names and unit metadata. [Catalog details](https://github.com/YD359Team/MdlVisZF/blob/DEV_0.1.0/docs/packs.md#browsing-game-models)
+
 **Textures ZIP…** attaches a local texture library for this session. It checks game-relative paths automatically when you open a model. **Detach** removes the pack. No installed game is required. The demo contains only synthetic artwork.
 
 [Preparing packs from MPQ or CASC and hosting a preloaded browser build](https://github.com/YD359Team/MdlVisZF/blob/DEV_0.1.0/docs/packs.md) · [Download the optional .NET importer](https://github.com/YD359Team/MdlVisZF/actions/workflows/archives.yml)
