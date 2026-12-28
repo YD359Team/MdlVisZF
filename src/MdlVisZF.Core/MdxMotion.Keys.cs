@@ -15,7 +15,7 @@ public sealed partial class MdxMotion
 
     private Track? LocalTrack(int bone, PoseChannel channel)
     {
-        if (!_tracks.TryGetValue(bone, out var tracks) || !Nodes.Any(n => n.Id == bone && !n.Helper))
+        if (!_tracks.TryGetValue(bone, out var tracks) || !_boneIds.Contains(bone))
             throw new InvalidOperationException("Select a bone.");
         var tag = TagOf(channel);
         var matches = tracks.Where(t => t.Tag == tag).ToArray();

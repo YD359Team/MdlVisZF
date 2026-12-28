@@ -55,11 +55,18 @@ public sealed partial class ModelDocument
         foreach (var chunk in _index.Chunks)
         {
             if (chunk.Size == 0) continue;
-            bool unsupported = chunk.Tag is "ATCH" or "EVTS" or "PREM" or "PRE2" or "CORN" or "RIBB" or "LITE" or "CAMS" or "CLID" or "TXAN" or "FAFX";
-            if (chunk.Tag is "MTLS" or "GEOA")
+            // Non-skeletal blocks can contain static objects as well as local
+            // animation. Conservatively protect track signatures inside those blocks.
+            if (chunk.Tag is not ("MTLS" or "GEOA" or "ATCH" or "EVTS" or "PREM" or "PRE2" or
+                "CORN" or "RIBB" or "LITE" or "CAMS" or "CLID" or "TXAN")) continue;
+            var data = _source.AsSpan((int)chunk.DataOffset,(int)chunk.Size);
+            bool unsupported = false;
+            for (int i = 0; i <= data.Length-4; i++)
             {
-                var data = _source.AsSpan((int)chunk.DataOffset,(int)chunk.Size);
-                unsupported = data.IndexOf("KM"u8) >= 0 || data.IndexOf("KGA"u8) >= 0;
+                if (data[i] != 'K' || !char.IsAsciiLetterUpper((char)data[i+1]) ||
+                    !char.IsAsciiLetterUpper((char)data[i+2]) || !char.IsAsciiLetterUpper((char)data[i+3])) continue;
+                unsupported = true;
+                break;
             }
             if (unsupported) throw new InvalidOperationException($"Timing edits unavailable for {chunk.Tag}. Rename and loop are available.");
         }

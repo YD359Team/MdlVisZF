@@ -57,6 +57,7 @@ public sealed partial class MdxMotion
 
     private readonly List<uint> _durations = [];
     private readonly List<MotionClip> _clips = [];
+    private readonly HashSet<int> _boneIds = [];
     private readonly List<RigNode> _nodes = [];
     private readonly Dictionary<int, List<Track>> _tracks = [];
     public IReadOnlyList<MotionClip> Clips => _clips;
@@ -212,6 +213,7 @@ public sealed partial class MdxMotion
                 int level = depth.GetValueOrDefault(part.Parent) + 1;
                 if (level > 256) throw new InvalidDataException("Skeleton hierarchy exceeds 256 levels.");
                 depth.Add(part.Id, level);
+                if (!part.Helper) motion._boneIds.Add(part.Id);
                 motion._nodes.Add(part with { Pivot = part.Id < pivots.Count ? pivots[part.Id] : default });
                 done.Add(part.Id);
             }

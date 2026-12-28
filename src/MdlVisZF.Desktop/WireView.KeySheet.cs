@@ -12,11 +12,12 @@ namespace MdlVisZF.Desktop;
 internal sealed partial class WireView
 {
     private readonly KeySheet _sheet = new() { Docking = Dock.Bottom, Height = 66, IsVisible = false };
-    public Action<PoseChannel,int,int>? Retime { get; set; }
+    public Action<SelectedKey[],int?,int>? Retime { get; set; }
 
     private void BindSheet()
     {
         _sheet.Cancel();
+        _sheet.Selected.Clear();
         bool visible = _poseTarget != null && Motion?.Clips.Count > 0;
         _sheet.IsVisible = visible;
         _timeline.Margin = new(visible ? 72 : 8, 0, 8, 0);
@@ -36,7 +37,8 @@ internal sealed partial class WireView
         public int[]?[] Rows { get; } = [null, null, null];
         public long Duration { get; set; }
         public Action<Operation,int>? SelectKey;
-        public Action<PoseChannel,int,int>? MoveKey;
+        public HashSet<SelectedKey> Selected { get; } = [];
+        public Action<SelectedKey[],int?,int>? MoveKey;
         private int _row, _source, _destination;
         private long _position;
         private float? _press;
@@ -76,10 +78,11 @@ internal sealed partial class WireView
                 float last = -3;
                 foreach (int key in keys)
                 {
-                    float x = X(key);
-                    if (x-last < 3) continue;
-                    Diamond(g,x,y,key == _position ? new Color(255,201,97) : tint);
-                    last = x;
+                    bool marked = Selected.Contains(new((PoseChannel)i,key));
+                    float x = X(marked && _press != null ? key+(long)_destination-_source : key);
+                    if (!marked && x-last < 3) continue;
+                    Diamond(g,x,y,marked ? new Color(255,157,83) : key == _position ? new Color(255,201,97) : tint);
+                    if (!marked) last = x;
                 }
                 if (active && _press != null)
                 {
@@ -117,7 +120,14 @@ internal sealed partial class WireView
             if (i > 0 && (i == keys.Length || Math.Abs(X(keys[i-1])-x) < Math.Abs(X(keys[i])-x))) i--;
             bool hit = i < keys.Length && Math.Abs(X(keys[i])-x) <= 7;
             SelectKey?.Invoke((Operation)row, hit ? keys[i] : x < Start-7 ? (int)Math.Max(0,_position) : at);
-            if (!hit) return;
+            if (!hit) { Selected.Clear(); InvalidateVisual(); return; }
+            var key = new SelectedKey((PoseChannel)row,keys[i]);
+            if (e.Modifiers.HasFlag(KeyModifiers.Shift))
+            {
+                if (!Selected.Add(key)) { Selected.Remove(key); Focus(); InvalidateVisual(); return; }
+            }
+            else if (!Selected.Contains(key)) { Selected.Clear(); Selected.Add(key); }
+            InvalidateVisual();
             Focus();
             _press = e.Location.X;
             _destination = _source = keys[i];
@@ -138,7 +148,7 @@ internal sealed partial class WireView
             if (_press == null || e.Button != MouseButton.Left) return;
             Drag(e.Location.X);
             Cancel();
-            if (_destination != _source) MoveKey?.Invoke((PoseChannel)_row, _source, _destination);
+            if (_destination != _source) MoveKey?.Invoke([.. Selected], _destination-_source, _destination);
         }
 
         public void Cancel()
@@ -153,7 +163,16 @@ internal sealed partial class WireView
         protected override void OnPointerCanceled(PointerCancelEventArgs e) => Cancel();
         protected override void OnKeyDown(KeyEventArgs e)
         {
-            if (e.Key == Key.Escape) { Cancel(); e.Handled = true; }
+            if (e.Key == Key.Escape)
+            {
+                if (_press == null) Selected.Clear();
+                Cancel(); InvalidateVisual(); e.Handled = true;
+            }
+            else if (e.Key == Key.Delete && Selected.Count > 0 && _press == null)
+            {
+                MoveKey?.Invoke([.. Selected],null,(int)_position);
+                e.Handled = true;
+            }
             else base.OnKeyDown(e);
         }
     }

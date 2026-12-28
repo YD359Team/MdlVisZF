@@ -17,13 +17,13 @@ on real installations before promising complete coverage.
 Current builds read BONE and HELP parents, pivots, sequences, global durations
 and translation, rotation and scale tracks. Preview uses Classic groups up to
 32 influences or four HD weights. The skeleton overlay and motion controls
-work in the editor and desktop asset preview. Motion data is read-only.
+work in the editor and desktop asset preview. Asset preview remains read-only.
 Missing node types, inheritance flags, billboard behavior, animated visibility,
 material tracks, effects and exact in-game spline behavior require more work.
 Compare against reference captures before relying on animation fidelity.
 
 The clip list and draggable timeline show local transform keys. The editor supports bone picking, direct weight display and rigid binding. Pose offers previous/next key per channel. Next add loop ranges. Keep rest pose, posed preview and saved data separate.
-Allow key editing only after undo and byte preservation tests cover tracks.
+Keep byte preservation tests for every supported track edit.
 
 ## 3. Create and change geometry
 
@@ -40,7 +40,7 @@ reader and in game. Preserve unknown chunks and warn before lossy changes.
 ## 4. Author rigs and animation
 
 The editor supports bone creation, pivot edits, safe reparenting and normalized
-weights on selected vertices. Local step and linear keys support insertion, replacement, deletion and retiming. Pose gizmos and a single-bone dope sheet support direct edits. Next add multibone selection, clip creation, curves,
+weights on selected vertices. Local step and linear keys support insertion, replacement, deletion and retiming. Pose gizmos and a single-bone dope sheet support direct edits. Clip management, multi-key edits and named transfer of poses and local bone clips are available. Next add multibone selection, explicit mapping, curves,
 bind matrix authoring and brush painting. Provide a Warcraft-specific export
 report for missing textures, unsupported tracks, invalid weights and bounds.
 

@@ -593,6 +593,21 @@ try {
     const posePaste = await transform();
     if (posePaste.readInt32LE(added+108)!==80 || !posePaste.includes("KGSC"))
         throw new Error("Missing pasted pose");
+    const poseX = poseRail.x + 7 + (poseRail.width-14)*80/1600;
+    await page.mouse.click(poseX,keyY);
+    await page.keyboard.down("Shift");
+    await page.mouse.move(poseX,keyY+22);
+    await page.mouse.down();
+    await page.mouse.move(poseX+(poseRail.width-14)/4,keyY+22,{steps:5});
+    await page.mouse.up();
+    await page.keyboard.up("Shift");
+    const movedGroup = await transform();
+    const movedAt = tag => movedGroup.readInt32LE(movedGroup.indexOf(tag,added)+16);
+    if (Math.abs(movedAt("KGTR")-480)>4 || movedAt("KGTR")!==movedAt("KGRT") || movedAt("KGSC")!==80)
+        throw new Error("Multi-key drag affected wrong rows " + ["KGTR","KGRT","KGSC"].map(movedAt));
+    await click(/^Undo$/);
+    if (!(await transform()).equals(posePaste)) throw new Error("Group drag not atomic");
+    console.log("Verified grouped key drag and undo");
     await click(/^Undo$/);
     if (!(await transform()).equals(unkeyed)) throw new Error("Pose paste not atomic");
     await click(/^Undo$/);

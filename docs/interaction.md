@@ -333,3 +333,23 @@ Turn Auto Key on and drag Z, undo once. Check that the selected bone stays
 active. On the three timing rows, drag a diamond, undo, and try a collision.
 Right-click or Escape during the drag cancels the retime. Empty space selects
 a time without inserting a key. Test native pointer capture manually.
+
+### Clip editing and transfer
+
+Use Clip… to expose name, length and loop settings for the current animation
+in Properties. Creating a clip also works on an empty document. A duplicate
+starts in a free interval so existing keys never shift just to make space.
+Duration uses integer milliseconds. Reject collisions after rounding.
+Clip deletion is reversible in one step. Sequence bounds are copied by source
+index, with overall bounds as a fallback. Motion bounds are not recomputed.
+
+Test Stand on the animated cube. Duplicate with 800 ms and inspect the peak
+at 400 ms. Rename and change playback to Once. Undo each step. Shift-click
+several diamonds on one bone, move them and test a collision. Delete the
+selection with the timing rows focused, then undo once.
+
+Share immutable snapshots between scenes so source changes do not affect a
+pending paste. Copy a pose from Stand at 800 ms to a new animation in B.
+Check the destination count, then undo and compare the file bytes. Repeat
+with Copy clip and a different numeric ID for Root. Confirm the result on
+real game models manually before using it in a map.

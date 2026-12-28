@@ -23,6 +23,15 @@ internal static class ClipChecks
         Reject(() => doc.EditClip(0,"Stand",2000,true));
         Reject(() => doc.EditClip(copy,"A",1,true));
         Reject(() => doc.AddClip("Stand",800));
+        SelectedKey[] group = [new(PoseChannel.Move,0),new(PoseChannel.Move,200)];
+        Reject(() => doc.ShiftKeys(0,copy,group,200));
+        Reject(() => doc.ShiftKeys(0,copy,group,-1));
+        doc.ShiftKeys(0,copy,group,50);
+        if (!doc.Motion.KeyTimes(copy).SequenceEqual(new[]{50,250,400})) throw new Exception("Group shift failed.");
+        doc.Undo();
+        doc.DeleteKeys(0,copy,group);
+        if (!doc.Motion.KeyTimes(copy).SequenceEqual(new[]{400})) throw new Exception("Group delete failed.");
+        doc.Undo();
         var pose = doc.Motion.CopyPose(0,0,800);
         doc.PastePose(0,copy,100,pose);
         if (doc.Motion.Pose(copy,100)[0].M43 != 8) throw new Exception("Paste failed.");
@@ -53,6 +62,17 @@ internal static class ClipChecks
             throw new Exception("Rig pose transfer failed.");
         empty.Undo();
         if (!empty.ExportGeometry().SequenceEqual(snapshot)) throw new Exception("Pose transfer undo failed.");
+        var differentIds = new ModelDocument(new MemoryStream(StarterModel.Empty()));
+        differentIds.EditBone(0,"Unrelated",-1,default);
+        int named = differentIds.AddBone("Root",default);
+        differentIds.ImportBoneClip(sample.Motion,0,"Imported");
+        var mapped = differentIds.Motion.Pose(0,800);
+        if (mapped[0].M43 != 0 || mapped[named].M43 != 8) throw new Exception("Mapped by foreign ID.");
+        var protectedDoc = new ModelDocument(new MemoryStream([..source,.. "EVTS"u8,4,0,0,0,.. "KEVT"u8]));
+        protectedDoc.EditClip(0,"Idle",1600,false);
+        try { protectedDoc.DeleteClip(0); throw new Exception("Unsafe deletion."); }
+        catch (InvalidOperationException) { }
+        if (protectedDoc.Motion.Clips[0].Name != "Idle") throw new Exception("Metadata edit failed.");
         Console.WriteLine("Clip creation, duplication, retiming, removal, pose paste and history passed.");
     }
 }

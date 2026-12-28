@@ -78,7 +78,7 @@ internal sealed partial class WireView
             JumpTo(ms);
             ChooseOperation(operation);
         };
-        _sheet.MoveKey = (channel, from, to) => Retime?.Invoke(channel, from, to);
+        _sheet.MoveKey = (keys, delta, to) => Retime?.Invoke(keys, delta, to);
         return new DockPanel { Children = { MotionControls(), _sheet, _timeline, _clipPanel, this } };
     }
 

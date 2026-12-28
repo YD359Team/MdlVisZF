@@ -181,6 +181,30 @@ influences share the balance proportionally, up to four bones per vertex.
 Zero removes an influence only when another remains. Undo restores the previous
 weights. Brush painting is planned.
 
+### Create and transfer animation clips
+
+Open **Clip…** above the viewport or select an animation in the Outliner.
+For a first animation on a new model, enter a name and a duration in
+milliseconds and choose **New clip**. Toggle Loop or Once. Apply changes the
+selected clip. Duplicate uses the displayed settings, copying local bone and
+helper keys and scaling their times to the new duration. Delete clip removes
+its local keys. Undo restores the whole operation.
+
+In Split View, use **Copy clip** in A and **Clip… → Paste clip** in B. This
+creates a new animation from matching local bone tracks. To transfer a single
+frame, enter **Pose** on a bone, pause and use **Copy pose**. Choose a clip
+and time in either pane and use **Paste pose**. This keys all three local
+channels on each matching bone in one undo step. Commit a preview before
+copying. The two clipboards are independent.
+
+Matching uses names unique in each skeleton, ignoring case. Unmatched and
+ambiguous names are skipped. Check playback on the destination rig because
+different pivots, parents or proportions can change the result. Transfer
+excludes helpers, effects, material animation and global tracks. Incompatible
+target tracks, timing collisions and overlaps are rejected. A conservative
+signature check blocks structural timing edits when non-skeletal animation
+may be present. Renaming and looping remain separate from timing edits.
+
 ### Animate a bone
 
 Open **More → Animated cube sample**, select **Root** in Skeleton and click
@@ -207,7 +231,10 @@ Numeric fields in Properties still require Set key.
 The three rows beneath the time ruler show keys for the selected bone.
 Click a diamond to visit its channel and time, or drag it to retime it.
 Use the numeric Move key field for millisecond precision. Occupied destinations
-are protected. Each move can be undone separately.
+are protected. Shift-click diamonds to toggle a group across the three rows of one bone.
+Drag a selected key to move the group, or press Delete with the rows focused.
+One Undo restores the group. No partial move is made if a destination is
+occupied or outside the clip.
 
 Existing step and linear tracks retain interpolation. New tracks are linear.
 Global sequences, splines, overlapping clips and ambiguous tracks are protected
