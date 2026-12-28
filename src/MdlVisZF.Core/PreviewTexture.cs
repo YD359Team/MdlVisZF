@@ -81,14 +81,14 @@ public sealed class PreviewTexture
         int stride = format == 1 ? 8 : 16;
         int pos = dx10 ? 148 : 128;
         int mipCount = Math.Clamp(Int(28), 1, 13);
-        int size;
+        int mipBytes;
         for (int level = 0; ; level++)
         {
-            size = ((w + 3) / 4) * ((h + 3) / 4) * stride;
-            if (size > bytes.Length - pos) throw new InvalidDataException("Truncated DDS mip.");
+            mipBytes = ((w + 3) / 4) * ((h + 3) / 4) * stride;
+            if (mipBytes > bytes.Length - pos) throw new InvalidDataException("Truncated DDS mip.");
             if (w*h <= 4194304 && 4L*w*h <= maxDecodedBytes) break;
             if (level+1 >= mipCount) throw new InvalidDataException("No DDS mip fits the preview budget.");
-            pos += size;
+            pos += mipBytes;
             w = Math.Max(1, w / 2);
             h = Math.Max(1, h / 2);
         }
@@ -99,7 +99,7 @@ public sealed class PreviewTexture
             {
                 var decoder = new BCnEncoder.Decoder.BcDecoder();
                 decoder.Options.IsParallel = false;
-                using var input = new MemoryStream(bytes, pos, size, false);
+                using var input = new MemoryStream(bytes, pos, mipBytes, false);
                 var rgba = decoder.DecodeRaw(input, w, h, BCnEncoder.Shared.CompressionFormat.Bc7);
                 for (int i = 0; i < w*h; i++) image.Put(i, rgba[i].r, rgba[i].g, rgba[i].b, rgba[i].a);
                 return image;
