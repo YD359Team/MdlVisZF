@@ -61,6 +61,11 @@ print("Verified TVFS names and HD preference with simulated CASC responses.")
 modern = bytearray(model[:pos])
 assert modern[4:8] == b"VERS"
 modern[12:16] = (1200).to_bytes(4, "little")
+# Simulate the two source art paths from the GolemStatue portrait report.
+start = 0
+for name in [rb"Units\Creeps\GolemStatue\GolemStatue_Diffuse.tif", rb"Textures\Portrait_BG_Diffuse.tif"]:
+    start = modern.index(b"TEXS", start) + 8
+    modern[start:start+264] = bytes(4) + name.ljust(260, b"\0")
 Path("modern.mdx").write_bytes(modern)
 dds = bytearray(156)
 dds[:4] = b"DDS "

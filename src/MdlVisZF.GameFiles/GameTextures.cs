@@ -3,7 +3,7 @@ using MdlVisZF.Pack;
 
 namespace MdlVisZF.GameFiles;
 
-public sealed record GameImage(PreviewTexture Image, string Source);
+public sealed record GameImage(PreviewTexture Image, string Source, string Path);
 public sealed record GameResult(Dictionary<int, GameImage> Images, int Requested, List<string> Warnings);
 
 public static class GameTextures
@@ -101,7 +101,7 @@ public static class GameTextures
                         cache[key] = image;
                     }
                     if (image == null) continue;
-                    result.Images.Add(id, new(image, label));
+                    result.Images.Add(id, new(image, label, key));
                     pending.Remove(id);
                     break;
                 }
@@ -119,6 +119,8 @@ public static class GameTextures
                     ? new MemoryStream(bytes, false) : null;
                 if (casc && hd) Search("CASC HD", key => Read(key, true));
                 Search(label, key => Read(key, false));
+                if (casc && !hd && preferReforged && pending.Count > 0)
+                    Search("CASC HD fallback", key => Read(key, true));
             }
             catch (Exception e) when (e is IOException or DllNotFoundException or EntryPointNotFoundException
                 or BadImageFormatException or UnauthorizedAccessException)

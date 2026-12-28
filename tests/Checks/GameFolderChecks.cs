@@ -93,12 +93,14 @@ internal static class GameFolderChecks
                     var materials = ModelAssets.Read(fileStream, index);
                     var mesh = MdxGeometry.Read(fileStream, index)[0];
                     var result = GameTextures.Resolve(new(null, storage), materials, high, existing, preferReforged: true);
-                    if (index.Version != 1200 || mesh.Indices.Length == 0 || mesh.UV.IsEmpty ||
+                    if (result.Requested != 2 || result.Images.Count != 2 ||
+                        result.Images.Values.Any(m => m.Source != (high ? "CASC HD" : "CASC")) ||
+                        index.Version != 1200 || mesh.Indices.Length == 0 || mesh.UV.IsEmpty ||
                         !result.Images.TryGetValue(materials.PreviewTextureId(mesh.MaterialId), out var map) ||
                         map.Source != (high ? "CASC HD" : "CASC") || map.Image.Width != (high ? 4 : 64))
                         throw new Exception("CASC preview failed: " + string.Join(", ", result.Warnings));
                 }
-                Console.WriteLine("Verified synthetic Abomination path, MDX 1200 geometry, SD BLP and HD DX10 DDS.");
+                Console.WriteLine("Verified synthetic MDX 1200 with both GolemStatue TIF references, 2/2 SD BLP and 2/2 HD DX10 DDS.");
                 Console.WriteLine("Verified simulated CASC enumeration, UnitSkin links and exact SD/HD selection.");
             }
             Console.WriteLine("Game folder settings, priority and cancellation passed.");

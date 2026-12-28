@@ -36,6 +36,10 @@ bool CascOpenFile(void *root, const char *name, uint32_t locale, uint32_t flags,
     if (root != &storage || locale || flags) return false;
     if (!strcmp(name, "war3.w3mod:_hd.w3mod:Textures\\Crystal.dds")) *out = &hd;
     else if (!strcmp(name, "war3.w3mod:Textures\\Crystal.blp")) *out = &sd;
+    else if (!strcmp(name, "war3.w3mod:_hd.w3mod:Units\\Creeps\\GolemStatue\\GolemStatue_Diffuse.dds") ||
+             !strcmp(name, "war3.w3mod:_hd.w3mod:Textures\\Portrait_BG_Diffuse.dds")) *out = &hd;
+    else if (!strcmp(name, "war3.w3mod:Units\\Creeps\\GolemStatue\\GolemStatue_Diffuse.blp") ||
+             !strcmp(name, "war3.w3mod:Textures\\Portrait_BG_Diffuse.blp")) *out = &sd;
     else if (!strcmp(name, names[0])) *out = &sdModel;
     else if (!strcmp(name, names[1])) *out = &hdModel;
     else if (!strcmp(name, "war3.w3mod:Units\\UnitSkin.txt")) *out = &skin;

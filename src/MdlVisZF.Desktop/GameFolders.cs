@@ -130,10 +130,12 @@ internal sealed partial class InspectorForm
             foreach (var (id, match) in result.Images)
             {
                 _images[id] = match.Image;
-                _gameSource[id] = match.Source;
+                _gameSource[id] = match.Source + " " + Path.GetExtension(match.Path);
             }
             _lookup.Text = $"Game files   {result.Images.Count} / {result.Requested} matched" +
-                string.Concat(result.Warnings.Select(w => "\n" + w));
+                string.Concat(result.Warnings.Select(w => "\n" + w)) +
+                string.Concat(result.Images.Take(6).Select(pair =>
+                    $"\nT{pair.Key} · {pair.Value.Source} · {Path.GetFileName(pair.Value.Path)}"));
             _view.Bind(assets, _images);
             if (_tree.SelectedNode?.Content is Entry entry) Inspect(entry);
         }

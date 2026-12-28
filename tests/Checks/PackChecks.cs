@@ -34,6 +34,22 @@ internal static class PackChecks
         var assets = ModelAssets.Read(model, MdxIndex.Read(model));
         GameFolderChecks.Run(assets, Blp);
         var images = new Dictionary<int, PreviewTexture>();
+        foreach (var name in new[] { @"Units\Creeps\GolemStatue\GolemStatue_Diffuse.tif", "Textures/Portrait_BG_Diffuse.TIFF" })
+        {
+            string stem = name.Replace('\\','/')[..name.LastIndexOf('.')];
+            if (!TexturePack.Candidates(name).SequenceEqual(new[] { stem + ".dds", stem + ".blp" }))
+                throw new Exception("TIF alias failed.");
+        }
+        if (TexturePack.Candidates("../escape.tif").Any() || TexturePack.Candidates(@"C:\bad.tif").Any())
+            throw new Exception("Unsafe TIF reference.");
+        var alias = fixture.ToArray();
+        int pathStart = alias.AsSpan().IndexOf("Textures\\Crystal.blp"u8);
+        "Textures\\Crystal.tif"u8.CopyTo(alias.AsSpan(pathStart));
+        using var viaTif = new MemoryStream(alias);
+        var refAssets = ModelAssets.Read(viaTif, MdxIndex.Read(viaTif));
+        if (Pack("Textures/Crystal.dds").Apply(refAssets, new()) != (1,1,0) ||
+            Pack("Textures/Crystal.blp").Apply(refAssets, new()) != (1,1,0))
+            throw new Exception("TIF pack alias failed.");
         var pack = Pack("textures/CRYSTAL.blp");
         if (pack.Apply(assets, images) != (1,1,0) || pack.Apply(assets, images) != (0,0,0))
             throw new Exception("Pack resolution or manual precedence failed.");

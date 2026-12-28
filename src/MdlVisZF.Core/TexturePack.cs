@@ -19,8 +19,14 @@ public sealed class TexturePack
 
     public static IEnumerable<string> Candidates(string path)
     {
-        if (path.EndsWith(".tga", StringComparison.OrdinalIgnoreCase)) path = path[..^4] + ".blp";
-        else if (Path.GetExtension(path).Length == 0 && path.Length > 0) path += ".blp";
+        // Reforged TEXS often stores the artist's source name. Resolve the
+        // compiled game texture without treating TIFF as a supported ZIP entry.
+        string extension = Path.GetExtension(path);
+        if (extension.Equals(".tif", StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".tiff", StringComparison.OrdinalIgnoreCase))
+            path = path[..^extension.Length] + ".dds";
+        else if (path.EndsWith(".tga", StringComparison.OrdinalIgnoreCase)) path = path[..^4] + ".blp";
+        else if (extension.Length == 0 && path.Length > 0 && !path.EndsWith('.')) path += ".blp";
         if (Key(path) is not string key) yield break;
         yield return key;
         yield return key[..^4] + (key.EndsWith(".blp", StringComparison.OrdinalIgnoreCase) ? ".dds" : ".blp");
@@ -62,6 +68,7 @@ public sealed class TexturePack
         {
             if (id < 0 || images.ContainsKey(id) || textures[id].ReplaceableId != 0) continue;
             requested++;
+            bool unreadable = false;
             foreach (string path in Candidates(textures[id].Path))
             {
                 if (!_files.TryGetValue(path, out var bytes)) continue;
@@ -80,10 +87,12 @@ public sealed class TexturePack
                 {
                     images.Add(id, image);
                     matched++;
+                    unreadable = false;
+                    break;
                 }
-                else failed++;
-                break;
+                unreadable = true;
             }
+            if (unreadable) failed++;
         }
         return (matched, requested, failed);
     }

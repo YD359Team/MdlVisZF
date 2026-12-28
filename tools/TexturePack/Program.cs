@@ -16,7 +16,7 @@ try
         var assets = ModelAssets.Read(model, MdxIndex.Read(model));
         if (assets.Warning != null) Console.Error.WriteLine(assets.Warning);
         foreach (var entry in assets.Textures)
-            if (entry.ReplaceableId == 0 && TexturePack.Key(entry.Path) is string key) paths.Add(key);
+            if (entry.ReplaceableId == 0 && TexturePack.Candidates(entry.Path).FirstOrDefault() is string key) paths.Add(key);
     }
     if (paths.Count is 0 or > 8192) throw new InvalidDataException("Expected 1 to 8192 texture paths.");
     using var archive = new Archive(args[0] != "mpq", args[1], args[2]);

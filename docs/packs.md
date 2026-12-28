@@ -85,3 +85,9 @@ The DDS preview accepts DX10 BC1/2/3 and BC7, with BC7 decoded by
 [BCnEncoder.Net](https://github.com/Nominom/BCnEncoder.NET). Large compressed
 textures can use a smaller stored mip within the existing preview budget.
 A TGA or extensionless texture reference can resolve to BLP or DDS by stem.
+
+Reforged model references ending in .tif or .tiff identify source artwork.
+The editor and importer try the same path with .dds and then .blp. This does
+not require a TIFF decoder. An SD asset opened from CASC searches SD first,
+then the HD mount for unresolved textures. Game files reports the matched
+filename and source. ZIP packs should contain the compiled DDS or BLP files.
