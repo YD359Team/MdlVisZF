@@ -136,7 +136,7 @@ internal sealed partial class SceneEditor
                     texture = PreviewTexture.Read(file);
                 }
                 if (model != _assets) return;
-                if (_images.Where(p => p.Key != id).Sum(p => (long)p.Value.Pixels.Length) +
+                if (_images.Where(p => p.Key != id).Select(p => p.Value).Distinct().Sum(t => (long)t.Pixels.Length) +
                     texture.Pixels.Length > 64 * 1024 * 1024)
                     throw new InvalidDataException("Texture preview budget exceeded (64 MiB).");
                 _strokes.RemoveAll(s=>s.Id==id);

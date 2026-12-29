@@ -193,7 +193,7 @@ internal sealed partial class SceneEditor
         if (_document!=null && _document.ImportedMaterials!=materials)
         {
             if (redo && _redoImages.TryGetValue(_document.ImportedMaterials,out var images) &&
-                _fixedImages.Values.Sum(t=>(long)t.Pixels.Length)+images.Sum(t=>(long)t.Image.Pixels.Length)>64*1024*1024)
+                _fixedImages.Values.Concat(images.Select(t=>t.Image)).Distinct().Sum(t=>(long)t.Pixels.Length)>64*1024*1024)
             {
                 _document.Undo();
                 _editStatus.Text="Cannot restore images · 64 MiB texture limit";
