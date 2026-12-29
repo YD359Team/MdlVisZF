@@ -29,6 +29,7 @@ internal sealed partial class SceneEditor
     private void RefreshEmitter(int index)
     {
         RebuildScene(-1);
+        RefreshParticleTextures();
         _showOutline?.Invoke();
         _showProperties?.Invoke();
         if ((uint)index >= _fxNodes.Count) return;
@@ -37,11 +38,18 @@ internal sealed partial class SceneEditor
         _tree.SelectedNode = node;
     }
 
+    private void RefreshParticleTextures()
+    {
+        if (_document == null || _assets == null) return;
+        _assets.SetParticleTextures(_document.Particles);
+        ApplyPack();
+    }
+
     private void ParticleProperties(int index)
     {
         var doc = _document!;
         var fx = doc.Particles[index];
-        _view.PreviewParticle(fx);
+        _view.PreviewParticle(index);
         var apply = new Button { Text = "Apply FX" };
         var play = new Button { Text = "Play FX" };
         bool running = false;
@@ -49,12 +57,12 @@ internal sealed partial class SceneEditor
         {
             running = !running;
             play.Text = running ? "Stop FX" : "Play FX";
-            _view.PreviewParticle(fx,running);
+            _view.PreviewParticle(index,running);
         };
         _properties.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4,
             Children = { apply, play } });
-        _properties.Children.Add(new Label { Text = fx.Animated ? "Base preview · tracks preserved" :
-            $"Path preview · parent {fx.Parent}" });
+        _properties.Children.Add(new Label { Text = fx.Animated ? "Play clip for animated fields" :
+            $"Emitter · parent {fx.Parent}" });
         TextBox Field(string title,float v)
         {
             var input = new TextBox { Text = v.ToString("R",CultureInfo.InvariantCulture), Width = 96 };
@@ -81,7 +89,8 @@ internal sealed partial class SceneEditor
                     Gravity=Read(gravity), Latitude=Read(angle), Variation=Read(variation),
                     Length=Read(length), Width=Read(width), Texture=int.Parse(texture.Text ?? "",CultureInfo.InvariantCulture) });
                 fx = doc.Particles[index];
-                _view.PreviewParticle(fx,running);
+                RefreshParticleTextures();
+                _view.PreviewParticle(index,running);
                 UpdateEditBar();
                 _editStatus.Text = "Emitter updated";
             }

@@ -33,6 +33,7 @@ internal sealed partial class WireView
     {
         _frameDirty = true;
         _materials.Clear();
+        BindParticles(assets,textures);
         _drawn.Clear();
         if (assets != null)
         {
@@ -83,7 +84,7 @@ internal sealed partial class WireView
             int budget = 16_000_000;
             bool gpu = false;
 #if ZF_WEBGL
-            if (_paint == null) gpu = DrawGpu(rotation,rect,scale,cx,cy,w,h,selection);
+            if (_paint == null && !HasParticles) gpu = DrawGpu(rotation,rect,scale,cx,cy,w,h,selection);
 #endif
             if (!gpu) foreach (var (mesh, points, _, indices) in _meshes)
             {
@@ -132,6 +133,7 @@ internal sealed partial class WireView
             if (selection != null && budget >= 0) Outline(pixels,selection,w,h);
             if (StudioEnabled && budget >= 0 && _grid != GridPlane.Off && _camera.Pitch < -.04f)
                 ContactShadow(rotation,scale,cx,cy,rect,w,h);
+            if (budget>=0) PaintParticles(rotation,scale,cx,cy,rect,w,h);
             _bitmap.UpdatePixels(pixels);
             _frame = frame;
             _frameDirty = false;

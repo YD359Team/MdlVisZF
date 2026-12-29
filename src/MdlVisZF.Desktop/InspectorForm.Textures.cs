@@ -12,7 +12,12 @@ internal sealed partial class SceneEditor
 
     private int TextureTarget(Entry? entry)
     {
-        if (_assets == null || entry == null || entry.Kind is Kind.Joint or Kind.Clip or Kind.Particle) return -1;
+        if (_assets == null || entry == null || entry.Kind is Kind.Joint or Kind.Clip) return -1;
+        if (entry.Kind == Kind.Particle && _document != null)
+        {
+            int texture = _document.Particles[entry.Id].Texture;
+            return (uint)texture<_assets.Textures.Count ? texture : -1;
+        }
         if (entry.Kind == Kind.Texture)
             return _assets.IsPreviewTexture(entry.Id) ? entry.Id : -1;
         uint material = entry.Kind == Kind.Mesh ? _meshes[entry.Id].MaterialId : (uint)entry.Id;

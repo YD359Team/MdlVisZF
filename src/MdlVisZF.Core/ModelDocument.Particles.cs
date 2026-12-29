@@ -25,28 +25,36 @@ public sealed partial class ModelDocument
 
     private void ReadParticles()
     {
-        if (!_index.Chunks.Any(c=>c.Tag=="PRE2")) return;
+        using var input = new MemoryStream(_source,false);
+        ParticleWarning = ReadEmitters(input,_index,_particles,_particleLocations,null);
+        _originalParticles.AddRange(_particles);
+    }
+
+    internal static string? ReadEmitters(Stream input,MdxIndex index,List<ParticleSource> items,
+        List<(int Chunk,int Relative)>? locations,List<ParticleStyle>? styles)
+    {
+        int budget = 250000;
+        if (!index.Chunks.Any(c=>c.Tag=="PRE2")) return null;
         try
         {
-            using var input = new MemoryStream(_source,false);
-            using var r = new BinaryReader(input);
+            using var r = new BinaryReader(input,Encoding.UTF8,true);
             var pivots = new List<Vector3>();
             Vector3 Point() => new(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
-            foreach (var c in _index.Chunks.Where(c=>c.Tag=="PIVT"))
+            foreach (var c in index.Chunks.Where(c=>c.Tag=="PIVT"))
             {
                 if (c.Size%12!=0 || c.Size/12 > 65536-pivots.Count) throw new InvalidDataException();
                 input.Position = c.DataOffset;
                 while (input.Position<c.DataOffset+c.Size) pivots.Add(Point());
             }
             int chunk = 0;
-            foreach (var c in _index.Chunks.Where(c=>c.Tag=="PRE2"))
+            foreach (var c in index.Chunks.Where(c=>c.Tag=="PRE2"))
             {
                 input.Position = c.DataOffset;
                 long end = c.DataOffset+c.Size;
                 while (input.Position<end)
                 {
                     long start = input.Position;
-                    if (end-start<271 || _particles.Count>=4096) throw new InvalidDataException();
+                    if (end-start<271 || items.Count>=4096) throw new InvalidDataException();
                     long limit = start+r.ReadUInt32();
                     long node = input.Position;
                     long data = node+r.ReadUInt32();
@@ -60,19 +68,21 @@ public sealed partial class ModelDocument
                     var item = new ParticleSource(name,id,parent,id<pivots.Count ? pivots[id] : default,texture,
                         r.ReadSingle(),r.ReadSingle(),r.ReadSingle(),r.ReadSingle(),r.ReadSingle(),r.ReadSingle(),
                         r.ReadSingle(),r.ReadSingle(),data+171<limit || data>node+96);
-                    _particleLocations.Add((chunk,(int)(data-c.DataOffset)));
-                    _particles.Add(item);
+                    locations?.Add((chunk,(int)(data-c.DataOffset)));
+                    items.Add(item);
+                    styles?.Add(ParticleStyle.Read(r,limit,ref budget));
                     input.Position = limit;
                 }
                 chunk++;
             }
-            _originalParticles.AddRange(_particles);
+            return null;
         }
         catch (InvalidDataException)
         {
-            _particles.Clear();
-            _particleLocations.Clear();
-            ParticleWarning = "Invalid PRE2 layout · preserved read-only";
+            items.Clear();
+            locations?.Clear();
+            styles?.Clear();
+            return "Invalid PRE2 layout · preserved read-only";
         }
     }
 

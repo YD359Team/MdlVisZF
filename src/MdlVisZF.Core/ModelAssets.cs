@@ -32,8 +32,16 @@ public sealed class ModelAssets
     public int MapId(uint material,int slot) =>
         slot == 0 ? PreviewTextureId(material) : _maps.GetValueOrDefault((material,slot),-1);
     public int PreviewSlot(TextureUse use) => _legacyHd.Contains(use.Material) ? use.Layer : use.Slot;
-    public IEnumerable<int> PreviewIds => _preview.Values.Concat(_maps.Values).Distinct();
-    public bool IsPreviewTexture(int texture) => _preview.ContainsValue(texture) || _maps.ContainsValue(texture);
+    private readonly List<ParticleSource> _emitters = [];
+    private readonly List<ParticleStyle> _styles = [];
+    private int[] _particleTextures = [];
+    public IReadOnlyList<ParticleSource> Emitters => _emitters.AsReadOnly();
+    public ParticleStyle Style(int i) => (uint)i<_styles.Count ? _styles[i] : ParticleStyle.Sparks;
+    public void SetParticleTextures(IReadOnlyList<ParticleSource> emitters) =>
+        _particleTextures = emitters.Select(p=>p.Texture).Where(t=>(uint)t<_textures.Count).Distinct().ToArray();
+
+    public IEnumerable<int> PreviewIds => _preview.Values.Concat(_maps.Values).Concat(_particleTextures).Distinct();
+    public bool IsPreviewTexture(int texture) => _preview.ContainsValue(texture) || _maps.ContainsValue(texture) || _particleTextures.Contains(texture);
 
     public int MaterialCount { get; private set; }
     public string? Warning { get; private set; }
@@ -58,6 +66,8 @@ public sealed class ModelAssets
                     result._textures.Add(new(id, path, reader.ReadUInt32()));
                 }
             }
+            result.Warning = ModelDocument.ReadEmitters(file,index,result._emitters,null,result._styles);
+            result.SetParticleTextures(result._emitters);
             if (!index.SupportsMeshLayout)
                 throw new InvalidDataException("Unknown material layout.");
             foreach (var chunk in index.Chunks.Where(c => c.Tag == "MTLS"))

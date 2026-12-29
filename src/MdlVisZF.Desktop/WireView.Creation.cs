@@ -30,7 +30,7 @@ internal sealed partial class WireView
 
     private void DrawEmpty(Graphics g)
     {
-        if (!EmptyDocument || _meshes.Count > 0 || (_overlay && Motion?.Nodes.Count > 0)) return;
+        if (HasParticles || !EmptyDocument || _meshes.Count > 0 || (_overlay && Motion?.Nodes.Count > 0)) return;
         float y = LocalBounds.Height/2;
         g.FillRectangle(new Rectangle(0,y-24,LocalBounds.Width,48),new Color(230,23,27,34));
         g.DrawText("Add a mesh   ·   Shift + A   or   right-click",

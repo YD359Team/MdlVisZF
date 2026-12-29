@@ -66,12 +66,12 @@ internal sealed partial class WireView : InteractiveControl
             _depth = [];
             _mask = [];
         }
-        _edits = null;
+        _edits = edits;
         (_x, _y, _z, _radius, _baseZ) = (0, 0, 0, 1, 0);
         _frameDirty = true;
         if (reset) ResetCamera();
         else InvalidateVisual();
-        if (meshes.Length == 0) return;
+        if (meshes.Length == 0) { BindParticles(_fxAssets,_fxImages); return; }
         Vector3 min = new(float.MaxValue), max = new(float.MinValue);
         foreach (var mesh in edits?.Original ?? document)
             foreach (var vertex in mesh.Positions.Span)
@@ -88,6 +88,7 @@ internal sealed partial class WireView : InteractiveControl
         if (radius == 0) radius = 1;
         _baseZ = min.Z;
         (_x, _y, _z, _radius, _edits) = (x, y, z, radius, edits);
+        BindParticles(_fxAssets,_fxImages);
         foreach (var mesh in meshes)
             _meshes.Add((mesh, new Vector3[mesh.Positions.Length], new Point[mesh.Positions.Length], mesh.Indices));
         ApplyPose();
@@ -156,7 +157,6 @@ internal sealed partial class WireView : InteractiveControl
             if (count > 0) g.DrawLines(lines[..count],color,width);
         }
         DrawBones(g, Project);
-        DrawParticles(g, Project);
         if (VertexMode && _selection != null && _paint == null)
             foreach (var m in _meshes)
                 if (ReferenceEquals(m.Mesh, _selection)) DrawVertices(g, m.Screen);

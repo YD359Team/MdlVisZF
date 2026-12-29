@@ -815,7 +815,61 @@ try {
     console.log("Verified pose preview, Auto Key rotation and scale");
     console.log("Verified pose key insertion, deletion and undo");
     if (errors.length || writes.length) throw new Error(JSON.stringify({errors, writes}));
-    console.log("Demo restored at " + url);
+    // Give the emitter an exclusive green DDS slot and a single visible frame.
+    await Promise.all([loaded(), page.reload({timeout:90000})]);
+    await page.waitForSelector("#status",{state:"detached",timeout:60000});
+    const fxTrack = Buffer.alloc(40);
+    fxTrack.write("KP2V");
+    fxTrack.writeUInt32LE(3,4);
+    fxTrack.writeInt32LE(-1,12);
+    fxTrack.writeUInt32LE(40,24);
+    fxTrack.writeFloatLE(1,28);
+    fxTrack.writeUInt32LE(80,32);
+    const green = Buffer.from(dds);
+    green.writeUInt16LE(0x07e0,128);
+    const slot = Buffer.alloc(276);
+    slot.write("TEXS"); slot.writeUInt32LE(268,4);
+    const header = Buffer.alloc(8);
+    header.write("ZFTX"); header.writeUInt32LE(green.length,4);
+    const fixture = Buffer.concat([particle,fxTrack,slot,header,dds,header,green]);
+    const record = particle.indexOf("PRE2")+8;
+    fixture.writeUInt32LE(311,record-4);
+    fixture.writeUInt32LE(311,record);
+    const pivot = fixture.indexOf("PIVT")+8+12*fixture.readInt32LE(record+88);
+    fixture.writeFloatLE(0,pivot); fixture.writeFloatLE(0,pivot+4); fixture.writeFloatLE(23,pivot+8);
+    fixture.writeInt32LE(-1,record+92);
+    const fields = record+100;
+    fixture.writeFloatLE(0,fields);
+    fixture.writeFloatLE(0,fields+12);
+    fixture.writeUInt32LE(0,fields+32);
+    fixture.writeUInt32LE(1,fields+155);
+    const [openFx] = await Promise.all([page.waitForEvent("filechooser",{timeout:15000}),click(/Open MDX/)]);
+    await Promise.all([oneMesh(),openFx.setFiles({name:"Emitter.mdx",mimeType:"application/octet-stream",buffer:fixture})]);
+    async function greenPixels() {
+        await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+        return page.evaluate(async data=>{
+            const bitmap = await createImageBitmap(await (await fetch("data:image/png;base64,"+data)).blob());
+            const ctx = new OffscreenCanvas(bitmap.width,bitmap.height).getContext("2d");
+            ctx.drawImage(bitmap,0,0);
+            const px=ctx.getImageData(0,0,bitmap.width,bitmap.height).data;
+            let n=0;
+            for(let i=0;i<px.length;i+=4) if(px[i]<40 && px[i+1]>170 && px[i+2]<40) n++;
+            return n;
+        },(await page.screenshot()).toString("base64"));
+    }
+    await click(/^\+40 ms$/);
+    const hidden = await greenPixels();
+    await click(/^\+40 ms$/);
+    const visible = await greenPixels();
+    await click(/^\+40 ms$/);
+    const gone = await greenPixels();
+    console.log("Particle visibility pixels",hidden,visible,gone);
+    if (visible<Math.max(hidden,gone)+100) throw new Error("Missing textured particle animation");
+    await click(/^Rest$/);
+    await click(/^\+40 ms$/);
+    await click(/^\+40 ms$/);
+    if (await greenPixels()!==visible) throw new Error("Unstable emitter scrub");
+    console.log("Verified textured PRE2 visibility and deterministic scrubbing");
     let trianglePass = false;
     page.on("console", event => {
         if (event.text().includes("MDX WebGL2 triangle pass active")) trianglePass = true;

@@ -323,8 +323,8 @@ reparsed before writing. Only synthetic files have been tested.
 
 Use **More → Add particle emitter** to attach sparks to the selected bone.
 Select an existing PRE2 under **Effects** to edit base parameters. **Play FX**
-shows approximate trajectories using dots. Animated fields and sprite rendering
-are pending. Creation needs a texture slot and an empty or absent BPOS table.
+isolates the base emitter. Play a clip to see textured PRE2 particles and animated
+parameters. Creation needs a texture slot and an empty or absent BPOS table.
 
 On a textured mesh use **UV → Paint** for RGB strokes with locked alpha.
 **Undo paint** affects the active texture. Export **PNG** separately for each

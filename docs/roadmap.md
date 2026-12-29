@@ -71,6 +71,6 @@ and validation on rigs with helper chains and Reforged bind poses.
 
 ## Unit effects and texture authoring
 
-- Next, sample visibility per animation and render PRE2 textured billboards with a shared clock for scrubbing. Add RIBB trails, then legacy PREM and Reforged CORN diagnostics.
+- Extend PRE2 head sprites with tails, local node transforms and bursts. Add RIBB trails, then legacy PREM and Reforged CORN diagnostics.
 - Transfer an effect between scenes with explicit parent bone, texture remapping, clip matching, conflict preview and a single undo step. Keep missing dependencies visible.
 - Pair UV paint with a surface brush using the frontmost triangle and perspective-correct UVs. Preview mirrored UV overlap, bridge seams and keep colour and mask layers separate. Support full-resolution sources before production texture export.
