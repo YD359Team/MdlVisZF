@@ -302,6 +302,8 @@ internal sealed partial class SceneEditor
             node.ExpandAncestors();
             _tree.SelectedNode = node;
         };
+        _logo = new PictureBox { Docking = Dock.Left, Size = new Size(28,28), AccessibleName = "MdlVisZF logo" };
+        _logo.SetImage(InspectorForm.EditorIcon.ToImage(64,64));
         var brand = _brand = new Label
         {
             Text = "MdlVisZF", TextColor = new(103, 226, 206), Docking = Dock.Left,
@@ -315,7 +317,7 @@ internal sealed partial class SceneEditor
         var header = _header = new DockPanel
         {
             Docking = Dock.Top, Padding = new(8, 6), Background = new(13,19,29),
-            Children = { brand, _splitButton, create, open, actions, _summary }
+            Children = { _logo, brand, _splitButton, create, open, actions, _summary }
         };
         var footer = new DockPanel
         {

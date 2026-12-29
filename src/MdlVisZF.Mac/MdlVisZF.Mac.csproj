@@ -14,6 +14,7 @@
     <TrimMode>copy</TrimMode>
   </PropertyGroup>
   <ItemGroup>
+    <BundleResource Include="../../assets/MdlVisZF.icns" LogicalName="MdlVisZF.icns" />
     <ProjectReference Include="../MdlVisZF.GameFiles/MdlVisZF.GameFiles.csproj" />
     <ProjectReference Include="../../.zf/src/ZeppelinForms.Apple/ZeppelinForms.Apple.csproj" />
   </ItemGroup>

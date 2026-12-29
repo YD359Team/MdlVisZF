@@ -9,6 +9,15 @@ namespace MdlVisZF.Desktop;
 
 internal sealed partial class InspectorForm : Form
 {
+    internal static ZeppelinForms.Drawing.Imaging.Icon EditorIcon { get; } = LoadIcon();
+
+    private static ZeppelinForms.Drawing.Imaging.Icon LoadIcon()
+    {
+        using var stream=typeof(InspectorForm).Assembly.GetManifestResourceStream("MdlVisZF.ico")
+            ?? throw new InvalidOperationException("Missing MdlVisZF.ico resource.");
+        return ZeppelinForms.Drawing.Imaging.Icon.FromStream(stream);
+    }
+
     internal static ZeppelinForms.Theming.Theme EditorTheme => SceneEditor.EditorTheme;
     private readonly SceneEditor _left;
     private readonly Lazy<SceneEditor> _right;
@@ -40,6 +49,7 @@ internal sealed partial class InspectorForm : Form
 
     public InspectorForm(string? initialPath, Func<string, string?>? nativePicker = null, Action<string, byte[]>? download = null)
     {
+        Icon = EditorIcon;
         Title = "MdlVisZF  •  Model editor";
         Size = new Size(1140, 760);
         _left = new SceneEditor(this, false, initialPath, nativePicker, download);
@@ -77,6 +87,7 @@ internal sealed partial class SceneEditor
     private readonly InspectorForm _owner;
     private readonly bool _second;
     private readonly DockPanel _header;
+    private readonly PictureBox _logo;
     private readonly Label _brand;
     private readonly StackPanel _actions;
     private readonly Button _splitButton = new() { Docking = Dock.Left, Text = "Split", ToolTip = "Show or hide scene B" };
@@ -94,6 +105,7 @@ internal sealed partial class SceneEditor
     internal void SplitMode(bool split)
     {
         if (_copyMesh.IsVisible == split) return;
+        _logo.IsVisible = !split;
         _brand.Text = split ? (_second ? "B" : "A") : "MdlVisZF";
         EditorIcons.Set(_splitButton, split ? EditorIcons.Single : EditorIcons.Split,
             split ? "Single" : "Split", split ? "Single view · Hide scene B" : "Split view · Show scene B");

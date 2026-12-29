@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=MdlVisZF
+Comment=Edit Warcraft III models
+Exec=MdlVisZF.Linux %f
+Icon=MdlVisZF.Linux
+StartupWMClass=MdlVisZF.Linux
+Terminal=false
+Categories=Graphics;3DGraphics;

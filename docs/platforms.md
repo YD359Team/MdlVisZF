@@ -77,3 +77,19 @@ still run on the CPU. Weight Paint uses the CPU depth buffer. The editor
 falls back to CPU rendering on a context or shader failure. Readback and
 buffer uploads can dominate frame time, so compare both modes on target hardware.
 Use `-p:UseZfWebGl=false` for a Canvas-only browser build.
+
+## Application artwork
+
+The repository logo is the original transparent WebP in `assets`. Run
+`node tools/icons.mjs` with ImageMagick 7 to regenerate ICO, ICNS and PNG sizes.
+All generated files are checked in, so builds need no image tools.
+
+On Linux the desktop shell looks up the app ID in the installed desktop entries.
+If the extracted application directory is on PATH, run these commands there
+to register the launcher for your account.
+
+```sh
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+install -Dm644 MdlVisZF.Linux.png "$data/icons/hicolor/512x512/apps/MdlVisZF.Linux.png"
+install -Dm644 MdlVisZF.Linux.desktop "$data/applications/MdlVisZF.Linux.desktop"
+```
