@@ -11,17 +11,36 @@ public sealed class GeometryTransform
     internal int Id { get; }
     private readonly int[]? _indices;
     private readonly Vector3[] _preview;
+    private readonly int _mirror;
+    private readonly List<(int Source,int Target)> _pairs = [];
     public ReadOnlyMemory<Vector3> Positions => _preview;
     public Vector3 Pivot { get; }
     public Vector3 Shift { get; private set; }
     public bool Valid { get; private set; }
 
-    internal GeometryTransform(int id, Geoset source, Vector3 offset, IEnumerable<int>? selected)
+    internal GeometryTransform(int id, Geoset source, Vector3 offset, IEnumerable<int>? selected, int mirror)
     {
         (Id, Source, Offset) = (id, source, offset);
         _indices = selected?.Distinct().ToArray();
         _preview = source.Positions.ToArray();
         Pivot = Center(source, _indices);
+        _mirror = mirror;
+        if (mirror == -1 || _indices == null) return;
+        if ((uint)mirror > 2) throw new ArgumentOutOfRangeException(nameof(mirror));
+        // Pair positions once in model space. Explicit selection wins on both sides.
+        var explicitRows = _indices.ToHashSet();
+        var positions = new Dictionary<Vector3,int>();
+        foreach (int i in _indices)
+            positions.TryAdd(Reflect(_preview[i]),i);
+        for (int i = 0; i < _preview.Length; i++)
+            if (!explicitRows.Contains(i) && positions.TryGetValue(_preview[i],out int other))
+                _pairs.Add((other,i));
+    }
+
+    private Vector3 Reflect(Vector3 local)
+    {
+        local[_mirror] = -local[_mirror]-2*Offset[_mirror];
+        return local;
     }
 
     public static Vector3 Center(Geoset mesh, IEnumerable<int>? selected)
@@ -53,6 +72,12 @@ public sealed class GeometryTransform
             if (!float.IsFinite(result.X) || !float.IsFinite(result.Y) || !float.IsFinite(result.Z))
                 return false;
         }
+        foreach (var (from,to) in _pairs)
+        {
+            var p = Reflect(_preview[from]);
+            _preview[to] = p;
+            if (!float.IsFinite(p[_mirror]+Offset[_mirror])) return false;
+        }
         Valid = true;
         return true;
     }
@@ -60,8 +85,8 @@ public sealed class GeometryTransform
 
 public sealed partial class ModelDocument
 {
-    public GeometryTransform BeginTransform(int id, IEnumerable<int>? selected = null) =>
-        new(id, Meshes[id], Offset(Meshes[id]), selected);
+    public GeometryTransform BeginTransform(int id, IEnumerable<int>? selected = null, int mirrorAxis = -1) =>
+        new(id, Meshes[id], Offset(Meshes[id]), selected, mirrorAxis);
 
     public bool ApplyTransform(GeometryTransform edit)
     {

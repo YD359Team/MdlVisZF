@@ -178,5 +178,73 @@ internal sealed partial class SceneEditor
             OverflowX = Overflow.Auto, Children = { apply,chain,move } };
         StyleToolbar(tools);
         _properties.Children.Add(tools);
+        if (_document.BindPoseCount < 0) _properties.Children.Add(new Label { Text = "BPOS · ambiguous or invalid table" });
+        else if (_document.BindPoseCount > 0)
+        {
+            var edit = new Button { Text = "Bind matrix…", ToolTip = "BPOS coefficients in file order · export only" };
+            edit.Click += (_,_) => BindProperties(joint);
+            _properties.Children.Add(edit);
+        }
+    }
+
+    private void BindProperties(RigNode joint)
+    {
+        if (_document is not { } doc) return;
+        _properties.Children.Clear();
+        var index = new TextBox { Width = 70, Watermark = "Index" };
+        var read = new Button { Text = "Load" };
+        var apply = new Button { Text = "Apply BPOS", IsEnabled = false };
+        var back = new Button { Text = "Back to bone" };
+        _properties.Children.Add(new Label { Text = $"BPOS · 0 … {doc.BindPoseCount-1} · export only" });
+        _properties.Children.Add(new Label { Text = "Choose matrix index · file order" });
+        _properties.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4,
+            Children = { index,read } });
+        TextBox[] fields = new TextBox[12];
+        for (int row = 0; row < 4; row++)
+        {
+            var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, OverflowX = Overflow.Auto };
+            for (int col = 0; col < 3; col++)
+            {
+                int i = row*3+col;
+                fields[i] = new TextBox { Width = 73, ToolTip = $"BPOS coefficient {i}" };
+                line.Children.Add(fields[i]);
+            }
+            _properties.Children.Add(line);
+        }
+        int loaded = -1;
+        index.TextChanged += (_,_) => { loaded = -1; apply.IsEnabled = false; };
+        read.Click += (_,_) =>
+        {
+            if (!int.TryParse(index.Text,out int id) || (uint)id >= doc.BindPoseCount)
+            {
+                _editStatus.Text = "Choose a matrix index in range";
+                return;
+            }
+            var matrix = doc.BindMatrix(id);
+            for (int i = 0; i < fields.Length; i++) fields[i].Text = matrix[i].ToString("R",CultureInfo.InvariantCulture);
+            loaded = id;
+            apply.IsEnabled = true;
+            _editStatus.Text = $"Loaded BPOS #{id}";
+        };
+        apply.Click += (_,_) =>
+        {
+            if (loaded < 0 || _document != doc) return;
+            var values = new float[12];
+            for (int i = 0; i < fields.Length; i++)
+                if (!float.TryParse(fields[i].Text?.Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture,out values[i]) ||
+                    !float.IsFinite(values[i]))
+                {
+                    fields[i].Focus();
+                    _editStatus.Text = "Use finite coefficients";
+                    return;
+                }
+            doc.SetBindMatrix(joint.Id,loaded,values);
+            UpdateEditBar();
+            _editStatus.Text = $"BPOS #{loaded} · export only";
+        };
+        back.Click += (_,_) => Inspect(_tree.SelectedNode?.Content as Entry);
+        _properties.Children.Add(apply);
+        _properties.Children.Add(back);
+        index.Focus();
     }
 }

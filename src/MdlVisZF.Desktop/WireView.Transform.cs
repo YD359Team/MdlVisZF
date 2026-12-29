@@ -11,6 +11,7 @@ internal sealed partial class WireView
 {
     public enum Operation { Move, Rotate, Scale }
     private Operation _operation;
+    internal int MirrorAxis { get; set; } = -1;
     private GeometryTransform? _edit;
     private Vector2 _cursor, _start, _center;
     private int _axis = -1;
@@ -81,7 +82,7 @@ internal sealed partial class WireView
             int id = 0;
             while (id < document.Meshes.Count && !ReferenceEquals(document.Meshes[id], _selection)) id++;
             if (id == document.Meshes.Count) return;
-            _edit = document.BeginTransform(id, VertexMode ? Vertices : null);
+            _edit = document.BeginTransform(id, VertexMode ? Vertices : null,VertexMode ? MirrorAxis : -1);
             SetTransformCenter(_edit.Pivot + _edits!.Offset(_selection!));
         }
         _start = _cursor;

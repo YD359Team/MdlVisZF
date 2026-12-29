@@ -407,3 +407,13 @@ still blend. Use Solid or Textured. Wire has no depth buffer. Soft uses
 the highest strength along a stroke so event frequency does not accumulate
 weights. Classic supports hard strokes only. Bind nearest measures distance
 to rest pivots, including mesh offsets, with ties going to the lowest bone ID.
+
+### Symmetry and bind data
+
+In component mode pick one side of the animated cube and enable Mirror X.
+Drag or type a translation and check both halves, then undo once. Mirror
+does not generate topology. Keep symmetry off when editing asymmetric details.
+For a model containing BPOS, select an editable bone and use Bind matrix.
+Choose an explicit index and load before editing. Check exported bytes and
+undo. Verify matrix interpretation with the asset author before use in game.
+The table index is independent of the selected bone ID.

@@ -23,7 +23,7 @@ public sealed partial class ModelDocument
     public bool LastHistoryWasKey { get; private set; }
     public bool CanRedo => _redo.Count > 0;
     private readonly Dictionary<Geoset, Vector3> _offsets = new(ReferenceEqualityComparer.Instance);
-    public bool HasEdits => _sequences != null || _keys.Count != 0 || _rig.Count != 0 || _current.Count != _sourceOffsets.Length || _original.Any(m => m.PositionOffset == 0) || _offsets.Count > 0 || _current.Where((mesh,i) => !ReferenceEquals(mesh, Original[i])).Any();
+    public bool HasEdits => _bindEdits.Count != 0 || _sequences != null || _keys.Count != 0 || _rig.Count != 0 || _current.Count != _sourceOffsets.Length || _original.Any(m => m.PositionOffset == 0) || _offsets.Count > 0 || _current.Where((mesh,i) => !ReferenceEquals(mesh, Original[i])).Any();
 
     public ModelDocument(Stream stream)
     {
@@ -117,6 +117,12 @@ public sealed partial class ModelDocument
         if (_undo.Last?.Value is not { } entry) return null;
         LastHistoryWasKey = entry is KeyChange or BatchChange { ClipsChanged: false };
         LastClipChange = null;
+        if (entry is BindEdit bind)
+        {
+            RestoreBind(bind.Index,bind.Before);
+            _undo.RemoveLast(); _cost -= bind.Cost; _redo.Push(bind);
+            return bind.Id;
+        }
         if (entry is BatchChange batch)
         {
             RestoreBatch(batch.Before);
@@ -162,6 +168,12 @@ public sealed partial class ModelDocument
         if (!_redo.TryPop(out var entry)) return null;
         LastHistoryWasKey = entry is KeyChange or BatchChange { ClipsChanged: false };
         LastClipChange = null;
+        if (entry is BindEdit bind)
+        {
+            RestoreBind(bind.Index,bind.After);
+            _undo.AddLast(bind); _cost += bind.Cost;
+            return bind.Id;
+        }
         if (entry is BatchChange batch)
         {
             RestoreBatch(batch.After);

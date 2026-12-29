@@ -164,6 +164,6 @@ public sealed partial class ModelDocument
             Patch(start - 4, (int)output.Position - start);
         }
         CopyTo(_source.Length);
-        return RewriteRig(output.ToArray());
+        return WriteBindMatrices(RewriteRig(output.ToArray()));
     }
 }

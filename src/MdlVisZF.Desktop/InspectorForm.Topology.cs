@@ -27,6 +27,26 @@ internal sealed partial class SceneEditor
         EditorIcons.Set(_merge, EditorIcons.Merge, "Merge M", "Merge · M");
         EditorIcons.Set(_fill, EditorIcons.Fill, "Face F", "Create face · F");
         EditorIcons.Set(_extrude, EditorIcons.Extrude, "Extrude E", "Extrude · E");
+        var mirror = new Button { Text = "Mirror ›", ToolTip = "Mirror G/R/S to matching vertices across a model axis" };
+        mirror.Click += (_,_) =>
+        {
+            List<MenuItem> options = [];
+            foreach (int axis in new[] { -1,0,1,2 })
+            {
+                string label = axis < 0 ? "Off" : $"{"XYZ"[axis]} = 0";
+                var item = new MenuItem { Text = label };
+                item.Click += (_,_) =>
+                {
+                    _view.MirrorAxis = axis;
+                    mirror.Text = axis < 0 ? "Mirror ›" : $"Mirror {"XYZ"[axis]} ›";
+                    EditorIcons.Active(mirror,axis >= 0);
+                    _view.Focus();
+                };
+                options.Add(item);
+            }
+            Popup(mirror,options);
+        };
+        _topology.Children.Add(mirror);
         foreach (var mode in Enum.GetValues<Element>())
         {
             var button = new Button();

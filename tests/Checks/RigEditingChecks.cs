@@ -21,6 +21,30 @@ internal static class RigEditingChecks
         var doc = new ModelDocument(buffer);
         var source = new ModelDocument(new MemoryStream(StarterModel.Cube()));
         var baseline = source.ExportGeometry();
+        byte[] table = [..baseline, .."BPOS"u8,100,0,0,0, 2,0,0,0,..new byte[96],.."TAIL"u8,1,0,0,0,99];
+        var bind = new ModelDocument(new MemoryStream(table));
+        var m = bind.BindMatrix(1);
+        m[11] = 4;
+        bind.SetBindMatrix(1,1,m);
+        var bytes = bind.ExportGeometry();
+        var expected = table.ToArray();
+        BinaryPrimitives.WriteSingleLittleEndian(expected.AsSpan(expected.Length-13),4);
+        if (!expected.SequenceEqual(bytes) || new ModelDocument(new MemoryStream(bytes)).BindMatrix(1)[11] != 4)
+            throw new Exception("BPOS patch changed unrelated data.");
+        bind.Undo();
+        if (bind.HasEdits || !table.SequenceEqual(bind.ExportGeometry())) throw new Exception("BPOS undo failed.");
+        bind.Redo();
+        if (!bytes.SequenceEqual(bind.ExportGeometry())) throw new Exception("BPOS redo failed.");
+        table[baseline.Length+8] = 3;
+        if (new ModelDocument(new MemoryStream(table)).BindPoseCount != -1) throw new Exception("Invalid BPOS accepted.");
+        var mirror = source.BeginTransform(0,[0],0);
+        if (!mirror.Preview(new(4,1,0),System.Numerics.Quaternion.Identity,System.Numerics.Vector3.One) ||
+            !source.ApplyTransform(mirror)) throw new Exception("Mirror transform failed.");
+        var mirrored = new ModelDocument(new MemoryStream(source.ExportGeometry())).Meshes[0].Positions.ToArray();
+        if (mirrored[0].X != 20 || mirrored.Count(p => p.X == -20 && p.Y == mirrored[0].Y) != 3)
+            throw new Exception("Mirror missed seam duplicates.");
+        source.Undo();
+        if (!baseline.SequenceEqual(source.ExportGeometry())) throw new Exception("Mirror undo failed.");
         if (source.BindNearest(0) != 12 || source.BindNearest(0) != 0)
             throw new Exception("Nearest pivot must affect only the lower half once.");
         var reopened = new ModelDocument(new MemoryStream(source.ExportGeometry())).Meshes[0];

@@ -140,6 +140,10 @@ cycles Front, Right, Top and the default oblique view. Axis views snap to
 orthographic. Orbit again to restore the preferred free projection. Numpad 1/3/7
 jump to the three standard views without resetting zoom or pan.
 In **Vertices**, use the digit row or buttons to switch selection type.
+Choose **Mirror ›** in Properties to reflect G/R/S edits across X, Y or Z
+at the model origin. Select one side. Only exact existing counterparts
+within the active mesh follow, including duplicate UV seams. Explicitly
+selected vertices always follow the direct transform.
 
 | Mode | Selection | Delete |
 | --- | --- | --- |
@@ -185,6 +189,10 @@ Set its name, parent and pivot XYZ in **Properties**, then click **Apply bone**.
 The editor rejects cycles. Reparenting retains local animation keys, so check
 the new motion in world space. Adding joints to models with nonempty BPOS
 is disabled until bind matrices can be extended safely.
+For advanced edits, **Bind matrix…** in bone Properties loads an existing
+BPOS entry by explicit zero-based table index. Coefficients are displayed
+in file order. Apply writes an undoable export override. The viewport does
+not interpret these matrices. Invalid or repeated tables remain read-only.
 
 In bone Properties, **Chain** places successive children in the view plane
 through the last joint. Orbit between clicks to change depth. **Set pivot**
