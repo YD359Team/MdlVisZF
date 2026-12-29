@@ -73,17 +73,17 @@ It contains synthetic materials and no skeleton or image files.
 
 ### Exchange meshes with Blender
 
-Use **More → Import FBX · static meshes…** to create an editable model from a binary FBX 7.x file (64 MiB maximum).
+Use **More → Import FBX → Static meshes…** to create an editable model from a binary FBX 7.x file (64 MiB maximum).
 For Blender, use the default -Z forward / Y up axes. One Blender unit maps to one editor unit with standard metric settings.
 Apply complex transforms and triangulate concave polygons first. Import handles XYZ transforms, parent transforms, triangle fans,
 split normals and the first UV set. Split large objects before export (65,536 vertices per mesh including UV and normal seams).
 
-**More → Export FBX · static meshes…** writes binary FBX 7.4 with one object per nonempty geoset in rest pose, including all LODs.
+**More → Export FBX → Static meshes…** writes binary FBX 7.4 with one object per nonempty geoset in rest pose, including all LODs.
 Keep the original MDX for materials, textures, skeletons, animation, collisions and effects. Those data are outside this FBX workflow.
 
 ### 0.2.0 development · FBX skeleton exchange
 
-Choose **More → Export FBX · skeleton and weights…** to send the rest meshes, UV0, normals,
+Choose **More → Export FBX → Skeleton and weights…** to send the rest meshes, UV0, normals,
 bone hierarchy and skin weights to Blender. Classic matrix groups use equal weights.
 Reforged SKIN uses normalized influences including wide bone IDs. Helpers become bones.
 The exporter builds a neutral bind pose from MDX pivots. Custom BPOS orientations,
@@ -91,7 +91,7 @@ animation clips, effects and materials remain in the MDX.
 For incomplete bindings use the static export or repair the affected vertices first.
 
 For the return trip, export the armature and its skinned meshes from Blender using binary FBX,
--Z forward and Y up. Use **More → Import FBX · skeleton and weights…**.
+-Z forward and Y up. Use **More → Import FBX → Skeleton and weights…**.
 This creates an editable MDX 1100 model with rest pivots, parent links, UV0 and SKIN.
 Save as a new MDX and keep the original FBX. Materials use a placeholder. Animation, bone roll
 and custom bind orientations are excluded. You can create new clips on the imported skeleton.
@@ -110,7 +110,7 @@ The script checks the two rest pivots and compares every vertex after rotating t
 
 ### 0.2.0 development · FBX animation exchange
 
-Use **More → Import FBX · rig and clips…** with an armature and its skinned meshes.
+Use **More → Import FBX → Rig and clips…** with an armature and its skinned meshes.
 In Blender enable Bake Animation and All Actions, with sampling step 1 and Simplify 0.
 Each FBX stack becomes a separate editable MDX sequence. The importer reads one baked layer per
 stack, linear samples of XYZ local translation, rotation and scale, and converts times to milliseconds.
@@ -121,7 +121,7 @@ To animate an existing character, import the FBX in A, open the destination MDX 
 a source clip. In B open **Retarget…**, review bone mappings, preview and use **Import clip**.
 Undo removes the transfer. Keep the original file for materials, custom bind frames and effects.
 
-**More → Export FBX · rig and clips…** writes all sequences as actions with baked samples at
+**More → Export FBX → Rig and clips…** writes all sequences as actions with baked samples at
 30 fps plus local key times. Check the actions in Blender's Action Editor. The two directions
 exchange sampled poses. Curve handles, constraints, IK controls and independent global clocks
 are outside this workflow. Use a single compatible XYZ rig, with no pre/post rotations or shear.

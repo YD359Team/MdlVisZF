@@ -76,6 +76,10 @@ try {
         await click(/^More ›$/);
         await choose(index);
     }
+    async function fbxMenu(direction,mode) {
+        await more(direction==="import" ? 5 : 6);
+        await choose(mode);
+    }
     await click(/^New model$/);
     await page.getByRole("button",{name:/^Export MDX copy$/,disabled:false}).waitFor({state:"attached"});
     await click(/^\+ Bone$/);
@@ -230,30 +234,30 @@ try {
         throw new Error("New model must be empty");
     console.log("Verified new model, Shift+A, Add menu, right-click, cube, sphere, plane, undo and empty export");
     await Promise.all([oneMesh(), more(0)]);
-    const [actionFile]=await Promise.all([page.waitForEvent("download",{timeout:10000}),more(11)]);
+    const [actionFile]=await Promise.all([page.waitForEvent("download",{timeout:10000}),fbxMenu("export",2)]);
     const actions=await readFile(await actionFile.path());
     if(!actions.includes("AnimationStack") || !actions.includes("Stand Spin")) throw new Error("Missing FBX actions");
-    const [actionOpen]=await Promise.all([page.waitForEvent("filechooser",{timeout:10000}),more(10)]);
+    const [actionOpen]=await Promise.all([page.waitForEvent("filechooser",{timeout:10000}),fbxMenu("import",2)]);
     await Promise.all([oneMesh(),actionOpen.setFiles({name:"Actions.fbx",mimeType:"application/octet-stream",buffer:actions})]);
     const actionMdx=await transform();
     if (!["SEQS","Stand Spin","KGRT","KGTR"].every(key=>actionMdx.includes(key))) throw new Error("Missing MDX tracks");
     console.log("Verified animated FBX exchange");
     await Promise.all([oneMesh(),more(0)]);
-    const [rigFile]=await Promise.all([page.waitForEvent("download",{timeout:10000}),more(8)]);
+    const [rigFile]=await Promise.all([page.waitForEvent("download",{timeout:10000}),fbxMenu("export",1)]);
     const rigData=await readFile(await rigFile.path());
     if (!["BindPose","Cluster","TransformLink","Weights"].every(key=>rigData.includes(key)))
         throw new Error("Incomplete FBX rig");
-    const [rigOpen]=await Promise.all([page.waitForEvent("filechooser",{timeout:10000}),more(9)]);
+    const [rigOpen]=await Promise.all([page.waitForEvent("filechooser",{timeout:10000}),fbxMenu("import",1)]);
     await Promise.all([oneMesh(),rigOpen.setFiles({name:"Rig.fbx",mimeType:"application/octet-stream",buffer:rigData})]);
     const rigMdx=await transform();
     if (!rigMdx.includes("SKIN") || !rigMdx.includes("Cube") || rigMdx.readUInt32LE(12)!==1100)
         throw new Error("Missing FBX rig in saved MDX");
     console.log("Verified rigged FBX import, export and SKIN");
     await Promise.all([oneMesh(), more(0)]);
-    const [fbxFile]=await Promise.all([page.waitForEvent("download",{timeout:10000}),more(6)]);
+    const [fbxFile]=await Promise.all([page.waitForEvent("download",{timeout:10000}),fbxMenu("export",0)]);
     const fbx=await readFile(await fbxFile.path());
     if (!fbx.includes("Kaydara FBX Binary")) throw new Error("Missing FBX header");
-    const [fbxOpen]=await Promise.all([page.waitForEvent("filechooser",{timeout:10000}),more(5)]);
+    const [fbxOpen]=await Promise.all([page.waitForEvent("filechooser",{timeout:10000}),fbxMenu("import",0)]);
     await Promise.all([oneMesh(),fbxOpen.setFiles({name:"Cube.fbx",mimeType:"application/octet-stream",buffer:fbx})]);
     await checkSolid();
     console.log("Verified browser FBX exchange");

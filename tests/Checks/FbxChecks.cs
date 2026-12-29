@@ -97,13 +97,6 @@ internal static class FbxChecks
             Vector3.Distance(Vector3.TransformNormal(Vector3.UnitX,hit),new(.853553f,.5f,.146447f))>.001f)
             throw new Exception($"Blender rotation mismatch: {hit}");
         var exported=doc.ExportAnimatedFbx();
-        using (var buffer=new MemoryStream())
-        {
-            using (var zip=new GZipStream(buffer,CompressionLevel.SmallestSize,true)) zip.Write(exported);
-            var zipped=buffer.ToArray();
-            for (int i=0;i<zipped.Length;i+=1536)
-                Console.WriteLine($"ACTION_TEST{i} "+Convert.ToBase64String(zipped,i,Math.Min(1536,zipped.Length-i)));
-        }
         if (Environment.GetEnvironmentVariable("MDLVIS_ACTION_FIXTURE") is { Length:>0 } path)
         {
             using var fixture=new FileStream(path,FileMode.CreateNew);
@@ -113,6 +106,15 @@ internal static class FbxChecks
         if (!roundTrip.Motion.Clips.SequenceEqual(motion.Clips) ||
             Vector3.Distance(roundTrip.Motion.Pose(strike,500)[arm].Translation,hit.Translation)>.002f)
             throw new Exception("FBX action round trip failed.");
+        var broken=exported.ToArray();
+        int keyTimes=broken.AsSpan().IndexOf("KeyTimel"u8);
+        if (keyTimes<0) throw new Exception("FBX curve time array missing.");
+        // The writer uses raw int64 arrays. Duplicate the first timestamp.
+        broken.AsSpan(keyTimes+20,8).CopyTo(broken.AsSpan(keyTimes+28,8));
+        try { ModelDocument.FromAnimatedFbx(new MemoryStream(broken)); throw new Exception("Duplicate FBX time accepted."); }
+        catch (InvalidDataException) { }
+        if (ModelDocument.FromRiggedFbx(new MemoryStream(broken)).AsSpan().IndexOf("SEQS"u8)>=0)
+            throw new Exception("Rest import read the animation.");
         var target=new ModelDocument(new MemoryStream(StarterModel.Cube()));
         var imported=target.ImportBoneClip(motion,walk,"March");
         if (Math.Abs(target.Motion.Pose(imported.Clip,500)[0].M41-1)>.001f) throw new Exception("FBX retarget");
