@@ -65,7 +65,9 @@ These are static observations. The original executable has not been tested.
 Follow the [interaction design guide](interaction.md) when evaluating editor workflows.
 1. **Formats**. Add MDL parsing and version-specific readers for skin weights, tangents, materials and bind poses. Track import, display, editing and export separately per version. Check repeated TEXS chunks and duplicate names.
 2. **Animation and UVs**. Compare workflows with objedut.pas, unTex.pas and mdlDraw.pas. Use Blender as a reference for selection and transforms. Evaluate shortcuts against animation and UV editing tasks.
-3. **C# extensions**. The prototype accepts a trusted analyzer DLL receiving a read-only chunk index. Extend the contract to typed model data. Keep UI types out of the contract. Route edits through the same command history as built-in tools. Loading a DLL executes code with the user's permissions.
+3. **C# extensions**. The [0.2.0 API](plugins.md) covers startup, toolbar buttons, dropdown menus, forms, mesh and UV updates, and exporters. Next add per-plugin management and typed rig and effect commands.
+4. **Topology and curves**. Extend planar cuts to curved strips with interpolated attributes. Add multi-key value drags and quaternion-aware rotation editing to Graph.
+5. **Animated layers**. Follow TXAN and opacity preview with keyed bitmap swaps, per-layer compositing and authoring of material tracks.
 
 Format references for future verification include [war3-model](https://classic.yarnpkg.com/en/package/war3-model) and the [MDX layout notes](https://github.com/Lyraedan/openwarcraft3/blob/main/games/warcraft-3/docs/file-formats/mdx.md).
 

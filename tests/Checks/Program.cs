@@ -51,6 +51,7 @@ Reject(data);
 Console.WriteLine("MDX index checks passed.");
 
 MotionChecks.Run();
+AnimatedLayerChecks.Run();
 GeometryChecks.Run(args.ElementAtOrDefault(1));
 
 if (args.Length >= 1)

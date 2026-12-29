@@ -11,7 +11,7 @@ The demo opens a synthetic crystal model.
 Click a crystal to inspect its material, try **Next LOD**, or choose **Open MDX** for a local file.
 **More → Reload demo** brings back the example. Browser files stay local and the browser host does not load DLLs.
 
-## [Download 0.1.0](https://github.com/YD359Team/MdlVisZF/releases/tag/v0.1.0)
+## [Download 0.2.0](https://github.com/YD359Team/MdlVisZF/releases/tag/v0.2.0)
 
 For development snapshots see [desktop CI](https://github.com/YD359Team/MdlVisZF/actions/workflows/ci.yml) or [Browser preview](https://github.com/YD359Team/MdlVisZF/actions/workflows/browser.yml).
 Each build includes GeometryDemo.mdx. See [Build and run](docs/platforms.md) for dependencies and limitations.
@@ -22,6 +22,8 @@ Each build includes GeometryDemo.mdx. See [Build and run](docs/platforms.md) for
 | Linux x64 | Extract the tar.gz and run `./MdlVisZF.Linux` |
 | macOS 15+ (Intel and Apple Silicon, experimental) | Unpack the ZIP and open MdlVisZF.app |
 | Browser (WebAssembly) | Serve the extracted files over HTTP and open index.html |
+
+See [0.2.0 changes](docs/releases/0.2.0.md) and [Loop Cut, Graph and animated materials](docs/interaction.md#loop-cut-graph-and-animated-materials).
 
 ## Start a model
 
@@ -97,7 +99,7 @@ The limits are 256 decoded maps and 64 MiB total decoded image data.
 To keep images after reopening the MDX, export each imported texture as BLP into the **Textures** folder
 beside your model. T1 uses `Textures\Texture-T1.blp` and so on. MDX stores references only.
 
-### 0.2.0 development · FBX skeleton exchange
+### FBX skeleton exchange
 
 Choose **More → Export FBX → Skeleton and weights…** to send the rest meshes, UV0, normals,
 bone hierarchy and skin weights to Blender. Classic matrix groups use equal weights.
@@ -124,7 +126,7 @@ To reproduce the Blender deformation check from the repository root, set
 `blender -b --factory-startup --python-exit-code 1 --python tools/check-fbx-rig.py -- /path/to/Rig.fbx`.
 The script checks the two rest pivots and compares every vertex after rotating the child bone.
 
-### 0.2.0 development · FBX animation exchange
+### FBX animation exchange
 
 To add one action to an open rig, use **More → Import FBX → Clip onto current rig…**.
 Pick an action in the FBX dropdown, check bone matches, preview it and choose **Import clip**.
@@ -535,6 +537,12 @@ dotnet run --project tests/Checks -c Release
 The checks use synthetic containers. Game files and the Delphi sources are excluded.
 
 [Interaction design](docs/interaction.md) · [Design notes and roadmap](docs/roadmap.md) · [MIT](LICENSE)
+
+## Desktop C# plugins
+
+Choose **More → Load plugin DLL…** and open the bundled **ChunkStats.dll**.
+Select a mesh and click **Lift** to move it or selected vertices. Try **Mesh tools → Export vertices CSV…**.
+Only enable startup for trusted code. See the [plugin guide](docs/plugins.md) and [C# sample](samples/ChunkStats/MeshTools.cs).
 
 ## Try the sample C# analyzer
 

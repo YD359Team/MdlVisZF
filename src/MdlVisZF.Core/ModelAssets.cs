@@ -77,7 +77,9 @@ public sealed partial class ModelAssets
             }
             // Classic often places the diffuse bitmap over a team-color base.
             // Keep every link for inspection, but pick one bitmap for preview.
-            var chosen = new Dictionary<int,int>();
+            try { result.ReadUvTracks(reader,index); }
+            catch (InvalidDataException ex) { result.Warning=ex.Message; }
+            var chosen = result._chosenLayers;
             foreach (var use in result._uses)
             {
                 if (use.Slot != 0 || (uint)use.Texture >= result._textures.Count) continue;
@@ -198,6 +200,13 @@ public sealed partial class ModelAssets
                     }
                 }
                 long length=version switch { 800=>28,900=>32,1000=>52,_=>68 };
+                if (animation>=0 && uv==0) _uvIds[(MaterialCount,layer)]=animation;
+                if (version<1100) file.Position=start+length;
+                if (layerEnd-file.Position>=4 && input.ReadBytes(4).AsSpan().SequenceEqual("KMTA"u8))
+                {
+                    try { _opacityTracks[(MaterialCount,layer)]=ReadAnimation(input,layerEnd,"KMTA"); }
+                    catch (InvalidDataException ex) { Warning=ex.Message; }
+                }
                 if (layerEnd-start!=length || _uses.Count!=before+1 || _uses[before].Slot!=0) composite=false;
                 if (composite) passes!.Add(new(_uses[before].Texture,(LayerFilter)filter,opacity));
                 file.Position = layerEnd;

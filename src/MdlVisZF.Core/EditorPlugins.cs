@@ -85,6 +85,16 @@ public sealed class PluginScene
         return _document;
     }
 
+    public void UpdateMesh(int id,PluginMesh data)
+    {
+        var doc=Current();
+        if (_edit!=null) throw new InvalidOperationException("Only one edit per command is supported.");
+        if ((uint)id>=MeshCount) throw new ArgumentOutOfRangeException(nameof(id));
+        var copy=new PluginMesh(data.Positions.ToArray(),data.Indices.ToArray(),data.UV.ToArray());
+        _target=id;
+        _edit=()=>doc.ApplyPluginMesh(id,copy);
+    }
+
     public void Translate(int id,Vector3 delta,IEnumerable<int>? vertices=null)
     {
         var doc=Current();
@@ -143,5 +153,28 @@ public sealed class EditorPluginHost : IDisposable
     {
         try { (_plugin as IDisposable)?.Dispose(); }
         finally { _context.Unload(); }
+    }
+}
+
+public sealed partial class ModelDocument
+{
+    internal void ApplyPluginMesh(int id,PluginMesh data)
+    {
+        var mesh=Meshes[id];
+        if (data.Positions.Length!=mesh.Positions.Length || data.UV.Length!=mesh.UV.Length ||
+            !mesh.Indices.Span.SequenceEqual(data.Indices))
+            throw new InvalidOperationException("Plugin edits must preserve triangle indices and row counts.");
+        var offset=Offset(mesh);
+        var positions=mesh.Positions.ToArray();
+        for (int i=0;i<positions.Length;i++)
+        {
+            if (data.Positions[i]==positions[i]+offset) continue;
+            positions[i]=data.Positions[i]-offset;
+            if (!Finite(positions[i]) || !Finite(positions[i]+offset)) throw new InvalidDataException("Invalid plugin position.");
+        }
+        if (data.UV.Any(v=>!float.IsFinite(v.X) || !float.IsFinite(v.Y)))
+            throw new InvalidDataException("Invalid plugin UV.");
+        if (mesh.Positions.Span.SequenceEqual(positions) && mesh.UV.Span.SequenceEqual(data.UV)) return;
+        Commit(id,mesh with { Positions=positions,UV=data.UV.ToArray() },offset);
     }
 }

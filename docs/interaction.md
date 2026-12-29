@@ -566,3 +566,22 @@ One perimeter should surround the two inner triangles. Check for 28 vertices and
 The inner faces stay selected so the next tool can operate without another pick.
 Undo twice to recover the original model. UV0 follows the inset. Additional UV sets
 and bone weights are inherited from the original corners.
+
+### Loop Cut, Graph and animated materials
+
+- On the animated cube select one outer edge in edge mode. Choose **Loop Cut → Cut 50%**
+  or press **Ctrl+R** to repeat the last fraction. A plane perpendicular to the edge
+  walks the connected triangle strip. MDX has no stored quads. The result includes
+  diagonal intersections and separate UV seam rows. The sample should have 36 rows,
+  28 triangles and 12 selected rows. Move those rows, then undo twice. Percentages
+  count from the lower row index. Crossings through vertices, branching edges and
+  mismatched normals, weights, tangents or extra UVs are rejected.
+- Pause in Pose mode. Choose Move or Scale, open **Graph**, pick X, Y or Z and drag
+  the amber marker. The original curve stays visible. The time snaps near existing
+  keys. **Apply key** sets one value and samples the other two axes at that time.
+  Changing axis resets the draft. Cancel leaves the model unchanged. Use the key
+  sheet to move keys in time. Rotation stays in the axis-angle inspector.
+- Scrub a textured clip with TXAN or a leading KMTA track. The selected diffuse
+  layer previews translation, Z rotation, scale and opacity. Rest restores UV0.
+  The browser uses software rendering for these animated frames. Blending between
+  translucent surfaces, arbitrary layer stacks and keyed bitmap swaps remain limited.

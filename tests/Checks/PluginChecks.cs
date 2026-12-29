@@ -42,6 +42,20 @@ internal sealed class PluginChecks : IPluginUi
         }
         catch (FormatException) { }
         if (doc.CanUndo || doc.Position(0)!=before) throw new Exception("Failed command changed the scene.");
+        var original=doc.ExportGeometry();
+        await Execute(new(null,"Deform",scene=>{
+            var data=scene.ReadMesh(0);
+            data.Positions[0]+=Vector3.UnitX;
+            data.UV[0]=new(.2f,.6f);
+            scene.UpdateMesh(0,data);
+            data.Positions[0]=default;
+            return Task.CompletedTask;
+        }));
+        var result=new ModelDocument(new MemoryStream(doc.ExportGeometry())).Meshes[0];
+        if (result.Positions.Span[0].X!=17 || result.UV.Span[0]!=new Vector2(.2f,.6f))
+            throw new Exception("Plugin deformation was lost.");
+        doc.Undo();
+        if (!doc.ExportGeometry().SequenceEqual(original)) throw new Exception("Plugin deformation undo failed.");
         Console.WriteLine("Plugin startup, menu, edit, export, undo and rollback passed.");
     }
 }
