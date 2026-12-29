@@ -13,7 +13,7 @@ public sealed partial class ModelDocument
         public List<double> Weights { get; }=[];
     }
 
-    private static long JointId(int id)=>100_000L+id;
+    private static long JointId(int id)=>100_000L+2L*id;
     private static long SkinId(int mesh)=>20_000L+mesh;
 
     // Aggregate repeated influences before writing one weight per control point per cluster.
@@ -50,7 +50,7 @@ public sealed partial class ModelDocument
                     if (!joints.ContainsKey(bone)) throw new InvalidDataException($"G{id} references missing bone #{bone}.");
                     if (!byBone.TryGetValue(bone,out var group))
                     {
-                        group=new Cluster(10_000_000L+result.Count,id,bone);
+                        group=new Cluster(5_000_000_000L+result.Count,id,bone);
                         byBone.Add(bone,group);
                         result.Add(group);
                         budget-=1024;

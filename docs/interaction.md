@@ -477,3 +477,9 @@ shapes, and creation on complex node tables are pending. Test selection in game.
 The game browser opens a read-only viewport with amber framing. **Open in scene** commits the choice. **Back to scene** keeps the current document. Right-click a mesh for selection-specific tools, or empty space to insert a primitive. Shift+A always opens Add, including over dense meshes.
 
 Load PNG or true-color TGA (24/32 bit, raw or RLE) alongside BLP1 and DDS. Save texture and the painting window export the loaded resolution, which can be a reduced mip. PNG and TGA preserve RGBA. BLP1 uses a shared palette (up to 256 colors), eight-bit alpha and mipmaps. Save the texture separately and check the texture path in the model.
+
+### FBX rest rig
+
+Use More → Export FBX · skeleton and weights to preserve the pivot hierarchy for posing in Blender.
+The separate static command still works when rig data is missing. The rigged command stops at the first
+unresolved weight and identifies its geoset. It exports rest coordinates regardless of the current clip.

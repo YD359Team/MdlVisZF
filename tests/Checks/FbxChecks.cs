@@ -4,6 +4,26 @@ using MdlVisZF.Core;
 
 internal static class FbxChecks
 {
+    public static void Skin(byte[] model,int firstBone)
+    {
+        using var stream=new MemoryStream();
+        using var writer=new BinaryWriter(stream);
+        writer.Write(model);
+        writer.Write("BONE"u8);
+        writer.Write(208);
+        foreach (int id in new[]{firstBone,2})
+        {
+            writer.Write(96); writer.Write(new byte[80]); writer.Write(id); writer.Write(-1);
+            writer.Write(256); writer.Write(-1); writer.Write(-1);
+        }
+        var doc=new ModelDocument(stream);
+        var data=doc.ExportRiggedFbx();
+        if (data.AsSpan().IndexOf(BitConverter.GetBytes(1d/3))<0 ||
+            data.AsSpan().IndexOf(BitConverter.GetBytes(2d/3))<0 ||
+            !doc.ExportGeometry().SequenceEqual(stream.ToArray()))
+            throw new Exception("FBX skin normalization or source preservation failed.");
+    }
+
     public static void Run()
     {
         // Blender 4.3.2 factory cube at (2,3,4), mesh only, default axes/units, no baking.
@@ -37,8 +57,11 @@ internal static class FbxChecks
         var rig=new ModelDocument(new MemoryStream(StarterModel.Cube()));
         rig.BindVertices(0,[0],0,50);
         var rigBytes=rig.ExportRiggedFbx();
-        for (int i=0;i<rigBytes.Length;i+=2048)
-            Console.WriteLine($"FBX_TEST{i} "+Convert.ToBase64String(rigBytes,i,Math.Min(2048,rigBytes.Length-i)));
+        if (Environment.GetEnvironmentVariable("MDLVIS_RIG_FIXTURE") is { Length:>0 } path)
+        {
+            using var fixture=new FileStream(path,FileMode.CreateNew);
+            fixture.Write(rigBytes);
+        }
         if (rigBytes.AsSpan().IndexOf("TransformLink"u8)<0 ||
             rigBytes.AsSpan().IndexOf("BindPose"u8)<0 || rig.ExportFbx().AsSpan().IndexOf("BindPose"u8)>=0)
             throw new Exception("FBX skeleton mode failed.");

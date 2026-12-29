@@ -230,6 +230,11 @@ try {
         throw new Error("New model must be empty");
     console.log("Verified new model, Shift+A, Add menu, right-click, cube, sphere, plane, undo and empty export");
     await Promise.all([oneMesh(), more(0)]);
+    const [rigFile]=await Promise.all([page.waitForEvent("download",{timeout:10000}),more(8)]);
+    const rigData=await readFile(await rigFile.path());
+    if (!["BindPose","Cluster","TransformLink","Weights"].every(key=>rigData.includes(key)))
+        throw new Error("Incomplete FBX rig");
+    console.log("Verified rigged FBX download");
     const [fbxFile]=await Promise.all([page.waitForEvent("download",{timeout:10000}),more(6)]);
     const fbx=await readFile(await fbxFile.path());
     if (!fbx.includes("Kaydara FBX Binary")) throw new Error("Missing FBX header");

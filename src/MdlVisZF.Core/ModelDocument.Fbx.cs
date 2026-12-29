@@ -97,16 +97,18 @@ public sealed partial class ModelDocument
             if (rigged)
             {
                 Node("Model",()=>Leaf("Version",232),armature,"Armature\0\u0001Model","Null");
+                HashSet<string> names=new(StringComparer.OrdinalIgnoreCase);
                 foreach (var joint in joints.Values)
                 {
                     long key=JointId(joint.Id);
                     Vector3 p=joint.Pivot-(joints.GetValueOrDefault(joint.Parent)?.Pivot ?? default);
                     string name=string.IsNullOrWhiteSpace(joint.Name) ? $"Bone{joint.Id}" : joint.Name;
+                    while (!names.Add(name)) name+=$"_{joint.Id}";
                     Node("Model",()=>{
                         Leaf("Version",232);
                         Node("Properties70",()=>Leaf("P","Lcl Translation","Lcl Translation","","A",(double)p.X,(double)p.Z,-(double)p.Y));
                     },key,name+"\0\u0001Model","LimbNode");
-                    Node("NodeAttribute",()=>Leaf("TypeFlags","Skeleton"),key+1_000_000L,name+"\0\u0001NodeAttribute","LimbNode");
+                    Node("NodeAttribute",()=>Leaf("TypeFlags","Skeleton"),key+1,name+"\0\u0001NodeAttribute","LimbNode");
                 }
                 foreach (int id in ids)
                     Node("Deformer",()=>Leaf("Version",101),SkinId(id),$"Skin{id}\0\u0001Deformer","Skin");
@@ -183,7 +185,7 @@ public sealed partial class ModelDocument
                 {
                     long key=JointId(joint.Id);
                     Leaf("C","OO",key,joints.ContainsKey(joint.Parent) ? JointId(joint.Parent) : armature);
-                    Leaf("C","OO",key+1_000_000L,key);
+                    Leaf("C","OO",key+1,key);
                 }
                 foreach (int id in ids) Leaf("C","OO",SkinId(id),1000L+2*id);
                 foreach (var group in groups)

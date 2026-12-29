@@ -385,6 +385,8 @@ internal static class GeometryChecks
         if (Vector3.Distance(receiver.Position(weapon),hand.Pivot)>.001f ||
             Parse(receiver.ExportGeometry())[weapon].Weight(0,hand.Id)!=1) throw new Exception("Attachment binding");
         FbxChecks.Run();
+        FbxChecks.Skin(Fixture(1100,skin:true),1);
+        FbxChecks.Skin(Fixture(1800,skin:true),301);
         TextureChecks();
         PackChecks.Run(Fixture(800));
         using var classic = new MemoryStream(Fixture(800, teamBase: true));
