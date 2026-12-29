@@ -23,9 +23,14 @@ internal sealed partial class InspectorForm : Form
     private WeakReference<ModelDocument>? _local;
     internal event Action? ClipboardChanged;
 
-    internal void Copy(ModelDocument document, ModelDocument.MeshCopy copy, bool local)
+    internal Dictionary<int,PreviewTexture> ClipboardImages { get; } = [];
+
+    internal void Copy(ModelDocument document, ModelDocument.MeshCopy copy, bool local,Dictionary<int,PreviewTexture> images)
     {
         ClipboardMesh = copy;
+        ClipboardImages.Clear();
+        foreach (int id in copy.TextureIds)
+            if (images.TryGetValue(id,out var image)) ClipboardImages[id]=image;
         _local = local ? new(document) : null;
         ClipboardChanged?.Invoke();
     }
@@ -128,7 +133,7 @@ internal sealed partial class SceneEditor
         try
         {
             var copy = Snapshot();
-            _owner.Copy(_document, copy, false);
+            _owner.Copy(_document, copy, false,_images);
             _editStatus.Text = $"Copied G{_activeMesh} · {copy.VertexCount} vertices";
         }
         catch (InvalidOperationException ex) { _editStatus.Text = ex.Message; }

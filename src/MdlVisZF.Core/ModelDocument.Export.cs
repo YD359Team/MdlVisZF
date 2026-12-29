@@ -23,8 +23,32 @@ public sealed partial class ModelDocument
 
         var chunks = _index.Chunks.Where(c => c.Tag == "GEOS").ToArray();
         var references = ReferenceMap();
+        var lastMaterial=_index.Chunks.LastOrDefault(c=>c.Tag=="MTLS");
+        var lastTexture=_index.Chunks.LastOrDefault(c=>c.Tag=="TEXS");
+        void Extend(MdxChunk chunk,string tag)
+        {
+            if (chunk.Tag==null)
+            {
+                writer.Write(System.Text.Encoding.ASCII.GetBytes(tag));
+                writer.Write(0);
+            }
+            else CopyTo((int)(chunk.DataOffset+chunk.Size));
+            int sizeAt=(int)output.Position-(int)chunk.Size-4;
+            foreach (var surface in _surfaces)
+            {
+                if (tag=="MTLS") writer.Write(surface.Material);
+                else foreach (var texture in surface.Textures) writer.Write(texture);
+                if (output.Length>MaxEditBytes) throw new InvalidDataException("64 MiB editing limit reached.");
+            }
+            Patch(sizeAt,(int)output.Position-sizeAt-4);
+        }
         foreach (var chunk in _index.Chunks)
         {
+            if (_surfaces.Count>0 && (chunk==lastMaterial || chunk==lastTexture))
+            {
+                Extend(chunk,chunk.Tag);
+                continue;
+            }
             if (chunk.Tag != "GEOS" && (references == null || chunk.Tag is not ("GEOA" or "BONE"))) continue;
             int end = (int)(chunk.DataOffset + chunk.Size);
             CopyTo((int)chunk.DataOffset);
@@ -164,6 +188,8 @@ public sealed partial class ModelDocument
             Patch(start - 4, (int)output.Position - start);
         }
         CopyTo(_source.Length);
+        if (_surfaces.Count>0 && lastMaterial.Tag==null) Extend(lastMaterial,"MTLS");
+        if (_surfaces.Count>0 && lastTexture.Tag==null) Extend(lastTexture,"TEXS");
         return WriteParticles(WriteBindMatrices(RewriteRig(output.ToArray())));
     }
 }

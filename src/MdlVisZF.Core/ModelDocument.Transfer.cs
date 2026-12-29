@@ -9,6 +9,8 @@ public sealed partial class ModelDocument
     public sealed class MeshCopy
     {
         internal Geoset Data { get; }
+        internal SurfaceCopy? Surface { get; init; }
+        public IReadOnlyList<int> TextureIds => Surface==null ? [] : Array.AsReadOnly(Surface.Ids);
         public string? BoneName { get; }
         internal MeshCopy(Geoset data, string? boneName) => (Data, BoneName) = (data, boneName);
         public int VertexCount => Data.Positions.Length;
@@ -65,7 +67,7 @@ public sealed partial class ModelDocument
         {
             GeneratedNormals = normals, UV = uv, Groups = new byte[keys.Length],
             Matrices = [[0]], PrimitiveCounts = [indices.Count]
-        }, name);
+        }, name) { Surface=StaticSurface(mesh.MaterialId) };
     }
 
     public int PasteMesh(MeshCopy copy, uint material = 0)

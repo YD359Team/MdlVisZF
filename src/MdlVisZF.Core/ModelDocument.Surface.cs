@@ -13,7 +13,7 @@ public sealed partial class ModelDocument
             using var input = new MemoryStream(_source, false);
             _materialCount = ModelAssets.Read(input, _index).MaterialCount;
         }
-        if (material >= _materialCount.Value) throw new ArgumentOutOfRangeException(nameof(material));
+        if (material >= _materialCount.Value+_surfaces.Count) throw new ArgumentOutOfRangeException(nameof(material));
         var mesh = Meshes[id];
         if (mesh.MaterialId == material) return false;
         Commit(id, mesh with { MaterialId = material }, Offset(mesh));

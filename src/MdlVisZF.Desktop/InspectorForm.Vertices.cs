@@ -187,8 +187,10 @@ internal sealed partial class SceneEditor
 
     private void History(bool redo)
     {
+        int? materials=_document?.ImportedMaterials;
         int? id = redo ? _document?.Redo() : _document?.Undo();
         if (id == null) return;
+        if (_document?.ImportedMaterials!=materials) RefreshMaterials(redo);
         if (id == ModelDocument.DiagnosticsHistory) { ShowDiagnostics(); return; }
         if (id == int.MinValue) { RefreshEmitter(_document!.LastParticle); return; }
         if (id.Value < 0)
@@ -238,7 +240,7 @@ internal sealed partial class SceneEditor
                     SelectResult(_document.PasteVertices(id));
                     break;
             }
-            if (transfer != null) _owner.Copy(_document, transfer, true);
+            if (transfer != null) _owner.Copy(_document, transfer, true,_images);
             _view.RefreshVertices();
             UpdateEditBar();
             if (key == Key.C) _editStatus.Text = $"Copied {selected.Count} vertices from G{id}";

@@ -9,7 +9,7 @@ public sealed partial class ModelDocument
     private readonly byte[] _source;
     private readonly record struct State(Geoset Mesh, Vector3 Offset);
     private abstract record Entry(int Id, long Cost);
-    private sealed record Change(int Id, State? Before, State After, long Cost, Geoset? Removed = null) : Entry(Id, Cost);
+    private sealed record Change(int Id, State? Before, State After, long Cost, Geoset? Removed = null,SurfaceCopy? Surface=null) : Entry(Id, Cost);
     private readonly LinkedList<Entry> _undo = new();
     private readonly Stack<Entry> _redo = new();
     private readonly List<Geoset> _current;
@@ -23,7 +23,7 @@ public sealed partial class ModelDocument
     public bool LastHistoryWasKey { get; private set; }
     public bool CanRedo => _redo.Count > 0;
     private readonly Dictionary<Geoset, Vector3> _offsets = new(ReferenceEqualityComparer.Instance);
-    public bool HasEdits => ExpandOnExport || !_volumes.SequenceEqual(_initialVolumes) || AddedParticles>0 || _changedParticles.Count>0 || _bindEdits.Count != 0 || _sequences != null || _keys.Count != 0 || _rig.Count != 0 || _current.Count != _sourceOffsets.Length || _original.Any(m => m.PositionOffset == 0) || _offsets.Count > 0 || _current.Where((mesh,i) => !ReferenceEquals(mesh, Original[i])).Any();
+    public bool HasEdits => _surfaces.Count!=0 || ExpandOnExport || !_volumes.SequenceEqual(_initialVolumes) || AddedParticles>0 || _changedParticles.Count>0 || _bindEdits.Count != 0 || _sequences != null || _keys.Count != 0 || _rig.Count != 0 || _current.Count != _sourceOffsets.Length || _original.Any(m => m.PositionOffset == 0) || _offsets.Count > 0 || _current.Where((mesh,i) => !ReferenceEquals(mesh, Original[i])).Any();
 
     public ModelDocument(Stream stream)
     {
@@ -174,6 +174,7 @@ public sealed partial class ModelDocument
         }
         if (change.Before is State before) Set(change.Id, before);
         else RemoveMesh(change.Id);
+        if (change.Surface!=null) _surfaces.RemoveAt(_surfaces.Count-1);
         _redo.Push(change);
         return change.Id;
     }
@@ -230,6 +231,7 @@ public sealed partial class ModelDocument
             _current.Add(change.After.Mesh);
         }
         else Set(change.Id, change.After);
+        if (change.Surface!=null) _surfaces.Add(change.Surface);
         _undo.AddLast(change);
         _cost += change.Cost;
         return change.Id;

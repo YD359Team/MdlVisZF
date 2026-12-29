@@ -42,7 +42,7 @@ public sealed partial class ModelDocument
         return AppendGeometry(shape with { Positions = positions });
     }
 
-    private int AppendGeometry(Geoset mesh)
+    private int AppendGeometry(Geoset mesh,SurfaceCopy? surface=null)
     {
         if (!_index.Chunks.Any(c => c.Tag == "GEOS"))
             throw new InvalidOperationException("No geometry section. Use New model first.");
@@ -59,7 +59,8 @@ public sealed partial class ModelDocument
             _current.RemoveAt(id);
             throw;
         }
-        Remember(new Change(id,null,new(mesh,default),mesh.Positions.Length*64L + mesh.Indices.Length*2L));
+        Remember(new Change(id,null,new(mesh,default),mesh.Positions.Length*64L + mesh.Indices.Length*2L +
+            (surface==null ? 0 : surface.Material.Length+surface.Ids.Length*268L), Surface:surface));
         return id;
     }
 

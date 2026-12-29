@@ -157,6 +157,13 @@ try {
     await click(/^Fit view$/);
     await click(/^Split$/);
     await click(/^Copy mesh$/);
+    await click(/^More ›$/,1);
+    await choose(7);
+    const component=await rightScene();
+    if(component.readUInt32LE(component.indexOf("TEXS")+4)!==536) throw new Error("Missing component texture");
+    await click(/^Undo$/,1);
+    if((await rightScene()).readUInt32LE(component.indexOf("MTLS")+4)!==48) throw new Error("Component undo");
+    console.log("Verified component transfer and undo");
     await click(/^Paste mesh$/,1);
     async function rightScene() {
         const [file] = await Promise.all([page.waitForEvent("download",{timeout:8000}),click(/^Export MDX copy$/,1)]);

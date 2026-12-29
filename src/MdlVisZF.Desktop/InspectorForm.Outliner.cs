@@ -156,6 +156,12 @@ internal sealed partial class SceneEditor
             {
                 var joint = motion.Nodes[entry.Id];
                 _view.ShowWeights(joint.Id);
+                if (!joint.Helper && _owner.ClipboardMesh!=null && _document!=null)
+                {
+                    var attach=new Button { Text="Paste at bone",ToolTip="Center the copied mesh on this pivot and import its static material" };
+                    attach.Click += async (_,_)=>await PasteWithMaterial();
+                    _properties.Children.Add(attach);
+                }
                 if (!joint.Helper && _document != null && motion.Clips.Count > 0)
                 {
                     var toggle = new Button { Text = _poseMode ? "Edit bone" : "Pose" };

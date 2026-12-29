@@ -111,7 +111,7 @@ public sealed partial class ModelDocument
             _index.Chunks.Any(c=>c.Tag=="BPOS" && c.Size>0))
             throw new InvalidOperationException("Cannot extend this pivot or bind table.");
         if (parent!=-1 && !Motion.Nodes.Any(n=>n.Id==parent)) throw new InvalidOperationException("Invalid parent.");
-        if (texture<0 || texture>=_index.Chunks.Where(c=>c.Tag=="TEXS").Sum(c=>(long)c.Size/268))
+        if (texture<0 || texture>=TextureCount)
             throw new InvalidOperationException("Select an existing texture.");
         long next = Math.Max(NextNodeId,_index.Chunks.Where(c=>c.Tag=="PIVT").Sum(c=>(long)c.Size/12));
         if (next>=65536) throw new InvalidOperationException("Pivot limit reached.");
@@ -128,7 +128,7 @@ public sealed partial class ModelDocument
         if (changed!=value || !Finite(new(value.Speed,value.Variation,value.Latitude)) ||
             !Finite(new(value.Gravity,value.Life,value.Rate)) || !float.IsFinite(value.Length) || !float.IsFinite(value.Width) ||
             value.Life<=0 || value.Rate<0 || value.Length<0 || value.Width<0 ||
-            value.Texture!=old.Texture && (value.Texture<0 || value.Texture>=_index.Chunks.Where(c=>c.Tag=="TEXS").Sum(c=>(long)c.Size/268)))
+            value.Texture!=old.Texture && (value.Texture<0 || value.Texture>=TextureCount))
             throw new InvalidOperationException("Check lifetime, rate, size and texture ID.");
         ChangeParticle(index,old,value);
     }

@@ -226,7 +226,9 @@ internal sealed partial class SceneEditor
             }
             catch (Exception ex) { await MessageBox.ShowAsync(_owner,ex.Message); }
         };
-        List<MenuItem> options = [example, zip, studio, fx, diagnostics, importFbx, exportFbx, MenuItem.Separator, plus, minus];
+        var component=new MenuItem { Text="Paste mesh with material" };
+        component.Click += async (_,_) => await PasteWithMaterial();
+        List<MenuItem> options = [example, zip, studio, fx, diagnostics, importFbx, exportFbx, component, MenuItem.Separator, plus, minus];
         if (!OperatingSystem.IsBrowser()) options.Add(analyze);
         else if (initialPath != null)
         {
@@ -234,7 +236,13 @@ internal sealed partial class SceneEditor
             demo.Click += async (_, _) => { if (await MayReplaceAsync()) LoadModel(initialPath); };
             options.Add(demo);
         }
-        more.Click += (_,_) => Popup(more,options);
+        more.Click += (_,_) =>
+        {
+            component.IsEnabled=_document!=null && _owner.ClipboardMesh!=null;
+            component.Text=_tree.SelectedNode?.Content is Entry { Kind:Kind.Joint }
+                ? "Paste at bone with material" : "Paste mesh with material";
+            Popup(more,options);
+        };
         EditorIcons.Set(more, EditorIcons.More, "More ›", "More commands");
         actions.Children.Add(more);
         _retarget.Click += (_,_) => _owner.BeginRetarget(this);
@@ -344,6 +352,7 @@ internal sealed partial class SceneEditor
         _view.PreviewParticle(null);
         _images.Clear();
         _fixedImages.Clear();
+        _redoImages.Clear();
         ResetPaint();
         if (_pack != null) _packButton.Text = "ZIP active…";
         _view.Bind(null, _images);

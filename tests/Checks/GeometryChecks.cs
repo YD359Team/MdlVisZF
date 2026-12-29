@@ -378,6 +378,12 @@ internal static class GeometryChecks
         TopologyChecks.Run(StarterModel.Cube());
         TopologyChecks.Run(Fixture(1100, skin: true));
         TopologyChecks.Run(Fixture(1800, skin: true));
+        var receiver=new ModelDocument(new MemoryStream(StarterModel.Cube()));
+        var part=new ModelDocument(new MemoryStream(Fixture(800)));
+        var hand=receiver.Motion.Nodes.First(n=>!n.Helper);
+        int weapon=receiver.PasteComponent(part.CopyMesh(0),hand.Id);
+        if (Vector3.Distance(receiver.Position(weapon),hand.Pivot)>.001f ||
+            Parse(receiver.ExportGeometry())[weapon].Weight(0,hand.Id)!=1) throw new Exception("Attachment binding");
         FbxChecks.Run();
         TextureChecks();
         PackChecks.Run(Fixture(800));
@@ -397,6 +403,22 @@ internal static class GeometryChecks
         foreach (uint version in new uint[] { 800, 900, 1000, 1100, 1200, 1400, 1800 })
         {
             CheckEdits(version);
+            var original=Fixture(version,teamBase:version==800,hdMaps:version>=1100);
+            var to=new ModelDocument(new MemoryStream(original));
+            var from=new ModelDocument(new MemoryStream(original));
+            int added=to.PasteComponent(from.CopyMesh(0));
+            byte[] transferred=to.ExportGeometry();
+            using var stream=new MemoryStream(transferred);
+            var links=ModelAssets.Read(stream,MdxIndex.Read(stream));
+            if (links.Warning!=null || links.MaterialCount!=3 || links.PreviewTextureId(2)<2 ||
+                links.Textures.Count!=(version is 900 or 1000 ? 3 : 4) || Parse(transferred)[added].MaterialId!=2)
+                throw new Exception($"Material remap failed for {version}");
+            to.Undo();
+            if (!original.SequenceEqual(to.ExportGeometry()) || to.HasEdits) throw new Exception("Component undo");
+            to.Redo();
+            if (!transferred.SequenceEqual(to.ExportGeometry())) throw new Exception("Component redo");
+            from.PasteComponent(to.CopyMesh(added));
+            if (!transferred.SequenceEqual(from.ExportGeometry())) throw new Exception("Component recopy");
             using var sample = new MemoryStream(Fixture(version));
             var assets = ModelAssets.Read(sample, MdxIndex.Read(sample));
             if (assets.Warning != null || assets.Textures.Count != 2 || assets.MaterialCount != 2 ||

@@ -24,7 +24,6 @@ internal static class FbxChecks
         }
         Check(doc);
         var result=doc.ExportFbx();
-        Console.WriteLine("FBX_CUBE_TEST "+Convert.ToBase64String(result));
         var reload=new ModelDocument(new MemoryStream(ModelDocument.FromFbx(new MemoryStream(result))));
         Check(reload);
         if (!doc.Meshes[0].UV.Span.SequenceEqual(reload.Meshes[0].UV.Span)) throw new Exception("FBX UV mismatch.");
