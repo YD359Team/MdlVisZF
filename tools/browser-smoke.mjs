@@ -234,7 +234,13 @@ try {
     const rigData=await readFile(await rigFile.path());
     if (!["BindPose","Cluster","TransformLink","Weights"].every(key=>rigData.includes(key)))
         throw new Error("Incomplete FBX rig");
-    console.log("Verified rigged FBX download");
+    const [rigOpen]=await Promise.all([page.waitForEvent("filechooser",{timeout:10000}),more(9)]);
+    await Promise.all([oneMesh(),rigOpen.setFiles({name:"Rig.fbx",mimeType:"application/octet-stream",buffer:rigData})]);
+    const rigMdx=await transform();
+    if (!rigMdx.includes("SKIN") || !rigMdx.includes("Cube") || rigMdx.readUInt32LE(12)!==1100)
+        throw new Error("Missing FBX rig in saved MDX");
+    console.log("Verified rigged FBX import, export and SKIN");
+    await Promise.all([oneMesh(), more(0)]);
     const [fbxFile]=await Promise.all([page.waitForEvent("download",{timeout:10000}),more(6)]);
     const fbx=await readFile(await fbxFile.path());
     if (!fbx.includes("Kaydara FBX Binary")) throw new Error("Missing FBX header");

@@ -24,8 +24,42 @@ internal static class FbxChecks
             throw new Exception("FBX skin normalization or source preservation failed.");
     }
 
+    private static void BlenderRig()
+    {
+        // Blender 4.3.2, translated armature, rotated child, 8 control points / 24 split vertices.
+        using var reader=new StreamReader(typeof(FbxChecks).Assembly.GetManifestResourceStream("Checks.Fixtures.BlenderRig.base64")!);
+        using var gzip=new GZipStream(new MemoryStream(Convert.FromBase64String(reader.ReadToEnd())),CompressionMode.Decompress);
+        using var input=new MemoryStream();
+        gzip.CopyTo(input);
+        input.Position=0;
+        var bytes=ModelDocument.FromRiggedFbx(input);
+        using var file=new MemoryStream(bytes);
+        var index=MdxIndex.Read(file);
+        if (index.Version!=1100 || ModelAssets.Read(file,index).Warning!=null) throw new Exception("Invalid skin material.");
+        var doc=new ModelDocument(file);
+        var root=doc.Motion.Nodes.Single(n=>n.Name=="Root");
+        var arm=doc.Motion.Nodes.Single(n=>n.Name=="Arm");
+        if (arm.Parent!=root.Id || Vector3.Distance(root.Pivot,new(2,3,3))>.001f ||
+            Vector3.Distance(arm.Pivot,new(2,3,4))>.001f) throw new Exception("FBX rest pose.");
+        var m=doc.Meshes.Single();
+        if (!m.HasSkin || m.Positions.Length!=24 || Vector3.Distance(doc.Position(0),new(2,3,4))>.001f)
+            throw new Exception("FBX skinned geometry.");
+        for (int i=0;i<m.Positions.Length;i++)
+        {
+            float weight=m.Positions.Span[i].Z>4 ? 191f/255 : 0;
+            if (Math.Abs(m.Weight(i,arm.Id)-weight)>.0001f || Math.Abs(m.Weight(i,root.Id)-(1-weight))>.0001f)
+                throw new Exception($"FBX vertex {i} lost weights on split.");
+        }
+        doc.BindVertices(0,[0],arm.Id);
+        if (new ModelDocument(new MemoryStream(doc.ExportGeometry())).Meshes[0].Weight(0,arm.Id)!=1)
+            throw new Exception("Imported SKIN edit lost.");
+        doc.Undo();
+        if (!doc.ExportGeometry().SequenceEqual(bytes)) throw new Exception("Imported SKIN undo failed.");
+    }
+
     public static void Run()
     {
+        BlenderRig();
         // Blender 4.3.2 factory cube at (2,3,4), mesh only, default axes/units, no baking.
         using var reader=new StreamReader(typeof(FbxChecks).Assembly.GetManifestResourceStream("Checks.Fixtures.BlenderCube.base64")!);
         using var gzip=new GZipStream(new MemoryStream(Convert.FromBase64String(reader.ReadToEnd())),CompressionMode.Decompress);
@@ -57,6 +91,11 @@ internal static class FbxChecks
         var rig=new ModelDocument(new MemoryStream(StarterModel.Cube()));
         rig.BindVertices(0,[0],0,50);
         var rigBytes=rig.ExportRiggedFbx();
+        var restored=new ModelDocument(new MemoryStream(ModelDocument.FromRiggedFbx(new MemoryStream(rigBytes))));
+        if (restored.Motion.Nodes.Count!=2 || Math.Abs(restored.Meshes[0].Weight(0,0)-.5f)>.003f)
+            throw new Exception("Classic to FBX to SKIN failed.");
+        try { ModelDocument.FromRiggedFbx(new MemoryStream(result)); throw new Exception("Static FBX accepted as rig."); }
+        catch (InvalidDataException) { }
         if (Environment.GetEnvironmentVariable("MDLVIS_RIG_FIXTURE") is { Length:>0 } path)
         {
             using var fixture=new FileStream(path,FileMode.CreateNew);

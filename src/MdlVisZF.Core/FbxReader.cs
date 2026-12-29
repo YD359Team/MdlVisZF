@@ -4,8 +4,8 @@ using System.Text;
 
 namespace MdlVisZF.Core;
 
-// Geometry-only FBX. Skip unrelated subtrees (including embedded media) by absolute offset.
-internal static class FbxReader
+// Binary FBX. Skip unrelated subtrees (including embedded media) by absolute offset.
+internal static partial class FbxReader
 {
     private sealed record Node(string Tag,object[] Values,List<Node> Children)
     {
@@ -18,7 +18,7 @@ internal static class FbxReader
 
     private static InvalidDataException Bad(string field) => new($"Invalid or unsupported FBX {field}.");
 
-    private static Node Parse(Stream stream)
+    private static Node Parse(Stream stream,bool rigged)
     {
         if (stream.Length is <27 or >ModelDocument.MaxEditBytes) throw Bad("size (64 MiB limit)");
         using var r = new BinaryReader(stream,Encoding.UTF8,true);
@@ -85,7 +85,8 @@ internal static class FbxReader
                 if (tag is not ("Objects" or "Geometry" or "Model" or "Connections" or "C" or
                     "GlobalSettings" or "Properties70" or "P" or "Vertices" or "PolygonVertexIndex" or
                     "LayerElementNormal" or "LayerElementUV" or "MappingInformationType" or
-                    "ReferenceInformationType" or "UV" or "UVIndex" or "Normals" or "NormalsIndex"))
+                    "ReferenceInformationType" or "UV" or "UVIndex" or "Normals" or "NormalsIndex") &&
+                    !(rigged && tag is "Pose" or "PoseNode" or "Node" or "Matrix" or "Deformer" or "Indexes" or "Weights" or "TransformLink"))
                 {
                     stream.Position=end;
                     continue;
@@ -118,9 +119,9 @@ internal static class FbxReader
             Matrix4x4.CreateRotationY(rot.Y)*Matrix4x4.CreateRotationZ(rot.Z)*Matrix4x4.CreateTranslation(V("Lcl Translation"));
     }
 
-    internal static IEnumerable<Geoset> Read(Stream stream)
+    internal static IEnumerable<Geoset> Read(Stream stream,List<RigNode>? joints=null)
     {
-        var root=Parse(stream);
+        var root=Parse(stream,joints!=null);
         var objects=root.Get("Objects")?.Children ?? throw Bad("objects");
         var settings=root.Get("GlobalSettings");
         double Number(string key,double fallback) => settings?.Property(key) is {Length:>=5} p ? Convert.ToDouble(p[4]) : fallback;
@@ -139,6 +140,8 @@ internal static class FbxReader
         var models=objects.Where(n=>n.Tag=="Model").ToDictionary(n=>n.Id);
         var links=(root.Get("Connections")?.Children ?? []).Where(c=>c.Tag=="C" && c.At(0) as string=="OO")
             .ToLookup(c=>Convert.ToInt64(c.At(1)),c=>Convert.ToInt64(c.At(2)));
+        var conversion=basis*Matrix4x4.CreateScale(scale);
+        var rig=joints==null ? null : new Skeleton(objects,links,conversion,joints);
         int meshes=0,vertices=0,indices=0,corners=0;
         foreach (var geo in objects.Where(n=>n.Tag=="Geometry" && n.At(2) as string=="Mesh"))
         foreach (long instance in links[geo.Id].Where(models.ContainsKey).DefaultIfEmpty())
@@ -147,12 +150,18 @@ internal static class FbxReader
                 throw Bad("mesh budget");
             Matrix4x4 transform=Matrix4x4.Identity;
             int depth=0;
-            for (long id=instance;id!=0 && models.TryGetValue(id,out var model);id=links[id].FirstOrDefault(models.ContainsKey))
+            if (rig==null || !rig.Bind(instance,out transform))
             {
-                if (++depth>128) throw Bad("model hierarchy");
-                transform*=Local(model);
+                transform=Matrix4x4.Identity;
+                for (long id=instance;id!=0 && models.TryGetValue(id,out var model);id=links[id].FirstOrDefault(models.ContainsKey))
+                {
+                    if (++depth>128) throw Bad("model hierarchy");
+                    transform*=Local(model);
+                }
             }
-            var mesh=Geometry(geo,transform*basis*Matrix4x4.CreateScale(scale));
+            List<int>? sources=rig==null ? null : [];
+            var mesh=Geometry(geo,transform*conversion,sources);
+            if (rig!=null) mesh=rig.Apply(geo,mesh,sources!);
             if ((vertices+=mesh.Positions.Length)>1_000_000 || (indices+=mesh.Indices.Length)>3_000_000)
                 throw Bad("geometry budget");
             yield return mesh;
@@ -179,7 +188,7 @@ internal static class FbxReader
         }
     }
 
-    private static Geoset Geometry(Node geo,Matrix4x4 matrix)
+    private static Geoset Geometry(Node geo,Matrix4x4 matrix,List<int>? sources)
     {
         if (!Matrix4x4.Invert(matrix,out var inverse)) throw Bad("singular transform");
         var normalMatrix=Matrix4x4.Transpose(inverse);
@@ -213,6 +222,7 @@ internal static class FbxReader
             if (positions.Count>=65536) throw Bad("mesh over 65,536 vertices. Split the mesh first");
             ushort index=(ushort)positions.Count;
             map.Add((v,st,n),index);
+            sources?.Add(v);
             positions.Add(pos); directions.Add(n); uv.Add(st);
             return index;
         }

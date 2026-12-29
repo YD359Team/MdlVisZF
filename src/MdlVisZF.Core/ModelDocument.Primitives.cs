@@ -176,6 +176,12 @@ public sealed partial class ModelDocument
         if (version > 800) { w.Write(-1); w.Write(new byte[80]); }
         if (count == 0) min = max = default;
         w.Write((max*.5f-min*.5f).Length()); Point(min); Point(max); w.Write(0);
+        if (mesh.HasSkin)
+        {
+            Header("SKIN",mesh.Skin.Length);
+            foreach (ushort value in mesh.Skin)
+                if (version>=1400) w.Write(value); else w.Write(checked((byte)value));
+        }
         Header("UVAS",1); Header("UVBS",count);
         foreach (var p in mesh.UV.Span) { w.Write(p.X); w.Write(p.Y); }
         long end = w.BaseStream.Position;

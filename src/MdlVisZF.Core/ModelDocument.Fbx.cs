@@ -9,8 +9,17 @@ public sealed partial class ModelDocument
 
     public static byte[] FromFbx(Stream input)
     {
-        var doc = new ModelDocument(new MemoryStream(StarterModel.Empty()));
-        foreach (var mesh in FbxReader.Read(input))
+        return ImportFbx(input,null);
+    }
+
+    public static byte[] FromRiggedFbx(Stream input) => ImportFbx(input,[]);
+
+    private static byte[] ImportFbx(Stream input,List<RigNode>? joints)
+    {
+        var meshes=FbxReader.Read(input,joints).ToList();
+        var doc=new ModelDocument(new MemoryStream(joints==null ? StarterModel.Empty() : StarterModel.Rig(joints)));
+        if (joints!=null && doc.Motion.Nodes.Count!=joints.Count) throw new InvalidDataException("Invalid rig.");
+        foreach (var mesh in meshes)
         {
             doc._original.Add(mesh);
             doc._current.Add(mesh);
