@@ -98,6 +98,9 @@ internal sealed partial class SceneEditor
         var prev = new Button { Text = "‹", ToolTip = "Previous bones" };
         var next = new Button { Text = "›", ToolTip = "Next bones" };
         var pages = new Label();
+        int start = 0, generation = 0;
+        const int size = 4;
+        bool playing = false;
         if (source==null)
         {
             var picker=new Button { Text=$"FBX · {name} ›",Width=165,ToolTip="Choose an animation from the FBX" };
@@ -138,9 +141,6 @@ internal sealed partial class SceneEditor
         panel.Children.Add(status);
         panel.IsVisible = true;
 
-        int start = 0, generation = 0;
-        const int size = 4;
-        bool playing = false;
         void Stop()
         {
             generation++;
