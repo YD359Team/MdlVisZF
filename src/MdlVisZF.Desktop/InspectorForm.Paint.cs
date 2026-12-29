@@ -54,7 +54,7 @@ internal sealed partial class SceneEditor
                 Math.Clamp(_owner.ClientSize.Height-72,460,900)),
             WindowStartupLocation = WindowStartupLocation.CenterOwner
         };
-        var canvas = new PaintCanvas(image);
+        var canvas = new PaintCanvas(image) { Radius = _paintRadius };
         var done = new Button { Text = "Done painting" };
         var undo = new Button { Text = "Undo paint", ToolTip = "Undo stroke · Ctrl+Z" };
         var fit = new Button { Text = "Fit" };
@@ -136,7 +136,6 @@ internal sealed partial class SceneEditor
             canvas.Picking=active;
             EditorIcons.Active(dropper,active);
             status.Text = active ? "Click a texture pixel · Esc cancels" : $"Brush   #{_brushRgb:X6}";
-            canvas.InvalidateVisual();
         }
         bool ParseHex(out uint rgb)
         {
@@ -166,9 +165,8 @@ internal sealed partial class SceneEditor
         {
             if (int.TryParse(radius.Text,out int r) && r is >=1 and <=64)
             {
-                _paintRadius=r;
+                canvas.Radius=_paintRadius=r;
                 status.Text=$"Brush radius   {r} px";
-                canvas.InvalidateVisual();
             }
             else status.Text="Radius must be 1–64 px";
         };

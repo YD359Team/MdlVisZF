@@ -21,7 +21,8 @@ internal sealed class PaintCanvas : InteractiveControl
     private Point? _hover;
     private float _zoom = 1;
     private (uint Color,int Radius) _ink;
-    internal bool Picking { get; set; }
+    internal bool Picking { get; set { field=value; InvalidateVisual(); } }
+    internal int Radius { get; set { field=value; InvalidateVisual(); } } = 4;
     internal Func<(uint Color,int Radius)?>? Brush;
     internal event Action<uint>? Picked;
     internal event Action<Vector2[],int,uint>? Painted;
@@ -110,7 +111,7 @@ internal sealed class PaintCanvas : InteractiveControl
         if (_hover is Point hover && _drag==null && Inside(UV(hover)))
         {
             var p = Local(hover);
-            float r = Picking ? 8 : Math.Max(3,(Brush?.Invoke()?.Radius ?? 1)*Scale);
+            float r = Picking ? 8 : Math.Max(3,Radius*Scale);
             var ring = new Rectangle(p.X-r,p.Y-r,2*r,2*r);
             g.DrawEllipse(ring,new Color(15,20,26),3);
             g.DrawEllipse(ring,new Color(245,248,255),1);
