@@ -411,6 +411,12 @@ Select an existing PRE2 under **Effects** to edit base parameters. **Play FX**
 isolates the base emitter. Play a clip to see textured PRE2 particles and animated
 parameters. Creation needs a texture slot and an empty or absent BPOS table.
 
+Choose **Style…** for birth, middle and end colors, alpha (0–255) and size.
+Middle time is a fraction of lifetime. Try **Embers**, **Frost** or **Smoke**, then adjust
+the colors with the pickers. **Original** resets the draft. **Apply style** records one
+undo step and keeps the atlas intervals and animated tracks. Speed and emission fields
+have their own **Apply FX** command.
+
 Open **UV → Paint** on a textured mesh for a dedicated painting window.
 Choose a swatch, click the color chip for the spectrum or type a HEX value.
 Right-click the texture to sample RGB, or use **Eyedropper**. Alpha stays locked.
@@ -430,7 +436,7 @@ Open **M0 › → Material layers…** for a static UV0 copy. Use **Add layer** 
 layer above it with Blend mode. Choose a bitmap path, team color or glow, set opacity and filter,
 and toggle wrapping or shading flags. **Apply to mesh** creates a material for the selected geoset.
 Undo restores the old binding and removes the added records. An unsupported shader or animated
-material starts a fresh draft and leaves the original intact. The viewport previews one base map.
+material starts a fresh draft and leaves the original intact. Move up brings a layer toward the top, Move down toward the base.
 
 Open **UV** to see UV0 over the preview image or grid. In object mode, drag
 to move the whole layout. In vertex mode, select points in the 3D view first.
@@ -454,9 +460,13 @@ PNG, true-color TGA (24/32 bit, raw or RLE), BLP1 (paletted or single-scan four-
 to 32 MiB, 4096 per side and 4 megapixels, with 64 MiB decoded per document.
 **Save texture…** exports the decoded RGBA pixels as PNG, 32-bit TGA or paletted BLP1 with eight-bit alpha and mipmaps.
 BLP1 quantizes images with more than 256 colors. Use PNG or TGA to preserve decoded colors.
-This preview uses UV0, the first valid slot-zero reference, nearest filtering and alpha
-cutout on non-opaque layers. For Classic team-color bases the next layer's ordinary bitmap takes
-priority. Team-color blending is still pending. Animated materials and full physically based shading are pending.
+Use **More → Layers** to switch team colors or compare against **Base only**.
+Both preview renderers combine static UV0 layers in file order with nearest sampling,
+layer opacity and seven blend modes. The final image uses alpha cutout. Lighting is applied
+after compositing. Blending against other meshes, team glow and animated layers remain approximate.
+Missing images, different wrap modes on nonconstant images, HD shader layouts and stacks
+above the preview budget use the original single-map path. Each view allows 16 million
+layer samples per texture bind. Changing preview team color leaves MDX and FBX data untouched.
 The demo includes synthetic BLPs in private ZFTX chunks for offline testing.
 Use [WebGL2 preview](https://yd359team.github.io/MdlVisZF/?webgl2) to try
 indexed GPU triangle rendering in the browser. The standard demo and desktop

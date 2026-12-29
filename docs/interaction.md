@@ -510,3 +510,15 @@ Enable Embed diffuse PNG in Export FBX when sending a textured model to Blender.
 The switch defaults off to keep locally resolved game files out of shared exports by default.
 Import loads embedded base maps without accessing arbitrary file paths. Save BLP copies
 in the Textures folder before closing the MDX. Only the references are stored in the model.
+
+### Checking team masks and effects
+
+Change the preview team in More → Layers. Compare with Base only to isolate the mask.
+The selection belongs to the current view, so split views can show different teams.
+Move up and Move down change blend order in the material draft. UV painting still targets
+the source bitmap to keep the mask and the other layers independent.
+
+Open Style on a PRE2 emitter for a three-stage lifetime ramp. Pick colors and set alpha
+and size at birth, middle and end. Set the middle time as a fraction to keep the curve
+when the lifetime changes. Apply style commits the ramp together with its blend mode.
+Cancel keeps the previous style. Play FX shows the result in isolation.

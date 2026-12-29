@@ -893,6 +893,15 @@ try {
     await click(/^Play FX$/);
     await click(/^Stop FX$/);
     const particle = await transform();
+    await click(/^Style…$/);
+    await click(/^Smoke$/);
+    await click(/^Apply style$/);
+    const smoke=await transform();
+    const effect=smoke.indexOf("PRE2")+108;
+    if (smoke.readInt32LE(effect+32)!==0 || smoke.readFloatLE(effect+103)!==14) throw new Error("Smoke ramp missing");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(particle)) throw new Error("Style undo failed");
+    console.log("Verified particle lifetime preset and undo");
     if (particle.indexOf("PRE2") < 0 || particle.readUInt32LE(particle.indexOf("PRE2")+4)!==271) throw new Error("Missing PRE2");
     await click(/^Undo$/);
     if (!(await transform()).equals(clipBase)) throw new Error("Particle undo failed");
