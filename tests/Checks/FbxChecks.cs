@@ -39,8 +39,8 @@ internal static class FbxChecks
         var rigBytes=rig.ExportRiggedFbx();
         for (int i=0;i<rigBytes.Length;i+=2048)
             Console.WriteLine($"FBX_TEST{i} "+Convert.ToBase64String(rigBytes,i,Math.Min(2048,rigBytes.Length-i)));
-        if (!rigBytes.AsSpan().Contains("TransformLink"u8) ||
-            !rigBytes.AsSpan().Contains("BindPose"u8) || rig.ExportFbx().AsSpan().Contains("BindPose"u8))
+        if (rigBytes.AsSpan().IndexOf("TransformLink"u8)<0 ||
+            rigBytes.AsSpan().IndexOf("BindPose"u8)<0 || rig.ExportFbx().AsSpan().IndexOf("BindPose"u8)>=0)
             throw new Exception("FBX skeleton mode failed.");
         Array.Fill(result,(byte)255,27,4);
         try { ModelDocument.FromFbx(new MemoryStream(result)); }
