@@ -157,6 +157,13 @@ try {
     await click(/^Fit view$/);
     await click(/^Split$/);
     await click(/^Copy mesh$/);
+    await click(/^More ›$/,1);
+    await choose(7);
+    const component=await rightScene();
+    if(component.readUInt32LE(component.indexOf("TEXS")+4)!==536) throw new Error("Missing component texture");
+    await click(/^Undo$/,1);
+    if((await rightScene()).readUInt32LE(component.indexOf("MTLS")+4)!==48) throw new Error("Component undo");
+    console.log("Verified component transfer and undo");
     await click(/^Paste mesh$/,1);
     async function rightScene() {
         const [file] = await Promise.all([page.waitForEvent("download",{timeout:8000}),click(/^Export MDX copy$/,1)]);
@@ -222,6 +229,14 @@ try {
     if (empty.includes("VRTX") || empty.includes("SEQS") || empty.readUInt32LE(empty.indexOf("GEOS")+4))
         throw new Error("New model must be empty");
     console.log("Verified new model, Shift+A, Add menu, right-click, cube, sphere, plane, undo and empty export");
+    await Promise.all([oneMesh(), more(0)]);
+    const [fbxFile]=await Promise.all([page.waitForEvent("download",{timeout:10000}),more(6)]);
+    const fbx=await readFile(await fbxFile.path());
+    if (!fbx.includes("Kaydara FBX Binary")) throw new Error("Missing FBX header");
+    const [fbxOpen]=await Promise.all([page.waitForEvent("filechooser",{timeout:10000}),more(5)]);
+    await Promise.all([oneMesh(),fbxOpen.setFiles({name:"Cube.fbx",mimeType:"application/octet-stream",buffer:fbx})]);
+    await checkSolid();
+    console.log("Verified browser FBX exchange");
     await Promise.all([oneMesh(), more(0)]);
     await checkSolid();
     await click(/^Grid: Z = 0$/);
@@ -519,6 +534,10 @@ try {
     }, replaced.toString("base64"));
     if(magenta < 3000) throw new Error("DDS replacement failed: " + magenta);
     console.log("Verified BLP and local DDS preview",magenta);
+    await page.mouse.click(target.x,target.y,{button:"right"});
+    await choose(3);
+    await click(/^Object$/);
+    console.log("Verified mesh context menu");
     await click(/^M0 ›$/);
     await choose(-1);
     const assigned = await transform();
@@ -542,6 +561,11 @@ try {
     }
     await brushPoint();
     if (await paintPixel()!=="240,96,48,255") throw new Error("Initial brush pixel");
+    for (const format of ["TGA","BLP"]) {
+        const [file]=await Promise.all([page.waitForEvent("download",{timeout:10000}),click(new RegExp("^"+format+"$"))]);
+        const bytes=await readFile(await file.path());
+        if (format==="TGA" ? bytes[16]!==32 : bytes.toString("ascii",0,4)!=="BLP1") throw new Error(format+" export");
+    }
     await click(/^Undo paint$/);
     await click(/^Swatch #429EFF$/);
     await brushPoint();
