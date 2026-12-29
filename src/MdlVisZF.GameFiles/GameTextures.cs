@@ -64,7 +64,7 @@ public static partial class GameTextures
         IReadOnlyDictionary<int, PreviewTexture> existing, CancellationToken token = default, bool preferReforged = false)
     {
         var entries = assets.Textures;
-        var pending = assets.Uses.Select(u => assets.PreviewTextureId((uint)u.Material)).Distinct()
+        var pending = assets.PreviewIds
             .Where(id => id >= 0 && !existing.ContainsKey(id) && entries[id].ReplaceableId == 0).ToHashSet();
         var result = new GameResult([], pending.Count, []);
         long remaining = 64L * 1024 * 1024 - existing.Values.Distinct().Sum(i => (long)i.Pixels.Length);

@@ -98,7 +98,7 @@ internal static class GeometryChecks
         }
     }
 
-    private static byte[] Fixture(uint version, bool teamBase = false, bool skin = false, bool secondUV = false)
+    private static byte[] Fixture(uint version, bool teamBase = false, bool skin = false, bool secondUV = false, bool hdMaps = false)
     {
         using var stream = new MemoryStream();
         using var w = new BinaryWriter(stream, Encoding.UTF8, true);
@@ -211,10 +211,12 @@ internal static class GeometryChecks
             if (version >= 1000) w.Write(new byte[20]);
             if (version >= 1100)
             {
-                w.Write(0);
-                w.Write(1);
+                w.Write(hdMaps ? 1 : 0);
+                w.Write(hdMaps ? 4 : 1);
                 w.Write(i);
                 w.Write(0);
+                if (hdMaps)
+                    for (int slot = 1; slot <= 3; slot++) { w.Write(1-i); w.Write(slot); }
             }
             Finish(layer);
             Finish(start);
@@ -391,6 +393,15 @@ internal static class GeometryChecks
                 throw new Exception($"Incorrect mesh for {version}.");
         }
 
+        foreach (uint revision in new uint[] { 1100,1800 })
+        {
+            using var hd = new MemoryStream(Fixture(revision,hdMaps:true));
+            var maps = ModelAssets.Read(hd,MdxIndex.Read(hd));
+            if (maps.MapId(0,0)!=0 || maps.MapId(0,1)!=1 || maps.MapId(0,2)!=1 ||
+                maps.MapId(0,3)!=1 || maps.MapId(1,1)!=0 || maps.MapId(0,4)!=-1 ||
+                !maps.PreviewIds.SequenceEqual(new[]{0,1})) throw new Exception("HD material slot mismatch.");
+        }
+        Console.WriteLine("Reforged normal, ORM and emission slot checks passed.");
         byte[] data = Fixture(1100);
         void Reject(int position, uint value)
         {

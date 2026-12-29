@@ -26,6 +26,7 @@ internal sealed partial class WireView
         _placed = null;
         _place = null;
         _painted = null;
+        if (_paint != null) _frameDirty = true;
         _paint = null;
         _stroke.Clear();
         if (_brushLast != null)
@@ -56,6 +57,7 @@ internal sealed partial class WireView
     internal void PaintWeights(int bone, Action<IReadOnlyDictionary<int,float>> commit)
     {
         PrepareRigTool();
+        _frameDirty = true;
         _paint = bone;
         _painted = commit;
     }

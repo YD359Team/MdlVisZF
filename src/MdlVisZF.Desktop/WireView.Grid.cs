@@ -31,6 +31,7 @@ internal sealed partial class WireView
             };
             EditorIcons.Set(button,path,label);
             EditorIcons.Active(button,_grid == GridPlane.Base);
+            _frameDirty = true;
             InvalidateVisual();
         };
         return button;

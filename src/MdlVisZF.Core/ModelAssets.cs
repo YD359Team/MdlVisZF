@@ -27,7 +27,12 @@ public sealed class ModelAssets
     private readonly HashSet<uint> _opaque = [];
     public bool IsOpaque(uint material) => _opaque.Contains(material);
     public int PreviewTextureId(uint material) => _preview.GetValueOrDefault(material, -1);
-    public bool IsPreviewTexture(int texture) => _preview.ContainsValue(texture);
+    private readonly Dictionary<(uint Material,int Slot),int> _maps = [];
+    private readonly HashSet<int> _legacyHd = [];
+    public int MapId(uint material,int slot) =>
+        slot == 0 ? PreviewTextureId(material) : _maps.GetValueOrDefault((material,slot),-1);
+    public IEnumerable<int> PreviewIds => _preview.Values.Concat(_maps.Values).Distinct();
+    public bool IsPreviewTexture(int texture) => _preview.ContainsValue(texture) || _maps.ContainsValue(texture);
 
     public int MaterialCount { get; private set; }
     public string? Warning { get; private set; }
@@ -61,16 +66,26 @@ public sealed class ModelAssets
             }
             // Classic often places the diffuse bitmap over a team-color base.
             // Keep every link for inspection, but pick one bitmap for preview.
+            var chosen = new Dictionary<int,int>();
             foreach (var use in result._uses)
             {
                 if (use.Slot != 0 || (uint)use.Texture >= result._textures.Count) continue;
+                if (use.Layer != 0 && result._legacyHd.Contains(use.Material)) continue;
                 uint material = (uint)use.Material;
                 if (result._preview.TryGetValue(material, out int first) &&
                     (result._textures[first].ReplaceableId is not (1 or 2) ||
                      result._textures[use.Texture].ReplaceableId != 0)) continue;
                 result._preview[material] = use.Texture;
+                chosen[use.Material] = use.Layer;
                 if (result._filters[(use.Material, use.Layer)] == 0) result._opaque.Add(material);
                 else result._opaque.Remove(material);
+            }
+            foreach (var use in result._uses)
+            {
+                if ((uint)use.Texture >= result._textures.Count || !chosen.TryGetValue(use.Material,out int layer)) continue;
+                // Older HD shaders encode one map per layer. Modern records use explicit slots.
+                int slot = result._legacyHd.Contains(use.Material) ? use.Layer : use.Layer == layer ? use.Slot : -1;
+                if (slot is >= 1 and <= 3) result._maps.TryAdd(((uint)use.Material,slot),use.Texture);
             }
             int broken = result._uses.Count(u => (uint)u.Texture >= result._textures.Count);
             if (broken > 0) result.Warning = $"{broken} invalid texture references";
@@ -109,7 +124,9 @@ public sealed class ModelAssets
             if (MaterialCount >= 16384) throw new InvalidDataException("Too many materials.");
             int shader = version is 900 or 1000 ? 80 : 0;
             long materialEnd = RecordEnd(end, 20 + shader);
-            file.Position += 8 + shader;
+            file.Position += 8;
+            if (shader > 0 && Encoding.ASCII.GetString(input.ReadBytes(shader)).StartsWith("Shader_HD_Default",StringComparison.OrdinalIgnoreCase))
+                _legacyHd.Add(MaterialCount);
             if (!input.ReadBytes(4).AsSpan().SequenceEqual("LAYS"u8))
                 throw new InvalidDataException("Missing LAYS.");
             uint layers = input.ReadUInt32();

@@ -769,6 +769,11 @@ try {
     console.log("Verified pose key insertion, deletion and undo");
     if (errors.length || writes.length) throw new Error(JSON.stringify({errors, writes}));
     console.log("Demo restored at " + url);
+    let trianglePass = false;
+    page.on("console", event => {
+        if (event.text().includes("MDX WebGL2 triangle pass active")) trianglePass = true;
+        if (event.text().includes("MDX WebGL2 fallback")) errors.push(event.text());
+    });
     const gpu = new URL(url);
     gpu.searchParams.set("webgl2","1");
     await Promise.all([loaded(), page.goto(gpu.href,{timeout:90000})]);
@@ -777,6 +782,21 @@ try {
     await page.getByRole("button",{name:/^Ortho ›$/}).waitFor({state:"attached",timeout:5000});
     const webgl = await page.evaluate(() => !!document.getElementById("zf-canvas").getContext("webgl2"));
     if (errors.length || writes.length) throw new Error(JSON.stringify({errors,writes}));
+    if (webgl && !trianglePass) throw new Error("Missing MDX WebGL2 triangle pass");
+    if (webgl) {
+        const teal = await readPixels(async ({base64}) => {
+            const bmp = await createImageBitmap(await (await fetch("data:image/png;base64,"+base64)).blob());
+            const ctx = new OffscreenCanvas(bmp.width,bmp.height).getContext("2d");
+            ctx.drawImage(bmp,0,0);
+            const data = ctx.getImageData(20,200,750,500).data;
+            let count = 0;
+            for (let i=0; i<data.length; i+=4)
+                if (data[i+1]>125 && data[i+1]-data[i]>60 && Math.abs(data[i+1]-data[i+2])<25) count++;
+            return count;
+        });
+        if (teal < 2500) throw new Error("Missing GPU diffuse texture " + teal);
+        console.log("Verified WebGL2 MDX texture pixels",teal);
+    }
     console.log(webgl ? "Verified WebGL2 projection toggle" : "Verified canvas fallback");
 } catch (error) {
     for (const context of browser.contexts())

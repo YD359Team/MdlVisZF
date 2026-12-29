@@ -1,10 +1,12 @@
 import { dotnet } from "./_framework/dotnet.js";
 import * as zf from "./zf.js";
+import * as model from "./model.js";
 
 const status = document.getElementById("status");
 try {
     const runtime = await dotnet.create();
     runtime.setModuleImports("zf", { ...zf });
+    runtime.setModuleImports("model", { ...model });
     const api = await runtime.getAssemblyExports("ZeppelinForms.Browser");
     globalThis.zfExports = api.ZeppelinForms.Browser.Interop;
     await runtime.runMain();

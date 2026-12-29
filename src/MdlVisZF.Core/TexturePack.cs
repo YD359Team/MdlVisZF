@@ -64,7 +64,7 @@ public sealed class TexturePack
         long remaining = 64 * 1024 * 1024 - images.Values.Distinct().Sum(i => (long)i.Pixels.Length);
         var cache = new Dictionary<byte[], PreviewTexture?>();
         var textures = assets.Textures;
-        foreach (int id in assets.Uses.Select(u => assets.PreviewTextureId((uint)u.Material)).Distinct())
+        foreach (int id in assets.PreviewIds)
         {
             if (id < 0 || images.ContainsKey(id) || textures[id].ReplaceableId != 0) continue;
             requested++;
