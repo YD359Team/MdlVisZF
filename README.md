@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/MdlVisZF.webp" alt="MdlVisZF" width="160" height="160"></p>
+
 # MdlVisZF
 
 An independent Warcraft III model editor in development, written in C# on .NET 10.
