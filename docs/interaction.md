@@ -431,4 +431,22 @@ Reforged units on real game assets manually. GPU speed is hardware-dependent.
 Select a bone, mesh or texture and choose More → Add particle emitter. The selected bone becomes the parent. A mesh supplies its centre and preview texture. The fallback is origin and T0. Effects in Outline exposes PRE2 base fields. Apply FX commits one undoable edit. Play FX previews approximate trajectories for the selected emitter without starting the animation clip. Play or scrub a clip to see all emitters with visibility, rate, speed, variation, latitude, gravity and area tracks. Textured view samples head sprites and age ramps, with soft discs for missing images. The bounded preview approximates blending and uses the current parent pose throughout a particle’s lifetime. Tail geometry, emitter-local transforms, squirt bursts, ribbons and popcorn playback are pending. Existing tracks stay in the file. Creation requires a texture slot and no populated bind table.
 
 ### Texture paint
-Select a textured mesh and open UV → Paint. Enter RGB hex and a radius from 1 to 64 texture pixels. Drag to paint, right-click during a stroke to cancel. Hiding UV lines makes small details easier to see. Release updates every mesh using that texture slot in the scene. Undo paint is separate from model undo because PNG and MDX are independent outputs. The scene keeps up to 64 strokes within 32 MiB. PNG writes the current preview resolution with alpha unchanged. The source and game archives stay untouched. Edit UV restores mesh transforms.
+
+Select a textured mesh and open **UV → Paint**. The separate resizable dialog
+leaves the UV transform tools and mesh selection untouched. In a browser the
+dialog is centered inside the canvas. Choose a swatch, open the brush color
+for a spectrum and RGB controls, or enter six HEX digits. Radius is 1–64 source
+pixels. Wheel zoom follows the cursor, middle drag pans and Fit resets the view.
+
+Use Eyedropper and click once to return to the brush. Right-click or Alt+click
+samples directly. Sampling reads raw RGB from the current texture copy, including
+painted details and transparent pixels. It ignores the checkerboard and never
+records a stroke. Esc cancels picking or a gesture. Right-click during a stroke
+cancels it. Completed strokes keep the source alpha and update every mesh using
+that texture slot in the scene.
+
+Done painting and closing the window both retain completed strokes. Ctrl+Z
+outside a text field or Undo paint restores the last stroke for this texture.
+Paint history stays separate from model undo because PNG and MDX are independent
+outputs. The scene keeps up to 64 strokes within 32 MiB. PNG writes the current
+preview resolution. The source and game archives stay untouched.

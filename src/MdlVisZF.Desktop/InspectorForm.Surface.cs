@@ -50,7 +50,7 @@ internal sealed partial class SceneEditor
             }
             Popup(_material, items);
         };
-        var tab = new DockItem("uv", "UV", new DockPanel { Children = { _uvTools, _brushBar, _uvScope, _uv } }) { CanClose = false };
+        var tab = new DockItem("uv", "UV", new DockPanel { Children = { _uvTools, _uvScope, _uv } }) { CanClose = false };
         host.DockTo(tab, DockPosition.Tabbed, properties);
         _openUV.Click += (_, _) => host.Show(tab);
         void Apply(Matrix3x2 transform)

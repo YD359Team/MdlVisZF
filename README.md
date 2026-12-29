@@ -326,7 +326,10 @@ Select an existing PRE2 under **Effects** to edit base parameters. **Play FX**
 isolates the base emitter. Play a clip to see textured PRE2 particles and animated
 parameters. Creation needs a texture slot and an empty or absent BPOS table.
 
-On a textured mesh use **UV → Paint** for RGB strokes with locked alpha.
+Open **UV → Paint** on a textured mesh for a dedicated painting window.
+Choose a swatch, click the color chip for the spectrum or type a HEX value.
+Right-click the texture to sample RGB, or use **Eyedropper**. Alpha stays locked.
+Zoom with the wheel, pan with middle drag and use **Fit** to recenter.
 **Undo paint** affects the active texture. Export **PNG** separately for each
 texture before switching models. Output uses the decoded preview dimensions,
 which may be smaller than the original. MDX export does not embed these pixels.
