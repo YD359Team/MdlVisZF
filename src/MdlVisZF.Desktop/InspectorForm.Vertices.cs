@@ -215,7 +215,7 @@ internal sealed partial class SceneEditor
             return;
         }
         _view.ClearElements();
-        if (_nodesById.Count != _meshes.Count) RebuildScene(_nodesById.Count > _meshes.Count ? -1 : id.Value);
+        if (_nodesById.Count != _meshes.Count || _document?.ImportedMaterials!=materials) RebuildScene(_nodesById.Count > _meshes.Count ? -1 : id.Value);
         else RevealMove(id);
     }
 

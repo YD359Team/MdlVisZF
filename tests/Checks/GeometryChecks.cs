@@ -405,6 +405,24 @@ internal static class GeometryChecks
         foreach (uint version in new uint[] { 800, 900, 1000, 1100, 1200, 1400, 1800 })
         {
             CheckEdits(version);
+            var draft=new ModelDocument(new MemoryStream(Fixture(version)));
+            var beforeLayers=draft.ExportGeometry();
+            var newId=draft.CreateMaterial(0,[new(new(0,@"Textures\Weapon.blp",3),LayerFilter.Blend,17,.4f),
+                new(new(1,"",0),LayerFilter.Additive)]);
+            var afterLayers=draft.ExportGeometry();
+            var reopened=new ModelDocument(new MemoryStream(afterLayers));
+            var layers=reopened.ReadLayers(newId);
+            if (layers.Length!=2 || layers[0].Texture!=new TextureEntry(0,@"Textures\Weapon.blp",3) ||
+                layers[0].Shading!=17 || layers[0].Opacity!=.4f || layers[0].Filter!=LayerFilter.Blend ||
+                layers[1].Texture.ReplaceableId!=1 || layers[1].Filter!=LayerFilter.Additive ||
+                reopened.Meshes[1].MaterialId!=1 || reopened.Meshes[0].MaterialId!=newId)
+                throw new Exception($"Layer copy failed for {version}");
+            draft.Undo();
+            if (!beforeLayers.SequenceEqual(draft.ExportGeometry())) throw new Exception("Layer undo");
+            draft.Redo();
+            if (!afterLayers.SequenceEqual(draft.ExportGeometry())) throw new Exception("Layer redo");
+            try { draft.CreateMaterial(0,[new(new(0,"../escape",0))]); throw new Exception("Unsafe path accepted"); }
+            catch (InvalidDataException) { }
             var original=Fixture(version,teamBase:version==800,hdMaps:version>=1100);
             var to=new ModelDocument(new MemoryStream(original));
             var from=new ModelDocument(new MemoryStream(original));

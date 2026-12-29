@@ -202,6 +202,12 @@ internal sealed partial class SceneEditor
                 _level = level;
             }
             _view.Highlight(mesh);
+            if (_document != null)
+            {
+                var edit=new Button { Text="Material layers…",ToolTip="Create a static material copy for this mesh" };
+                edit.Click+=async (_,_)=>await EditLayers(id);
+                _properties.Children.Add(edit);
+            }
             if (_document != null && !mesh.Positions.IsEmpty && _view.Motion?.Nodes.Any(n => !n.Helper) == true)
                 AddBrushTools(id);
             if (_document == null && !mesh.Positions.IsEmpty)

@@ -562,6 +562,13 @@ try {
     await choose(3);
     await click(/^Object$/);
     console.log("Verified mesh context menu");
+    await click(/^Material layers…$/);
+    await click(/^Add layer$/);
+    await click(/^Apply to mesh$/);
+    const layeredMdx=await transform();
+    if (layeredMdx.readUInt32LE(layeredMdx.lastIndexOf("LAYS")+4)!==2) throw new Error("Missing material layers");
+    await click(/^Undo$/);
+    console.log("Verified material layer copy and undo");
     await click(/^M0 ›$/);
     await choose(-1);
     const assigned = await transform();
