@@ -104,6 +104,11 @@ internal static class FbxChecks
             for (int i=0;i<zipped.Length;i+=1536)
                 Console.WriteLine($"ACTION_TEST{i} "+Convert.ToBase64String(zipped,i,Math.Min(1536,zipped.Length-i)));
         }
+        if (Environment.GetEnvironmentVariable("MDLVIS_ACTION_FIXTURE") is { Length:>0 } path)
+        {
+            using var fixture=new FileStream(path,FileMode.CreateNew);
+            fixture.Write(exported);
+        }
         var roundTrip=new ModelDocument(new MemoryStream(ModelDocument.FromAnimatedFbx(new MemoryStream(exported))));
         if (!roundTrip.Motion.Clips.SequenceEqual(motion.Clips) ||
             Vector3.Distance(roundTrip.Motion.Pose(strike,500)[arm].Translation,hit.Translation)>.002f)

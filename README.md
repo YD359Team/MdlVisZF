@@ -108,6 +108,29 @@ To reproduce the Blender deformation check from the repository root, set
 `blender -b --factory-startup --python-exit-code 1 --python tools/check-fbx-rig.py -- /path/to/Rig.fbx`.
 The script checks the two rest pivots and compares every vertex after rotating the child bone.
 
+### 0.2.0 development · FBX animation exchange
+
+Use **More → Import FBX · rig and clips…** with an armature and its skinned meshes.
+In Blender enable Bake Animation and All Actions, with sampling step 1 and Simplify 0.
+Each FBX stack becomes a separate editable MDX sequence. The importer reads one baked layer per
+stack, linear samples of XYZ local translation, rotation and scale, and converts times to milliseconds.
+It preserves movement of the root, offsets relative to the bind pose and weights on UV seams.
+Use the separate rest-pose command for a file without animation.
+
+To animate an existing character, import the FBX in A, open the destination MDX in B and choose
+a source clip. In B open **Retarget…**, review bone mappings, preview and use **Import clip**.
+Undo removes the transfer. Keep the original file for materials, custom bind frames and effects.
+
+**More → Export FBX · rig and clips…** writes all sequences as actions with baked samples at
+30 fps plus local key times. Check the actions in Blender's Action Editor. The two directions
+exchange sampled poses. Curve handles, constraints, IK controls and independent global clocks
+are outside this workflow. Use a single compatible XYZ rig, with no pre/post rotations or shear.
+Animation-only files without mesh bindings are unsupported.
+
+To reproduce the two-action test, set `MDLVIS_ACTION_FIXTURE` to an unused absolute .fbx path
+for one run of `dotnet run --project tests/Checks -c Release`. Then run
+`blender -b --factory-startup --python-exit-code 1 --python tools/check-fbx-actions.py -- /path/to/Actions.fbx`.
+
 ### Inspect the model
 
 Hover over a toolbar icon to see its action and shortcut. The names in this

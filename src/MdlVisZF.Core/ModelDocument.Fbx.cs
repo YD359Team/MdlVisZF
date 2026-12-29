@@ -96,6 +96,7 @@ public sealed partial class ModelDocument
             Leaf("Version",1000);
             Node("Properties70",()=>{
                 void Axis(string key,int value) => Leaf("P",key,"int","Integer","",value);
+                if (animated) Leaf("P","TimeMode","enum","","",6);
                 Axis("UpAxis",1); Axis("UpAxisSign",1); Axis("FrontAxis",2);
                 Axis("FrontAxisSign",1); Axis("CoordAxis",0); Axis("CoordAxisSign",1);
                 Leaf("P","UnitScaleFactor","double","Number","",100d);

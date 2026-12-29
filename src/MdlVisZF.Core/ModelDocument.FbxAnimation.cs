@@ -4,6 +4,8 @@ namespace MdlVisZF.Core;
 
 public sealed partial class MdxMotion
 {
+    internal bool HasFbxChannel(int bone,string tag) => _tracks[bone].Any(t=>t.Tag==tag);
+
     internal Vector3 FbxValue(int bone,MotionClip clip,int ms,string tag,Vector3 offset,Vector3 previous)
     {
         var track=_tracks[bone].Find(t=>t.Tag==tag);
@@ -70,12 +72,20 @@ public sealed partial class ModelDocument
                 var offset=joint.Pivot-(joints.GetValueOrDefault(joint.Parent)?.Pivot ?? default);
                 foreach (var (tag,property,label) in new[]{("KGTR","Lcl Translation","T"),("KGRT","Lcl Rotation","R"),("KGSC","Lcl Scaling","S")})
                 {
+                    // Blender retains the last pose of bones absent from the next action.
+                    // Give channels used by any clip an explicit rest value in inactive clips.
+                    if (!Motion.HasFbxChannel(joint.Id,tag) && (any || joint.Id!=lastId || tag!="KGSC")) continue;
                     var values=new Vector3[times.Length];
                     Vector3 last=default;
                     for (int i=0;i<times.Length;i++)
                         values[i]=last=Motion.FbxValue(joint.Id,clip,times[i],tag,offset,last);
                     Vector3 rest=tag=="KGTR" ? new(offset.X,offset.Z,-offset.Y) : tag=="KGSC" ? Vector3.One : default;
-                    if (values.All(v=>v==rest) && (any || joint.Id!=lastId || tag!="KGSC")) continue;
+                    var curveTimes=keyTimes;
+                    if (values.Length>2 && values.All(v=>v==values[0]))
+                    {
+                        values=[values[0],values[^1]];
+                        curveTimes=[keyTimes[0],keyTimes[^1]];
+                    }
                     any=true;
                     long group=next++;
                     node("AnimationCurveNode",()=>node("Properties70",()=>{
@@ -91,7 +101,7 @@ public sealed partial class ModelDocument
                         node("AnimationCurve",()=>{
                             node("Default",null,(double)values[0][axis]);
                             node("KeyVer",null,4008);
-                            node("KeyTime",null,keyTimes);
+                            node("KeyTime",null,curveTimes);
                             node("KeyValueFloat",null,values.Select(v=>v[axis]).ToArray());
                             node("KeyAttrFlags",null,new int[]{4});
                             node("KeyAttrDataFloat",null,new float[4]);
