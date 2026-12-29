@@ -81,14 +81,26 @@ split normals and the first UV set. Split large objects before export (65,536 ve
 **More → Export FBX · static meshes…** writes binary FBX 7.4 with one object per nonempty geoset in rest pose, including all LODs.
 Keep the original MDX for materials, textures, skeletons, animation, collisions and effects. Those data are outside this FBX workflow.
 
-### 0.2.0 development · FBX skeleton export
+### 0.2.0 development · FBX skeleton exchange
 
 Choose **More → Export FBX · skeleton and weights…** to send the rest meshes, UV0, normals,
 bone hierarchy and skin weights to Blender. Classic matrix groups use equal weights.
 Reforged SKIN uses normalized influences including wide bone IDs. Helpers become bones.
 The exporter builds a neutral bind pose from MDX pivots. Custom BPOS orientations,
-animation clips, effects and materials remain in the MDX. FBX import still reads static meshes.
+animation clips, effects and materials remain in the MDX.
 For incomplete bindings use the static export or repair the affected vertices first.
+
+For the return trip, export the armature and its skinned meshes from Blender using binary FBX,
+-Z forward and Y up. Use **More → Import FBX · skeleton and weights…**.
+This creates an editable MDX 1100 model with rest pivots, parent links, UV0 and SKIN.
+Save as a new MDX and keep the original FBX. Materials use a placeholder. Animation, bone roll
+and custom bind orientations are excluded. You can create new clips on the imported skeleton.
+
+Use 1–256 uniquely named bones (79 UTF-8 bytes per name), one skin per mesh and
+1–4 influences per used vertex. In Blender, use **Weights → Limit Total** and
+**Normalize All** before export. The importer splits UV and normal seams, copies
+weights to each split vertex and quantizes each set to a total of 255.
+For a mix of skinned and static objects, export them separately.
 
 To reproduce the Blender deformation check from the repository root, set
 `MDLVIS_RIG_FIXTURE` to a new absolute .fbx path for one run of

@@ -483,3 +483,10 @@ Load PNG or true-color TGA (24/32 bit, raw or RLE) alongside BLP1 and DDS. Save 
 Use More → Export FBX · skeleton and weights to preserve the pivot hierarchy for posing in Blender.
 The separate static command still works when rig data is missing. The rigged command stops at the first
 unresolved weight and identifies its geoset. It exports rest coordinates regardless of the current clip.
+
+Use More → Import FBX · skeleton and weights for a skinned model. This separate command
+keeps static FBX import available for props and documents without valid bindings.
+It verifies the skeleton and weights before replacing the scene. The resulting MDX 1100
+has an editable rest skeleton. Choose a bone and create a clip to test a pose.
+Manual check with Blender 4.3.2 and a translated two-bone armature should place the
+pivots in model space and preserve weights across split normals. Check in-game separately.

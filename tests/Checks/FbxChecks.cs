@@ -39,6 +39,9 @@ internal static class FbxChecks
         var doc=new ModelDocument(file);
         var root=doc.Motion.Nodes.Single(n=>n.Name=="Root");
         var arm=doc.Motion.Nodes.Single(n=>n.Name=="Arm");
+        var tip=doc.Motion.Nodes.Single(n=>n.Name=="Arm_end");
+        if (tip.Parent!=arm.Id || Vector3.Distance(tip.Pivot,new(3,3,5))>.001f)
+            throw new Exception($"Blender terminal bone {tip.Pivot}.");
         if (arm.Parent!=root.Id || Vector3.Distance(root.Pivot,new(2,3,3))>.001f ||
             Vector3.Distance(arm.Pivot,new(2,3,4))>.001f) throw new Exception("FBX rest pose.");
         var m=doc.Meshes.Single();
@@ -55,6 +58,18 @@ internal static class FbxChecks
             throw new Exception("Imported SKIN edit lost.");
         doc.Undo();
         if (!doc.ExportGeometry().SequenceEqual(bytes)) throw new Exception("Imported SKIN undo failed.");
+        int clip=doc.AddClip("Stand",1000);
+        doc.SetKey(arm.Id,PoseChannel.Move,clip,500,new Vector4(4,0,0,0));
+        var animated=new ModelDocument(new MemoryStream(doc.ExportGeometry()));
+        var pose=animated.Motion.Pose(clip,500);
+        var mesh=animated.Meshes.Single();
+        for (int i=0;i<mesh.Positions.Length;i++)
+        {
+            var p=mesh.Positions.Span[i];
+            var expected=p+Vector3.UnitX*(p.Z>4 ? 4*191f/255 : 0);
+            if (Vector3.Distance(mesh.Deform(i,p,pose),expected)>.001f) throw new Exception("Imported skin pose.");
+        }
+        Console.WriteLine("Blender FBX import, seam weights, terminal pivot, editing and animated MDX reload passed.");
     }
 
     public static void Run()

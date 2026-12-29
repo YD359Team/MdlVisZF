@@ -25,7 +25,16 @@ internal static partial class FbxReader
         {
             var bones=objects.Where(o=>o.Tag=="Model" && o.At(2) as string=="LimbNode").ToArray();
             if (bones.Length is <1 or >256) throw Bad("skeleton. Use 1–256 bones");
-            foreach (var b in bones) _ids.Add(b.Id,_ids.Count);
+            foreach (var b in bones)
+                if (b.Id==0 || !_ids.TryAdd(b.Id,_ids.Count)) throw Bad("duplicate or reserved bone ID");
+            static long SingleLink(IEnumerable<long> targets,string kind)
+            {
+                using var it=targets.GetEnumerator();
+                if (!it.MoveNext()) throw Bad($"missing {kind} link");
+                long id=it.Current;
+                if (it.MoveNext()) throw Bad($"ambiguous {kind} link");
+                return id;
+            }
             foreach (var pose in objects.Where(o=>o.Tag=="Pose" && o.At(2) as string=="BindPose"))
             foreach (var item in pose.Children.Where(n=>n.Tag=="PoseNode"))
             {
@@ -38,14 +47,14 @@ internal static partial class FbxReader
             var skins=new Dictionary<long,long>();
             foreach (var skin in objects.Where(o=>o.Tag=="Deformer" && o.At(2) as string=="Skin"))
             {
-                long geo=links[skin.Id].Single();
+                long geo=SingleLink(links[skin.Id],"mesh");
                 if (!_clusters.TryAdd(geo,[])) throw Bad("multiple skins on one mesh");
                 skins.Add(skin.Id,geo);
             }
             foreach (var cluster in objects.Where(o=>o.Tag=="Deformer" && o.At(2) as string=="Cluster"))
             {
-                if (!skins.TryGetValue(links[cluster.Id].Single(),out long geo)) throw Bad("cluster link");
-                long joint=owner[cluster.Id].Single(_ids.ContainsKey);
+                if (!skins.TryGetValue(SingleLink(links[cluster.Id],"skin"),out long geo)) throw Bad("cluster link");
+                long joint=SingleLink(owner[cluster.Id].Where(_ids.ContainsKey),"bone");
                 if (cluster.Get("TransformLink")!=null)
                     _bind.TryAdd(joint,Matrix(cluster.ArrayOf<double[]>("TransformLink")));
                 _clusters[geo].Add((_ids[joint],cluster));
@@ -58,8 +67,16 @@ internal static partial class FbxReader
                 if (name.Length==0) name=$"Bone{id}";
                 if (Encoding.UTF8.GetByteCount(name)>79 || name.Any(char.IsControl) || !names.Add(name))
                     throw Bad("bone names. Use unique names of at most 79 UTF-8 bytes");
-                int parent=_ids.GetValueOrDefault(links[bone.Id].Where(_ids.ContainsKey).SingleOrDefault(),-1);
-                if (!_bind.TryGetValue(bone.Id,out var global)) throw Bad($"missing bind pose for {name}");
+                long[] parents=links[bone.Id].Where(_ids.ContainsKey).Take(2).ToArray();
+                if (parents.Length>1) throw Bad($"multiple parents for {name}");
+                int parent=parents.Length==0 ? -1 : _ids[parents[0]];
+                if (!_bind.TryGetValue(bone.Id,out var global))
+                {
+                    // Blender can emit an unweighted terminal bone outside the bind pose.
+                    if (parent<0 || owner[bone.Id].Any(_ids.ContainsKey) || links[bone.Id].Any(x=>!_ids.ContainsKey(x)) ||
+                        !_bind.TryGetValue(parents[0],out var parentBind)) throw Bad($"missing bind pose for {name}");
+                    global=Local(bone)*parentBind;
+                }
                 var pivot=Vector3.Transform(global.Translation,basis);
                 if (!float.IsFinite(pivot.LengthSquared())) throw Bad("pivot");
                 joints.Add(new(name,id,parent,pivot,false));
