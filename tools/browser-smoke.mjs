@@ -242,6 +242,16 @@ try {
     const actionMdx=await transform();
     if (!["SEQS","Stand Spin","KGRT","KGTR"].every(key=>actionMdx.includes(key))) throw new Error("Missing MDX tracks");
     console.log("Verified animated FBX exchange");
+    const [clipOpen]=await Promise.all([page.waitForEvent("filechooser",{timeout:10000}),fbxMenu("import",3)]);
+    await clipOpen.setFiles({name:"Clips.fbx",mimeType:"application/octet-stream",buffer:actions});
+    await click(/^FBX · /);
+    await choose(-1);
+    await click(/^Import clip$/);
+    const withClip=await transform();
+    if (!withClip.includes("Stand Spin 2")) throw new Error("FBX clip missing from target");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(actionMdx)) throw new Error("FBX clip changed original model");
+    console.log("Verified importing a single FBX action and undo");
     await Promise.all([oneMesh(),more(0)]);
     const [rigFile]=await Promise.all([page.waitForEvent("download",{timeout:10000}),fbxMenu("export",1)]);
     const rigData=await readFile(await rigFile.path());

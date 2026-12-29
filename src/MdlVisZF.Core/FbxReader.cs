@@ -18,7 +18,7 @@ internal static partial class FbxReader
 
     private static InvalidDataException Bad(string field) => new($"Invalid or unsupported FBX {field}.");
 
-    private static Node Parse(Stream stream,bool rigged,bool animated,bool media)
+    private static Node Parse(Stream stream,bool rigged,bool animated,bool media,bool clipsOnly)
     {
         if (stream.Length is <27 or >ModelDocument.MaxEditBytes) throw Bad("size (64 MiB limit)");
         using var r = new BinaryReader(stream,Encoding.UTF8,true);
@@ -88,6 +88,11 @@ internal static partial class FbxReader
                 if (end==0) break;
                 if (++nodes>150000 || end>limit || end<stream.Position+len) throw Bad("node bounds");
                 string tag=Encoding.ASCII.GetString(r.ReadBytes(len));
+                if (clipsOnly && tag is "Geometry" or "Deformer")
+                {
+                    stream.Position=end;
+                    continue;
+                }
                 if (tag is not ("Objects" or "Geometry" or "Model" or "Connections" or "C" or
                     "GlobalSettings" or "Properties70" or "P" or "Vertices" or "PolygonVertexIndex" or
                     "LayerElementNormal" or "LayerElementUV" or "MappingInformationType" or
@@ -173,9 +178,9 @@ internal static partial class FbxReader
         return result;
     }
 
-    internal static IEnumerable<Geoset> Read(Stream stream,List<RigNode>? joints=null,Animation? animation=null,List<PreviewTexture>? media=null)
+    internal static IEnumerable<Geoset> Read(Stream stream,List<RigNode>? joints=null,Animation? animation=null,List<PreviewTexture>? media=null,bool clipsOnly=false)
     {
-        var root=Parse(stream,joints!=null,animation!=null,media!=null);
+        var root=Parse(stream,joints!=null,animation!=null,media!=null,clipsOnly);
         var objects=root.Get("Objects")?.Children ?? throw Bad("objects");
         var settings=root.Get("GlobalSettings");
         double Number(string key,double fallback) => settings?.Property(key) is {Length:>=5} p ? Convert.ToDouble(p[4]) : fallback;
@@ -196,8 +201,9 @@ internal static partial class FbxReader
             .ToLookup(c=>Convert.ToInt64(c.At(1)),c=>Convert.ToInt64(c.At(2)));
         var materials=media==null ? null : EmbeddedMaps(objects,root.Get("Connections")?.Children ?? [],media);
         var conversion=basis*Matrix4x4.CreateScale(scale);
-        var rig=joints==null ? null : new Skeleton(objects,links,conversion,joints);
-        if (animation!=null) rig!.ImportClips(animation,objects,root.Get("Connections")!.Children,models,links,conversion,joints!);
+        var rig=joints==null ? null : new Skeleton(objects,links,conversion,joints,clipsOnly);
+        if (animation!=null) rig!.ImportClips(animation,objects,root.Get("Connections")?.Children ?? throw Bad("connections"),models,links,conversion,joints!);
+        if (clipsOnly) yield break;
         int meshes=0,vertices=0,indices=0,corners=0;
         foreach (var geo in objects.Where(n=>n.Tag=="Geometry" && n.At(2) as string=="Mesh"))
         foreach (long instance in links[geo.Id].Where(models.ContainsKey).DefaultIfEmpty())

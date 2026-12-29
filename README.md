@@ -124,6 +124,13 @@ The script checks the two rest pivots and compares every vertex after rotating t
 
 ### 0.2.0 development · FBX animation exchange
 
+To add one action to an open rig, use **More → Import FBX → Clip onto current rig…**.
+Pick an action in the FBX dropdown, check bone matches, preview it and choose **Import clip**.
+An existing clip with the same name is kept and the new name gets a numeric suffix.
+Undo removes the imported clip. This mode skips meshes, skin weights and embedded images.
+Armature-only exports without a bind pose use the default local transforms as the rest frame.
+Check the preview if your exporter uses a posed frame as its default.
+
 Use **More → Import FBX → Rig and clips…** with an armature and its skinned meshes.
 In Blender enable Bake Animation and All Actions, with sampling step 1 and Simplify 0.
 Each FBX stack becomes a separate editable MDX sequence. The importer reads one baked layer per

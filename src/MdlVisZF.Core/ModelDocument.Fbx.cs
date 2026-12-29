@@ -7,6 +7,19 @@ public sealed partial class ModelDocument
 {
     internal static ReadOnlySpan<byte> FbxHeader => "Kaydara FBX Binary  \0\x1a\0"u8;
 
+    public static MdxMotion ReadFbxClips(Stream input)
+    {
+        List<RigNode> joints=[];
+        var animation=new FbxReader.Animation();
+        // Enumerate the reader for its skeleton and clip data only.
+        foreach (var _ in FbxReader.Read(input,joints,animation,clipsOnly:true)) { }
+        using var file=new MemoryStream(StarterModel.Rig(joints,animation),false);
+        var motion=MdxMotion.Read(file,MdxIndex.Read(file));
+        if (motion.Nodes.Count!=joints.Count || motion.Clips.Count!=animation.Clips.Count)
+            throw new InvalidDataException("Incomplete FBX animation.");
+        return motion;
+    }
+
     public static byte[] FromFbx(Stream input)
     {
         return ImportFbx(input,null);

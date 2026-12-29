@@ -116,7 +116,19 @@ internal static class FbxChecks
         if (ModelDocument.FromRiggedFbx(new MemoryStream(broken)).AsSpan().IndexOf("SEQS"u8)>=0)
             throw new Exception("Rest import read the animation.");
         var target=new ModelDocument(new MemoryStream(StarterModel.Cube()));
-        var imported=target.ImportBoneClip(motion,walk,"March");
+        // Blender 4.3.2 armature only, no bind pose. Root moves two units in one second.
+        using var march=new StreamReader(typeof(FbxChecks).Assembly.GetManifestResourceStream("Checks.Fixtures.BlenderMarch.base64")!);
+        using var packed=new GZipStream(new MemoryStream(Convert.FromBase64String(march.ReadToEnd())),CompressionMode.Decompress);
+        using var armature=new MemoryStream();
+        packed.CopyTo(armature);
+        armature.Position=0;
+        var clips=ModelDocument.ReadFbxClips(armature);
+        if (clips.Clips.Single().Name!="March" || Vector3.Distance(clips.Nodes.Single().Pivot,new(2,3,4))>.001f ||
+            Vector3.Distance(clips.Pose(0,500)[0].Translation,Vector3.UnitX)>.001f)
+            throw new Exception($"Armature-only FBX mismatch: {clips.Clips[0].Name}, {clips.Nodes[0].Pivot}, {clips.Pose(0,500)[0].Translation}");
+        var skinned=ModelDocument.ReadFbxClips(new MemoryStream(exported));
+        if (!skinned.Clips.SequenceEqual(motion.Clips)) throw new Exception("Missing FBX actions");
+        var imported=target.ImportBoneClip(clips,0,"March");
         if (Math.Abs(target.Motion.Pose(imported.Clip,500)[0].M41-1)>.001f) throw new Exception("FBX retarget");
         target.Undo();
         if (target.HasEdits) throw new Exception("FBX retarget undo");

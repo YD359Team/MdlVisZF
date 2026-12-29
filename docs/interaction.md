@@ -522,3 +522,10 @@ Open Style on a PRE2 emitter for a three-stage lifetime ramp. Pick colors and se
 and size at birth, middle and end. Set the middle time as a fraction to keep the curve
 when the lifetime changes. Apply style commits the ramp together with its blend mode.
 Cancel keeps the previous style. Play FX shows the result in isolation.
+
+### Import one action from an FBX
+
+Clip onto current rig uses the same mapping and preview controls as split view.
+It leaves both scenes open. Pick an action from the FBX button. Switching actions
+stops preview and keeps the bone assignments. Cancel restores the current frame.
+Import clip appends a sequence to the destination and records one undo step.

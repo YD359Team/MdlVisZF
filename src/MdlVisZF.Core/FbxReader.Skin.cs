@@ -21,7 +21,7 @@ internal static partial class FbxReader
                 (float)v[12],(float)v[13],(float)v[14],(float)v[15]);
         }
 
-        public Skeleton(List<Node> objects,ILookup<long,long> links,Matrix4x4 basis,List<RigNode> joints)
+        public Skeleton(List<Node> objects,ILookup<long,long> links,Matrix4x4 basis,List<RigNode> joints,bool clipsOnly)
         {
             var bones=objects.Where(o=>o.Tag=="Model" && o.At(2) as string=="LimbNode").ToArray();
             if (bones.Length is <1 or >256) throw Bad("skeleton. Use 1–256 bones");
@@ -58,6 +58,28 @@ internal static partial class FbxReader
                 if (cluster.Get("TransformLink")!=null)
                     _bind.TryAdd(joint,Matrix(cluster.ArrayOf<double[]>("TransformLink")));
                 _clusters[geo].Add((_ids[joint],cluster));
+            }
+            if (clipsOnly)
+            {
+                // Armature-only Blender exports typically omit the bind pose.
+                var models=objects.Where(o=>o.Tag=="Model").ToDictionary(o=>o.Id);
+                foreach (var bone in bones)
+                {
+                    if (_bind.ContainsKey(bone.Id)) continue;
+                    var rest=Matrix4x4.Identity;
+                    long id=bone.Id;
+                    var visited=new HashSet<long>();
+                    while (id!=0)
+                    {
+                        if (!visited.Add(id) || visited.Count>256) throw Bad("animation hierarchy");
+                        if (_bind.TryGetValue(id,out var frame)) { rest*=frame; break; }
+                        rest*=Local(models[id]);
+                        var parents=links[id].Where(models.ContainsKey).Take(2).ToArray();
+                        if (parents.Length>1) throw Bad("ambiguous animation hierarchy");
+                        id=parents.FirstOrDefault();
+                    }
+                    _bind.Add(bone.Id,rest);
+                }
             }
             HashSet<string> names=new(StringComparer.OrdinalIgnoreCase);
             foreach (var bone in bones)

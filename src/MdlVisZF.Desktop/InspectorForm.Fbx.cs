@@ -36,6 +36,9 @@ internal sealed partial class SceneEditor
             doc=>doc.ExportRiggedFbx(embed ? _images : null),doc=>$"{doc.Motion.Nodes.Count} bones · rest pose only");
         Option("Rig and clips","open-actions","Animated",ModelDocument.FromAnimatedFbx,
             doc=>doc.ExportAnimatedFbx(embed ? _images : null),doc=>$"{doc.Motion.Clips.Count} clips · {doc.Motion.Nodes.Count} bones");
+        var clips=new MenuItem { Text="Clip onto current rig…" };
+        clips.Click+=async (_,_)=>await OpenFbxClips(picker);
+        import.Items.Add(clips);
         var toggle=new MenuItem { Text="Embed diffuse PNG · Off" };
         toggle.Click+=(_,_)=>{
             embed=!embed;
@@ -43,6 +46,37 @@ internal sealed partial class SceneEditor
         };
         export.Items.Add(toggle);
         return (import,export);
+    }
+
+    private async Task OpenFbxClips(Func<string,string?>? picker)
+    {
+        if (_document is not { } doc || !doc.Motion.Nodes.Any(n=>!n.Helper))
+        {
+            _editStatus.Text="Open a model with bones before importing a clip.";
+            return;
+        }
+        try
+        {
+            MdxMotion clips;
+            if (picker!=null)
+            {
+                if (picker("open-actions") is not string path) return;
+                using var file=File.OpenRead(path);
+                clips=ModelDocument.ReadFbxClips(file);
+            }
+            else
+            {
+                var selected=await FileDialog.PickFileAsync(_owner,new FileDialogOptions
+                {
+                    Title="Import clip onto current rig",Filters=[new FileFilter("Binary FBX","fbx")]
+                });
+                if (selected==null) return;
+                await using var file=await selected.OpenReadAsync();
+                clips=ModelDocument.ReadFbxClips(file);
+            }
+            if (_document==doc) _owner.BeginFbxRetarget(this,clips);
+        }
+        catch (Exception ex) { await MessageBox.ShowAsync(_owner,ex.Message); }
     }
 
     private async Task ImportFbxAsync(Func<string,string?>? picker,string pickerId,string label,
