@@ -13,7 +13,7 @@ public sealed class TexturePack
         string key = path.Replace('\\', '/');
         if (key.Length is 0 or > 512 || key.Contains(':') || key.Any(char.IsControl) ||
             key.Split('/').Any(s => s is "" or "." or ".." || s.Trim() != s)) return null;
-        return key.EndsWith(".blp", StringComparison.OrdinalIgnoreCase) ||
+        return key.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || key.EndsWith(".tga", StringComparison.OrdinalIgnoreCase) || key.EndsWith(".blp", StringComparison.OrdinalIgnoreCase) ||
             key.EndsWith(".dds", StringComparison.OrdinalIgnoreCase) ? key : null;
     }
 
@@ -22,6 +22,11 @@ public sealed class TexturePack
         // Reforged TEXS often stores the artist's source name. Resolve the
         // compiled game texture without treating TIFF as a supported ZIP entry.
         string extension = Path.GetExtension(path);
+        if (extension.Equals(".png",StringComparison.OrdinalIgnoreCase) || extension.Equals(".tga",StringComparison.OrdinalIgnoreCase))
+        {
+            if (Key(path) is string exact) yield return exact;
+            if (extension.Equals(".png",StringComparison.OrdinalIgnoreCase)) yield break;
+        }
         if (extension.Equals(".tif", StringComparison.OrdinalIgnoreCase) ||
             extension.Equals(".tiff", StringComparison.OrdinalIgnoreCase))
             path = path[..^extension.Length] + ".dds";

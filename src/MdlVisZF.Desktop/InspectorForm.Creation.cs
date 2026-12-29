@@ -28,6 +28,37 @@ internal sealed partial class SceneEditor
         _view.Focus();
     }
 
+    private List<MenuItem> ObjectCommands()
+    {
+        List<MenuItem> items = [];
+        void Command(string text, Action action, bool enabled=true)
+        {
+            var item = new MenuItem { Text=text, IsEnabled=enabled };
+            item.Click += (_,_) => { _view.Focus(); action(); };
+            items.Add(item);
+        }
+        Command("Move",()=>_view.ChooseOperation(WireView.Operation.Move));
+        Command("Rotate",()=>_view.ChooseOperation(WireView.Operation.Rotate));
+        Command("Scale",()=>_view.ChooseOperation(WireView.Operation.Scale));
+        items.Add(MenuItem.Separator);
+        Command(_view.VertexMode ? "Object mode" : "Edit vertices",()=>
+        {
+            _view.SetVertexMode(!_view.VertexMode);
+            UpdateEditBar();
+        });
+        if (_view.VertexMode)
+        {
+            Command("Select all",()=>VertexCommand(Key.A));
+            Command("Copy selection",()=>VertexCommand(Key.C),_copy.IsEnabled);
+            Command("Cut selection",()=>VertexCommand(Key.X),_cut.IsEnabled);
+        }
+        else Command("Copy mesh",CopyGeometry,_copyMesh.IsEnabled);
+        Command("Paste mesh",PasteGeometry,_pasteMesh.IsEnabled);
+        items.Add(MenuItem.Separator);
+        Command(_view.VertexMode ? "Delete selection" : "Delete mesh",DeleteSelection,_delete.IsEnabled);
+        return items;
+    }
+
     private void SetupCreation()
     {
         foreach (var kind in Enum.GetValues<Primitive>())
@@ -52,6 +83,7 @@ internal sealed partial class SceneEditor
             };
             _primitives.Add(item);
         }
+        _view.ObjectMenu = ObjectCommands;
         _add.Click += (_,_) => Popup(_add,_primitives);
         _view.AddRequested += position => { if (_add.IsEnabled) _owner.ShowContextMenu(_primitives,position); };
     }

@@ -471,3 +471,9 @@ Create a first root box or sphere from all rest vertices on supported models.
 Fit and numeric edits affect the selected CLID independently of extent repair.
 Preserve existing parents and tracks. Plane and cylinder editing, adding more
 shapes, and creation on complex node tables are pending. Test selection in game.
+
+### Preview and object actions
+
+The game browser opens a read-only viewport with amber framing. **Open in scene** commits the choice. **Back to scene** keeps the current document. Right-click a mesh for selection-specific tools, or empty space to insert a primitive. Shift+A always opens Add, including over dense meshes.
+
+Load PNG or true-color TGA (24/32 bit, raw or RLE) alongside BLP1 and DDS. Save texture and the painting window export the loaded resolution, which can be a reduced mip. PNG and TGA preserve RGBA. BLP1 uses a shared palette (up to 256 colors), eight-bit alpha and mipmaps. Save the texture separately and check the texture path in the model.

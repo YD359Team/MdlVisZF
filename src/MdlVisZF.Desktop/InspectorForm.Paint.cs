@@ -59,10 +59,12 @@ internal sealed partial class SceneEditor
         var undo = new Button { Text = "Undo paint", ToolTip = "Undo stroke · Ctrl+Z" };
         var fit = new Button { Text = "Fit" };
         var png = new Button { Text = "PNG", ToolTip = "Export this texture separately" };
+        var tga = new Button { Text="TGA",ToolTip="32-bit RGBA texture" };
+        var blp = new Button { Text="BLP",ToolTip="BLP1 · up to 256 colors, 8-bit alpha and mipmaps" };
         var bar = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 5, Docking = Dock.Top,
-            Padding = new(6), OverflowX = Overflow.Auto, Children = { done, undo, fit, png }
+            Padding = new(6), OverflowX = Overflow.Auto, Children = { done, undo, fit, png, tga, blp }
         };
         StyleToolbar(bar);
         EditorIcons.Active(done,true);
@@ -227,30 +229,22 @@ internal sealed partial class SceneEditor
                 e.Handled=true;
             }
         };
-        png.Click += async (_,_) =>
+        void Export(Button button,string format)
         {
-            if (!_images.TryGetValue(id,out var current)) return;
-            try
+            button.Click += async (_,_) =>
             {
-                string name = $"Texture-T{id}.png";
-                if (download != null) download(name,current.ToPng());
-                else
+                if (!_images.TryGetValue(id,out var current)) return;
+                try
                 {
-                    string? path = picker != null ? picker("png") :
-                        await FileDialog.SaveFileAsync(window,new FileDialogOptions
-                        {
-                            Title = "Export a new PNG", FileName = name, Filters = [new FileFilter("PNG","png")]
-                        });
-                    if (string.IsNullOrWhiteSpace(path)) return;
-                    if (!path.EndsWith(".png",StringComparison.OrdinalIgnoreCase)) path += ".png";
-                    var bytes = current.ToPng();
-                    using var file = new FileStream(path,FileMode.CreateNew);
-                    file.Write(bytes);
+                    if (await SaveTexture(window,id,current,format,picker,download))
+                        status.Text = $"T{id} · {format.ToUpperInvariant()} export requested";
                 }
-                status.Text = $"T{id} · PNG export requested";
-            }
-            catch (Exception ex) { await MessageBox.ShowAsync(window,ex.Message); }
-        };
+                catch (Exception ex) { await MessageBox.ShowAsync(window,ex.Message); }
+            };
+        }
+        Export(png,"png");
+        Export(tga,"tga");
+        Export(blp,"blp");
         return window;
     }
 }

@@ -182,7 +182,7 @@ internal sealed partial class SceneEditor
         var minus = new MenuItem { Text = "Zoom out" };
         plus.Click += (_, _) => _view.Zoom(1);
         minus.Click += (_, _) => _view.Zoom(-1);
-        SetupTextures(nativePicker);
+        SetupTextures(nativePicker, download);
         SetupPacks(nativePicker);
         Button[] navigation = [tool, reset, _lod, _clear, _mode, _view.GridButton(), _view.ProjectionButton(), _view.ViewButton()];
         var viewTools = ToolGroup();
@@ -240,7 +240,7 @@ internal sealed partial class SceneEditor
         var surface = new StackPanel
         {
             Docking = Dock.Top, Orientation = Orientation.Horizontal, Spacing = 3,
-            OverflowX = Overflow.Auto, Children = { _material, _openUV, _loadTexture }
+            OverflowX = Overflow.Auto, Children = { _material, _openUV, _loadTexture, _saveTexture }
         };
         StyleToolbar(surface);
         _resource.Margin = new(8, 2);
@@ -326,6 +326,7 @@ internal sealed partial class SceneEditor
         if (!_second) _owner.Title = "MdlVisZF  •  Model editor";
         CancelLookup();
         _document = null;
+        _saveTexture.IsVisible = false;
         _view.SetDiagnostics(null,null);
         _view.PreviewParticle(null);
         _images.Clear();

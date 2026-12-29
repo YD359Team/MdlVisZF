@@ -519,6 +519,10 @@ try {
     }, replaced.toString("base64"));
     if(magenta < 3000) throw new Error("DDS replacement failed: " + magenta);
     console.log("Verified BLP and local DDS preview",magenta);
+    await page.mouse.click(target.x,target.y,{button:"right"});
+    await choose(3);
+    await click(/^Object$/);
+    console.log("Verified mesh context menu");
     await click(/^M0 ›$/);
     await choose(-1);
     const assigned = await transform();
@@ -542,6 +546,11 @@ try {
     }
     await brushPoint();
     if (await paintPixel()!=="240,96,48,255") throw new Error("Initial brush pixel");
+    for (const format of ["TGA","BLP"]) {
+        const [file]=await Promise.all([page.waitForEvent("download",{timeout:10000}),click(new RegExp("^"+format+"$"))]);
+        const bytes=await readFile(await file.path());
+        if (format==="TGA" ? bytes[16]!==32 : bytes.toString("ascii",0,4)!=="BLP1") throw new Error(format+" export");
+    }
     await click(/^Undo paint$/);
     await click(/^Swatch #429EFF$/);
     await brushPoint();

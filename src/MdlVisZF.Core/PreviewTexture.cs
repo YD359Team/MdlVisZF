@@ -20,14 +20,23 @@ public sealed partial class PreviewTexture
 
     public static PreviewTexture Read(Stream stream, long maxDecodedBytes = 16777216, long preferredBytes = 16777216)
     {
-        if (stream.Length is < 128 or > 33554432)
+        if (stream.Length is < 18 or > 33554432)
             throw new InvalidDataException("Invalid texture size (32 MiB limit).");
         byte[] bytes = new byte[(int)stream.Length];
         stream.ReadExactly(bytes);
         int Int(int offset) => BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(offset));
+        if (PngDecoder.IsPng(bytes))
+        {
+            var (width,height,pixels)=PngDecoder.Decode(bytes,maxDecodedBytes);
+            var png=new PreviewTexture(width,height);
+            pixels.CopyTo(png._pixels,0);
+            return png;
+        }
+        if (bytes[1]==0 && bytes[2] is 2 or 10) return ReadTga(bytes,maxDecodedBytes);
+        if (bytes.Length<128) throw new InvalidDataException("Truncated texture.");
         bool blp = bytes.AsSpan(0, 4).SequenceEqual("BLP1"u8);
         if (!blp && (!bytes.AsSpan(0, 4).SequenceEqual("DDS "u8) || Int(4) != 124 || Int(76) != 32))
-            throw new InvalidDataException("Expected BLP1 or DDS.");
+            throw new InvalidDataException("Expected BLP1, DDS, PNG or TGA.");
         int w = Int(blp ? 12 : 16), h = Int(blp ? 16 : 12);
         if (w is < 1 or > 4096 || h is < 1 or > 4096 || (blp && w * h > 4194304))
             throw new InvalidDataException("Texture exceeds preview limits (4096 per side, 4 MP).");

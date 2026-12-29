@@ -9,7 +9,7 @@ namespace MdlVisZF.Desktop;
 
 internal sealed partial class SceneEditor
 {
-    private readonly WireView _preview = new();
+    private readonly WireView _preview = new() { AssetPreview = true };
     private readonly Label _previewInfo = FolderLabel();
     private void FavoriteIcon(bool starred)
     {
@@ -48,21 +48,20 @@ internal sealed partial class SceneEditor
                 FavoriteIcon(_shelf.Favorites.Contains(item.Key));
             if (_scope != ShelfFilter.All) FilterCatalog();
         };
-        var back = new Button { Text = "Back", ToolTip = "Return to editor" };
+        var back = new Button { Text = "Back to scene", ToolTip = "Return to editor" };
         var bar = new StackPanel
         {
             Docking = Dock.Top, Orientation = Orientation.Horizontal, Spacing = 5, Padding = new(6),
-            OverflowX = Overflow.Auto, Children = { back, _favorite, _variant, _openGame, _preview.GridButton() }
+            OverflowX = Overflow.Auto, Children = { _openGame, back, _favorite, _variant, _preview.GridButton() }
         };
-        EditorIcons.Set(back, EditorIcons.Back, "Back", "Return to editor");
         EditorIcons.Set(_variant, EditorIcons.Lod, "Variant", "Next model variant");
         FavoriteIcon(false);
         StyleToolbar(bar);
         _previewInfo.Docking = Dock.Bottom;
         _previewInfo.MaxLines = 4;
         _previewInfo.Margin = new(8, 5);
-        var preview = new DockItem("preview", "Asset preview",
-            new DockPanel { Children = { bar, _previewInfo, _preview.MotionWorkspace() } }) { CanClose = false };
+        var preview = new DockItem("preview", "Preview · read only",
+            new DockPanel { BorderWidth = 2, BorderColor = new(255,183,70), Children = { bar, _previewInfo, _preview.MotionWorkspace() } }) { CanClose = false };
         host.DockTo(preview, DockPosition.Tabbed, viewport);
         _returnView = () => { _preview.Pause(); host.Show(viewport); };
         _owner.Closed += (_, _) => _preview.Pause();

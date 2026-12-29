@@ -119,6 +119,7 @@ internal sealed partial class SceneEditor
         _view.PreviewParticle(null);
         int target = TextureTarget(entry);
         _loadTexture.IsVisible = _loadTexture.IsEnabled = target >= 0;
+        _saveTexture.IsVisible = target>=0 && _images.ContainsKey(target);
         _resource.IsVisible = entry?.Kind == Kind.Texture || _assets?.Warning != null;
         _view.Highlight(null);
         _view.ShowWeights(null);

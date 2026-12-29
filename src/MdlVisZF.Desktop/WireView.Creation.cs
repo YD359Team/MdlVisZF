@@ -11,9 +11,11 @@ internal sealed partial class WireView
     public List<MenuItem>? AddMenu { get; set; }
     // A right click that cancels a transform must not also open Add.
     private bool _cancelClick;
+    private List<MenuItem>? _hitMenu;
+    internal Func<List<MenuItem>>? ObjectMenu { get; set; }
 
     protected override List<MenuItem>? GetDefaultContextMenu() =>
-        _cancelClick || Transforming || _drag.HasValue ? null : AddMenu;
+        _cancelClick || Transforming || _drag.HasValue ? null : _hitMenu ?? AddMenu;
 
     public event Action<Point>? AddRequested;
     public bool EmptyDocument { get; set; }

@@ -21,10 +21,10 @@ public sealed class EditorDelegate : NSApplicationDelegate
 
     private static string? Pick(string extension)
     {
-        if (extension is "export" or "png")
+        if (extension is "export" or "png" or "tga" or "blp" or "fbx")
         {
             using var save = NSSavePanel.SavePanel;
-            save.NameFieldStringValue = extension == "png" ? "Texture.png" : "Edited.mdx";
+            save.NameFieldStringValue = extension == "export" ? "Edited.mdx" : extension == "fbx" ? "Geometry.fbx" : $"Texture.{extension}";
             save.Title = "Export to a new file";
             return save.RunModal() == 1 ? save.Url?.Path : null;
         }
@@ -32,7 +32,7 @@ public sealed class EditorDelegate : NSApplicationDelegate
         panel.AllowsMultipleSelection = false;
         panel.CanChooseDirectories = extension is "Classic" or "Reforged";
         panel.CanChooseFiles = !panel.CanChooseDirectories;
-        panel.Title = panel.CanChooseDirectories ? $"Choose {extension} folder" : extension == "dll" ? "Run a trusted analyzer DLL" : extension == "zip" ? "Choose texture ZIP" : extension == "texture" ? "Preview BLP or DDS" : "Open MDX";
+        panel.Title = panel.CanChooseDirectories ? $"Choose {extension} folder" : extension == "dll" ? "Run a trusted analyzer DLL" : extension == "zip" ? "Choose texture ZIP" : extension == "texture" ? "Preview BLP, DDS, PNG or TGA" : "Open MDX";
         return panel.RunModal() == 1 ? panel.Url?.Path : null;
     }
 

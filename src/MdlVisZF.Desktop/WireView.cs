@@ -18,6 +18,7 @@ internal sealed partial class WireView : InteractiveControl
     private static readonly Color[] Palette = [new(96, 219, 207), new(248, 182, 98), new(155, 172, 255)];
     private readonly List<(Geoset Mesh, Vector3[] Points, Point[] Screen, ReadOnlyMemory<ushort> Indices)> _meshes = [];
     public event Action<Geoset?>? Picked;
+    internal bool AssetPreview { get; init; }
     private Geoset? _selection;
     public void Highlight(Geoset? mesh)
     {
@@ -165,6 +166,12 @@ internal sealed partial class WireView : InteractiveControl
         if (RigTool) DrawRigTool(g);
         else Gizmo(g, default);
         Compass(g, default);
+        if (AssetPreview)
+        {
+            g.FillRectangle(new Rectangle(0,0,200,27),new Color(255,183,70));
+            g.DrawText("PREVIEW  ·  READ ONLY",new Rectangle(0,0,200,27),new Color(34,26,13),EffectiveFont,
+                ZeppelinForms.Forms.Enums.HorizontalContentAlignment.Center,ZeppelinForms.Forms.Enums.VerticalContentAlignment.Center);
+        }
         g.Restore();
     }
 
@@ -194,6 +201,7 @@ internal sealed partial class WireView : InteractiveControl
     protected override void OnMouseDown(MouseButtonEventArgs e)
     {
         _cursor = At(e.Location);
+        _hitMenu = null;
         _cancelClick = e.Button == MouseButton.Right && Transforming;
         if (Transforming)
         {
@@ -210,6 +218,16 @@ internal sealed partial class WireView : InteractiveControl
             if (view != 0) { e.Handled = true; AlignView(view); return; }
         }
         if (RigDown(e.Button)) { e.Handled = true; return; }
+        if (e.Button == MouseButton.Right && AddMenu != null)
+        {
+            _hitMenu = null;
+            if (Pick(e.Location) is { } hit)
+            {
+                Focus();
+                if (!ReferenceEquals(hit,_selection)) Picked?.Invoke(hit);
+                _hitMenu = ObjectMenu?.Invoke();
+            }
+        }
         if (e.Button == MouseButton.Left && Tool == PointerTool.Select)
         {
             e.Handled = true;

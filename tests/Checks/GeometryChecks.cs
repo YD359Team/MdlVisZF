@@ -37,6 +37,17 @@ internal static class GeometryChecks
     {
         var bytes = Crystal(false);
         var image = PreviewTexture.Read(new MemoryStream(bytes));
+        var raw=image.ToTga();
+        raw[21]=73;
+        var alpha=PreviewTexture.Read(new MemoryStream(raw));
+        var blp=alpha.ToBlp();
+        if (BitConverter.ToInt32(blp,32)!=1180+8192) throw new Exception("Missing second mip.");
+        foreach (var encoded in new[]{alpha.ToPng(),alpha.ToTga(),blp})
+            if (!PreviewTexture.Read(new MemoryStream(encoded)).Pixels.Span.SequenceEqual(alpha.Pixels.Span))
+                throw new Exception("Texture RGBA round trip failed.");
+        byte[] rle=[0,0,10,0,0,0,0,0,0,0,0,0,2,0,1,0,24,0,129,3,2,1];
+        if (!PreviewTexture.Read(new MemoryStream(rle)).Pixels.Span.SequenceEqual(new byte[]{1,2,3,255,1,2,3,255}))
+            throw new Exception("RLE packet mismatch.");
         var painted = image.Paint([new(0,0),new(1,0)],1,0x765432);
         if (painted.Pixels.Span[32*4]!=0x76 || painted.Pixels.Span[3]!=255 || painted.ToPng()[1]!=80)
             throw new Exception("Texture stroke failed.");

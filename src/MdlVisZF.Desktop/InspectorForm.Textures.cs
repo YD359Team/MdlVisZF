@@ -1,4 +1,5 @@
 using MdlVisZF.Core;
+using ZeppelinForms.Forms;
 using ZeppelinForms.Forms.Controls;
 using ZeppelinForms.Forms.Dialogs;
 
@@ -7,6 +8,7 @@ namespace MdlVisZF.Desktop;
 internal sealed partial class SceneEditor
 {
     private readonly Dictionary<int, PreviewTexture> _images = [];
+    private readonly Button _saveTexture = new() { Text="Save texture…", IsVisible=false };
     private readonly Button _loadTexture = new() { Text = "Load texture…" };
     private readonly Button _mode = new() { Text = "View: Textured" };
 
@@ -46,8 +48,51 @@ internal sealed partial class SceneEditor
         ApplyPack();
     }
 
-    private void SetupTextures(Func<string, string?>? nativePicker)
+    private static Task<bool> SaveTexture(Form owner,int id,PreviewTexture texture,string format,
+        Func<string,string?>? picker,Action<string,byte[]>? download) =>
+        SaveCopy(owner,$"Texture-T{id}",format,()=>format switch
+        {
+            "blp"=>texture.ToBlp(), "tga"=>texture.ToTga(), _=>texture.ToPng()
+        },picker,download);
+
+    private static async Task<bool> SaveCopy(Form owner,string stem,string format,Func<byte[]> generate,
+        Func<string,string?>? picker,Action<string,byte[]>? download)
     {
+        string name=$"{stem}.{format}";
+        if (download!=null) { download(name,generate()); return true; }
+        string? path=picker!=null ? picker(format) :
+            await FileDialog.SaveFileAsync(owner,new FileDialogOptions
+            {
+                Title=$"Export a new {format.ToUpperInvariant()} file", FileName=name,
+                Filters=[new FileFilter(format.ToUpperInvariant(),format)]
+            });
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        if (!path.EndsWith("."+format,StringComparison.OrdinalIgnoreCase)) path+="."+format;
+        var bytes=generate();
+        using var output=new FileStream(path,FileMode.CreateNew);
+        output.Write(bytes);
+        return true;
+    }
+
+    private void SetupTextures(Func<string, string?>? nativePicker,Action<string,byte[]>? download)
+    {
+        _saveTexture.Click += (_,_) =>
+        {
+            int id=TextureTarget(_tree.SelectedNode?.Content as Entry);
+            if (!_images.TryGetValue(id,out var image)) return;
+            List<MenuItem> items=[];
+            foreach (string ext in new[]{"png","tga","blp"})
+            {
+                var option=new MenuItem { Text=ext=="blp"?"BLP1 · 256 colors + alpha":ext.ToUpperInvariant() };
+                option.Click+=async (_,_) =>
+                {
+                    try { await SaveTexture(_owner,id,image,ext,nativePicker,download); }
+                    catch (Exception ex) { await MessageBox.ShowAsync(_owner,ex.Message); }
+                };
+                items.Add(option);
+            }
+            Popup(_saveTexture,items);
+        };
         _loadTexture.IsEnabled = false;
         _mode.Click += (_, _) =>
         {
@@ -84,7 +129,7 @@ internal sealed partial class SceneEditor
                     var selected = await FileDialog.PickFileAsync(_owner, new FileDialogOptions
                     {
                         Title = $"Preview texture T{id}",
-                        Filters = [new FileFilter("BLP1 or DXT DDS", "blp", "dds")]
+                        Filters = [new FileFilter("BLP1, DDS, PNG or TGA", "blp", "dds", "png", "tga")]
                     });
                     if (selected == null) return;
                     await using var file = await selected.OpenReadAsync();

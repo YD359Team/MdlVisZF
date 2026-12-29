@@ -13,7 +13,7 @@ internal sealed partial class SceneEditor
     private readonly ModelList _games = new();
     private readonly TextBox _query = new();
     private readonly Label _count = FolderLabel();
-    private readonly Button _openGame = new PrimaryButton { Text = "Open model", IsEnabled = false };
+    private readonly Button _openGame = new PrimaryButton { Text = "Open in scene", IsEnabled = false };
     private GameCatalog? _catalog;
     private CancellationTokenSource? _scan;
     private bool _opening, _clearingFilters;
@@ -187,7 +187,7 @@ internal sealed partial class SceneEditor
         finally
         {
             _opening = false;
-            _openGame.Text = "Open model";
+            _openGame.Text = "Open in scene";
             _openGame.IsEnabled = _selectedGame != null;
         }
     }
