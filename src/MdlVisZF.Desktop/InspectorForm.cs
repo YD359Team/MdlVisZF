@@ -249,7 +249,7 @@ internal sealed partial class SceneEditor
         host.DockTo(viewport);
         host.DockTo(outline, DockPosition.Right, size: 0.275f);
         host.DockTo(properties, DockPosition.Bottom, outline, 0.42f);
-        SetupSurface(host, properties);
+        SetupSurface(host, properties, nativePicker, download);
         host.DockTo(chunks, DockPosition.Tabbed, properties);
         host.Show(properties);
         _showProperties = () => host.Show(properties);
@@ -327,6 +327,7 @@ internal sealed partial class SceneEditor
         _view.PreviewParticle(null);
         _images.Clear();
         _fixedImages.Clear();
+        ResetPaint();
         if (_pack != null) _packButton.Text = "ZIP active…";
         _view.Bind(null, _images);
         _meshes = [];

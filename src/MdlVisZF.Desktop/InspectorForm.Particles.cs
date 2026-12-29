@@ -71,7 +71,7 @@ internal sealed partial class SceneEditor
         var length = Field("Length",fx.Length);
         var width = Field("Width",fx.Width);
         var texture = Field("Texture ID",fx.Texture);
-        static float Read(TextBox box) => float.Parse(box.Text.Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture);
+        static float Read(TextBox box) => float.Parse((box.Text ?? "").Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture);
         apply.Click += (_,_) =>
         {
             if (_document != doc) return;
@@ -79,7 +79,7 @@ internal sealed partial class SceneEditor
             {
                 doc.EditParticle(index,fx with { Speed=Read(speed), Rate=Read(rate), Life=Read(life),
                     Gravity=Read(gravity), Latitude=Read(angle), Variation=Read(variation),
-                    Length=Read(length), Width=Read(width), Texture=int.Parse(texture.Text,CultureInfo.InvariantCulture) });
+                    Length=Read(length), Width=Read(width), Texture=int.Parse(texture.Text ?? "",CultureInfo.InvariantCulture) });
                 fx = doc.Particles[index];
                 _view.PreviewParticle(fx,running);
                 UpdateEditBar();

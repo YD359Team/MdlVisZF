@@ -4,7 +4,7 @@ using System.Buffers.Binary;
 namespace MdlVisZF.Core;
 
 /// <summary>Largest supported mip, RGBA8. The preview uses binary alpha coverage.</summary>
-public sealed class PreviewTexture
+public sealed partial class PreviewTexture
 {
     public int Width { get; }
     public int Height { get; }

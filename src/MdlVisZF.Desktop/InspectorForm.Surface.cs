@@ -20,7 +20,7 @@ internal sealed partial class SceneEditor
         Padding = new(4), OverflowX = Overflow.Auto
     };
 
-    private void SetupSurface(DockHost host, DockItem properties)
+    private void SetupSurface(DockHost host, DockItem properties, Func<string,string?>? picker, Action<string,byte[]>? download)
     {
         _material.Click += (_, _) =>
         {
@@ -50,7 +50,7 @@ internal sealed partial class SceneEditor
             }
             Popup(_material, items);
         };
-        var tab = new DockItem("uv", "UV", new DockPanel { Children = { _uvTools, _uvScope, _uv } }) { CanClose = false };
+        var tab = new DockItem("uv", "UV", new DockPanel { Children = { _uvTools, _brushBar, _uvScope, _uv } }) { CanClose = false };
         host.DockTo(tab, DockPosition.Tabbed, properties);
         _openUV.Click += (_, _) => host.Show(tab);
         void Apply(Matrix3x2 transform)
@@ -75,6 +75,7 @@ internal sealed partial class SceneEditor
         var done = new Button { Text = "Done" };
         done.Click += (_, _) => host.Show(properties);
         _uvTools.Children.Add(done);
+        SetupPaint(picker,download);
         var center = new Vector2(.5f);
         Tool("Flip U", Matrix3x2.CreateScale(-1, 1, center));
         Tool("Flip V", Matrix3x2.CreateScale(1, -1, center));
@@ -102,6 +103,7 @@ internal sealed partial class SceneEditor
             selection?.Count == 0 ? "Select vertices in 3D View" :
             $"G{_activeMesh} · {(selection == null ? "Whole mesh" : $"{selection.Count} vertices")} · Drag to move";
         int texture = mesh == null ? -1 : _assets?.PreviewTextureId(mesh.MaterialId) ?? -1;
+        RefreshBrush(texture);
         _uv.Bind(mesh, _images.GetValueOrDefault(texture), selection, _canEditUV);
     }
 }

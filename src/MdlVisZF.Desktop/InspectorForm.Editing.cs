@@ -32,8 +32,8 @@ internal sealed partial class SceneEditor
         Margin = new(8, 6, 8, 4)
     };
 
-    private async Task<bool> MayReplaceAsync() => _document?.HasEdits != true ||
-        await MessageBox.ConfirmAsync(_owner, "Discard the current changes and open another model?");
+    private async Task<bool> MayReplaceAsync() => (_document?.HasEdits != true && _paintDirty.Count == 0) ||
+        await MessageBox.ConfirmAsync(_owner, "Discard changes including texture paint and open another model?");
 
     private void UpdateEditBar()
     {

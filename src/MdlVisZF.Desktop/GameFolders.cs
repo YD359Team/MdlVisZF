@@ -146,6 +146,7 @@ internal sealed partial class SceneEditor
             if (token.IsCancellationRequested || _assets != assets) return;
             foreach (var (id, match) in result.Images)
             {
+                if (_fixedImages.ContainsKey(id)) continue;
                 _images[id] = match.Image;
                 _gameSource[id] = match.Source + " " + Path.GetExtension(match.Path);
             }

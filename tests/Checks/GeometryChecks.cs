@@ -37,6 +37,9 @@ internal static class GeometryChecks
     {
         var bytes = Crystal(false);
         var image = PreviewTexture.Read(new MemoryStream(bytes));
+        var painted = image.Paint([new(0,0),new(1,0)],1,0x765432);
+        if (painted.Pixels.Span[32*4]!=0x76 || painted.Pixels.Span[3]!=255 || painted.ToPng()[1]!=80)
+            throw new Exception("Texture stroke failed.");
         if (image.Width != 64 || image.Pixels.Span[2] != 253 || image.Pixels.Span[3] != 255)
             throw new Exception("BLP palette mismatch.");
         void Invalid(byte[] input)

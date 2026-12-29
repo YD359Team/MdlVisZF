@@ -21,11 +21,11 @@ public sealed class EditorDelegate : NSApplicationDelegate
 
     private static string? Pick(string extension)
     {
-        if (extension == "export")
+        if (extension is "export" or "png")
         {
             using var save = NSSavePanel.SavePanel;
-            save.NameFieldStringValue = "Edited.mdx";
-            save.Title = "Export to a new MDX file";
+            save.NameFieldStringValue = extension == "png" ? "Texture.png" : "Edited.mdx";
+            save.Title = "Export to a new file";
             return save.RunModal() == 1 ? save.Url?.Path : null;
         }
         using var panel = NSOpenPanel.OpenPanel;

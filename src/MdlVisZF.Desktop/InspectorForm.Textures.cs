@@ -64,6 +64,7 @@ internal sealed partial class SceneEditor
             var model = _assets;
             int id = TextureTarget(_tree.SelectedNode?.Content as Entry);
             if (id < 0) return;
+            if (_paintDirty.Contains(id) && !await MessageBox.ConfirmAsync(_owner,"Replace the painted texture and discard its strokes?")) return;
             try
             {
                 PreviewTexture texture;
@@ -88,6 +89,8 @@ internal sealed partial class SceneEditor
                 if (_images.Where(p => p.Key != id).Sum(p => (long)p.Value.Pixels.Length) +
                     texture.Pixels.Length > 64 * 1024 * 1024)
                     throw new InvalidDataException("Texture preview budget exceeded (64 MiB).");
+                _strokes.RemoveAll(s=>s.Id==id);
+                _paintDirty.Remove(id);
                 _fixedImages[id] = texture;
                 ApplyPack();
                 _view.SetMode(WireView.Shading.Textured);

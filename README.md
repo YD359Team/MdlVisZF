@@ -319,6 +319,18 @@ are preserved without recomputation. Bounds, collision shapes and animation trac
 This can cause culling or animation mismatches in game. The exported bytes are
 reparsed before writing. Only synthetic files have been tested.
 
+### Effects and paint
+
+Use **More → Add particle emitter** to attach sparks to the selected bone.
+Select an existing PRE2 under **Effects** to edit base parameters. **Play FX**
+shows approximate trajectories using dots. Animated fields and sprite rendering
+are pending. Creation needs a texture slot and an empty or absent BPOS table.
+
+On a textured mesh use **UV → Paint** for RGB strokes with locked alpha.
+**Undo paint** affects the active texture. Export **PNG** separately for each
+texture before switching models. Output uses the decoded preview dimensions,
+which may be smaller than the original. MDX export does not embed these pixels.
+
 ### Assign materials and edit UVs
 
 Select a geoset and open **M0 ›** in **Properties** (the number is its current

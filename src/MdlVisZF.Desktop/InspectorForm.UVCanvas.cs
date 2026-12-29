@@ -19,6 +19,17 @@ internal sealed class UVCanvas : InteractiveControl
     private Vector2 _delta;
     private bool _editable;
     public event Action<Vector2>? Moved;
+    public event Action<Vector2[]>? Painted;
+    public Func<(uint Color,int Radius)?>? Brush;
+    private readonly List<Vector2> _stroke = [];
+    private (uint Color,int Radius) _ink;
+
+    private Vector2 TilePoint(Point point)
+    {
+        var origin = GetAbsolutePosition();
+        return new Vector2(point.X-origin.X-(LocalBounds.Width-Side)/2,
+            point.Y-origin.Y-(LocalBounds.Height-Side)/2)/Side;
+    }
 
     public void Bind(Geoset? mesh, PreviewTexture? texture, HashSet<int>? selected, bool editable)
     {
@@ -46,6 +57,23 @@ internal sealed class UVCanvas : InteractiveControl
         var tile = new Rectangle(x, y, side, side);
         g.FillRectangle(tile, new Color(44, 52, 63));
         if (_image != null) g.DrawImage(tile, _image);
+        if (Brush != null && _texture != null)
+        {
+            g.ClipRect(tile);
+            var rgb = _ink.Color;
+            var color = new Color((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb);
+            float r = Math.Max(1,_ink.Radius*side/_texture.Width);
+            Point? last = null;
+            foreach (var uv in _stroke)
+            {
+                var point = new Point(x+uv.X*side,y+uv.Y*side);
+                if (last is Point from) g.DrawLine(from,point,color,2*r);
+                g.FillEllipse(new Rectangle(point.X-r,point.Y-r,2*r,2*r),color);
+                last = point;
+            }
+            g.Restore();
+            return;
+        }
         for (int i = 0; i <= 8; i++)
         {
             float t = i * side / 8;
@@ -78,9 +106,16 @@ internal sealed class UVCanvas : InteractiveControl
 
     protected override void OnMouseDown(MouseButtonEventArgs e)
     {
-        if (!_editable) return;
+        if (!_editable && Brush == null) return;
         if (e.Button == MouseButton.Right && _start != null) { Cancel(); return; }
         if (e.Button != MouseButton.Left) return;
+        if (Brush != null)
+        {
+            var uv = TilePoint(e.Location);
+            if (_texture == null || uv.X is <0 or >1 || uv.Y is <0 or >1 || Brush() is not { } ink) return;
+            _ink = ink;
+            _stroke.Add(uv);
+        }
         e.Handled = true;
         _start = e.Location;
         CaptureMouse();
@@ -92,13 +127,25 @@ internal sealed class UVCanvas : InteractiveControl
     protected override void OnMouseMove(MouseMoveEventArgs e)
     {
         if (_start == null) return;
-        _delta = Delta(e.Location);
+        if (_stroke.Count>0)
+        {
+            if (_stroke.Count<8191) _stroke.Add(Vector2.Clamp(TilePoint(e.Location),Vector2.Zero,Vector2.One));
+        }
+        else _delta = Delta(e.Location);
         InvalidateVisual();
     }
 
     protected override void OnMouseUp(MouseButtonEventArgs e)
     {
         if (_start == null || e.Button != MouseButton.Left) return;
+        if (_stroke.Count>0)
+        {
+            _stroke.Add(Vector2.Clamp(TilePoint(e.Location),Vector2.Zero,Vector2.One));
+            var points = _stroke.ToArray();
+            Cancel();
+            Painted?.Invoke(points);
+            return;
+        }
         var delta = Delta(e.Location);
         Cancel();
         if (delta != default) Moved?.Invoke(delta);
@@ -106,6 +153,7 @@ internal sealed class UVCanvas : InteractiveControl
 
     private void Cancel()
     {
+        _stroke.Clear();
         _start = null;
         _delta = default;
         ReleaseMouseCapture();
@@ -114,6 +162,7 @@ internal sealed class UVCanvas : InteractiveControl
 
     protected override void OnPointerCanceled(PointerCancelEventArgs e)
     {
+        _stroke.Clear();
         _start = null;
         _delta = default;
         InvalidateVisual();
