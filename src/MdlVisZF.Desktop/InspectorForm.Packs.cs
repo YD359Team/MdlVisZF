@@ -58,7 +58,7 @@ internal sealed partial class SceneEditor
                 {
                     var selected = await FileDialog.PickFileAsync(_owner, new FileDialogOptions
                     {
-                        Title = "Choose a ZIP with game-relative BLP or DDS paths",
+                        Title = "Choose a ZIP with game-relative BLP, DDS, PNG or TGA paths",
                         Filters = [new FileFilter("Texture pack", "zip")]
                     });
                     if (selected == null) return;

@@ -90,7 +90,7 @@ public sealed partial class ModelDocument
             foreach (int id in ids)
             {
                 long key = 1000L+2*id;
-                var m = CopyMesh(id).Data;
+                var m = CopyRest(id,null,null,false).Data;
                 Node("Geometry",()=>{
                     var vertices = new double[m.Positions.Length*3];
                     var uv = new double[m.Positions.Length*2];

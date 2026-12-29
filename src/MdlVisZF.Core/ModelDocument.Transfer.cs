@@ -17,6 +17,9 @@ public sealed partial class ModelDocument
     }
 
     public MeshCopy CopyMesh(int id, IEnumerable<int>? selection = null, ISet<int>? faces = null)
+        => CopyRest(id,selection,faces,true);
+
+    private MeshCopy CopyRest(int id,IEnumerable<int>? selection,ISet<int>? faces,bool includeSurface)
     {
         var mesh = Meshes[id];
         int n = mesh.Positions.Length;
@@ -61,13 +64,13 @@ public sealed partial class ModelDocument
             indices.Add((ushort)c);
         }
         string? name;
-        try { name = RigidName(mesh, keys); }
+        try { name = includeSurface ? RigidName(mesh, keys) : null; }
         catch (InvalidDataException) { name = null; } // Motion may be unavailable on an otherwise editable file.
         return new MeshCopy(new Geoset(points, indices.ToArray(), 0, -1)
         {
             GeneratedNormals = normals, UV = uv, Groups = new byte[keys.Length],
             Matrices = [[0]], PrimitiveCounts = [indices.Count]
-        }, name) { Surface=StaticSurface(mesh.MaterialId) };
+        }, name) { Surface=includeSurface ? StaticSurface(mesh.MaterialId) : null };
     }
 
     public int PasteMesh(MeshCopy copy, uint material = 0)

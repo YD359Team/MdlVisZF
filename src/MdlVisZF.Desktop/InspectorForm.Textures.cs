@@ -21,7 +21,7 @@ internal sealed partial class SceneEditor
             return (uint)texture<_assets.Textures.Count ? texture : -1;
         }
         if (entry.Kind == Kind.Texture)
-            return _assets.IsPreviewTexture(entry.Id) ? entry.Id : -1;
+            return (uint)entry.Id<_assets.Textures.Count ? entry.Id : -1;
         uint material = entry.Kind == Kind.Mesh ? _meshes[entry.Id].MaterialId : (uint)entry.Id;
         return _assets.PreviewTextureId(material);
     }

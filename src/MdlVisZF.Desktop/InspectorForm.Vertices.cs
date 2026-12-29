@@ -190,7 +190,17 @@ internal sealed partial class SceneEditor
         int? materials=_document?.ImportedMaterials;
         int? id = redo ? _document?.Redo() : _document?.Undo();
         if (id == null) return;
-        if (_document?.ImportedMaterials!=materials) RefreshMaterials(redo);
+        if (_document!=null && _document.ImportedMaterials!=materials)
+        {
+            if (redo && _redoImages.TryGetValue(_document.ImportedMaterials,out var images) &&
+                _fixedImages.Values.Sum(t=>(long)t.Pixels.Length)+images.Sum(t=>(long)t.Image.Pixels.Length)>64*1024*1024)
+            {
+                _document.Undo();
+                _editStatus.Text="Cannot restore images · 64 MiB texture limit";
+                return;
+            }
+            RefreshMaterials(redo);
+        }
         if (id == ModelDocument.DiagnosticsHistory) { ShowDiagnostics(); return; }
         if (id == int.MinValue) { RefreshEmitter(_document!.LastParticle); return; }
         if (id.Value < 0)

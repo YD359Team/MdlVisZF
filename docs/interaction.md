@@ -92,7 +92,7 @@ test double for SD/HD selection. Actual game builds need manual verification.
 
 ## Asset preview
 
-Single-click to orbit a candidate in Asset preview. Back retains the
+Single-click to orbit a candidate in Preview · read only. Back to scene retains the
 document, selection and undo stack. Double-click commits to opening a model
 after the usual discard prompt. Compare matching relative paths with Variant.
 Choose Library, Favorites or Recent to narrow the results. Only successful opens
@@ -447,8 +447,8 @@ that texture slot in the scene.
 
 Done painting and closing the window both retain completed strokes. Ctrl+Z
 outside a text field or Undo paint restores the last stroke for this texture.
-Paint history stays separate from model undo because PNG and MDX are independent
-outputs. The scene keeps up to 64 strokes within 32 MiB. PNG writes the current
+Paint history stays separate from model undo because images and MDX are independent
+outputs. The scene keeps up to 64 strokes within 32 MiB. Texture export writes the current
 preview resolution. The source and game archives stay untouched.
 
 ### Model diagnostics

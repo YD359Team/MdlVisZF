@@ -37,6 +37,19 @@ public sealed class TexturePack
         yield return key[..^4] + (key.EndsWith(".blp", StringComparison.OrdinalIgnoreCase) ? ".dds" : ".blp");
     }
 
+    private static IEnumerable<string> PackCandidates(string path)
+    {
+        string? first=null;
+        foreach (var candidate in Candidates(path))
+        {
+            first??=candidate;
+            yield return candidate;
+        }
+        if (first==null) yield break;
+        foreach (string ext in new[]{".png",".tga"})
+            if (!first.EndsWith(ext,StringComparison.OrdinalIgnoreCase)) yield return first[..^4]+ext;
+    }
+
     public static TexturePack Read(Stream input)
     {
         if (!input.CanSeek || input.Length > MaxBytes)
@@ -59,7 +72,7 @@ public sealed class TexturePack
             if (file.ReadByte() != -1) throw new InvalidDataException("Invalid ZIP entry length.");
             result._files.Add(key, data);
         }
-        if (result._files.Count == 0) throw new InvalidDataException("No BLP or DDS files in this ZIP.");
+        if (result._files.Count == 0) throw new InvalidDataException("No BLP, DDS, PNG or TGA files in this ZIP.");
         return result;
     }
 
@@ -74,7 +87,7 @@ public sealed class TexturePack
             if (id < 0 || images.ContainsKey(id) || textures[id].ReplaceableId != 0) continue;
             requested++;
             bool unreadable = false;
-            foreach (string path in Candidates(textures[id].Path))
+            foreach (string path in PackCandidates(textures[id].Path))
             {
                 if (!_files.TryGetValue(path, out var bytes)) continue;
                 if (!cache.TryGetValue(bytes, out var image))

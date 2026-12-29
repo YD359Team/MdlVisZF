@@ -129,10 +129,13 @@ internal static class FbxReader
             Number("CoordAxisSign",1)!=1) throw Bad("axes or units");
         var basis=Number("UpAxis",1) switch
         {
-            1 => Matrix4x4.CreateRotationX(MathF.PI/2),
+            1 => new Matrix4x4(1,0,0,0, 0,0,1,0, 0,-1,0,0, 0,0,0,1),
             2 => Matrix4x4.Identity,
             _ => throw Bad("up axis")
         };
+        if (Number("UpAxis",1)==1 && (Number("FrontAxis",2)!=2 || Number("FrontAxisSign",1)!=1) ||
+            Number("UpAxis",1)==2 && (Number("FrontAxis",1)!=1 || Number("FrontAxisSign",-1)!=-1))
+            throw Bad("axis convention. Use Blender -Z forward / Y up");
         var models=objects.Where(n=>n.Tag=="Model").ToDictionary(n=>n.Id);
         var links=(root.Get("Connections")?.Children ?? []).Where(c=>c.Tag=="C" && c.At(0) as string=="OO")
             .ToLookup(c=>Convert.ToInt64(c.At(1)),c=>Convert.ToInt64(c.At(2)));

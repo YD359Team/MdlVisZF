@@ -50,7 +50,8 @@ See the [development roadmap](docs/roadmap.md) for editing plans and limitations
 On desktop open **Game files** beside Outliner to choose Classic and/or Reforged folders. The editor remembers both, reads local MPQ/CASC resources in the background and still works without either game. Choosing a folder opens **Models**. Filter by name, path or unit rawcode (e.g. `hfoo`), then press Enter or double-click a row. Classic, Reforged SD and HD entries open directly from local archives. [Search order and setup](docs/packs.md#desktop-installation-folders).
 
 Use **Categories** for archive folders or **List** for thumbnails.
-Single-click a catalog result to orbit and play it in a separate preview.
+Single-click a catalog result to orbit and play it in the amber **Preview · read only** tab.
+**Open in scene** opens the model for editing. **Back to scene** returns to your document.
 **Variant** switches between matching game-relative paths. **Favorite** saves
 a bookmark. Choose **Library**, **Favorites** or **Recent** directly. **Show all** in Models clears the search, unit filter and collection together. Search also
 matches available unit names and inferred categories such as Heroes or Doodads.
@@ -70,6 +71,16 @@ also pass an MDX path as the first command-line argument.
 The synthetic demo contains two octahedra at LOD 0 and a tetrahedron at LOD 1.
 It contains synthetic materials and no skeleton or image files.
 
+### Exchange meshes with Blender
+
+Use **More → Import FBX · static meshes…** to create an editable model from a binary FBX 7.x file (64 MiB maximum).
+For Blender, use the default -Z forward / Y up axes. One Blender unit maps to one editor unit with standard metric settings.
+Apply complex transforms and triangulate concave polygons first. Import handles XYZ transforms, parent transforms, triangle fans,
+split normals and the first UV set. Split large objects before export (65,536 vertices per mesh including UV and normal seams).
+
+**More → Export FBX · static meshes…** writes binary FBX 7.4 with one object per nonempty geoset in rest pose, including all LODs.
+Keep the original MDX for materials, textures, skeletons, animation, collisions and effects. Those data are outside this FBX workflow.
+
 ### Inspect the model
 
 Hover over a toolbar icon to see its action and shortcut. The names in this
@@ -84,6 +95,7 @@ grid changes spacing with zoom and tilt. Red and green mark the world axes.
 The docked workspace has a **3D View**, an **Outliner**, **Properties**
 and a **Chunks** tab. Drag a splitter to resize a panel or move a tab to rearrange it.
 
+- Right-click a mesh to select it and open its object or vertex commands. Right-click empty space or press Shift+A to add a primitive.
 - Left-click inside a projected triangle to pick the nearest visible geoset, including back faces.
   The matching row appears in the Outliner and the selected mesh turns gold.
 - Choose G2 in the demo tree to switch to LOD 1. Choose G0 to return to LOD 0.
@@ -128,6 +140,15 @@ skeletons. Otherwise the new geoset defaults to node 0. Check the paste status
 and use **Bind bone** to choose a different target. Source
 materials, textures, rig, weights, animations, extra UV layers and tangents
 are excluded. Check target bindings and bounds before using an export in game.
+
+For an equipped item, **Copy mesh** in A, select a bone in B and use **Paste at bone**.
+This aligns the bounding box center to the pivot and binds all vertices to the bone.
+Use G and R for grip alignment, then play an attack. **More → Paste mesh with material**
+without a bone selection keeps the original coordinates. Both commands create a new
+material, remap texture IDs and carry available preview images. Undo removes the entire insertion.
+Use compatible static UV0 layers (same MDX version or both 1100+).
+Animated layers and texture transforms require ordinary geometry paste.
+Save custom image files separately at their referenced paths.
 
 Click X, Y, Z or their negative ends on the upper-right compass to look from
 that side. Each camera keeps its own pan and zoom. **Fit view** resets framing.
@@ -330,7 +351,7 @@ Open **UV → Paint** on a textured mesh for a dedicated painting window.
 Choose a swatch, click the color chip for the spectrum or type a HEX value.
 Right-click the texture to sample RGB, or use **Eyedropper**. Alpha stays locked.
 Zoom with the wheel, pan with middle drag and use **Fit** to recenter.
-**Undo paint** affects the active texture. Export **PNG** separately for each
+**Undo paint** affects the active texture. Export **PNG**, **TGA** or **BLP** separately for each
 texture before switching models. Output uses the decoded preview dimensions,
 which may be smaller than the original. MDX export does not embed these pixels.
 
@@ -359,8 +380,10 @@ Properties lists up to four static links and reports how many more exist.
 T, M, L and S identify the texture, material, layer and slot (zero-based).
 The inspector uses static references only. Animation keys can change a texture
 during playback. An entry without static links may still be used. Select a geoset, material or texture and use **Load texture…** to preview a local
-BLP1 (paletted or single-scan four-channel JPEG) or DDS (RGB/BGR24, RGBA/BGRA32, DXT1/3/5, DX10 BC1/2/3/7) on all geosets sharing that texture. Files are limited
+PNG, true-color TGA (24/32 bit, raw or RLE), BLP1 (paletted or single-scan four-channel JPEG) or DDS (RGB/BGR24, RGBA/BGRA32, DXT1/3/5, DX10 BC1/2/3/7) on all geosets sharing that texture. Files are limited
 to 32 MiB, 4096 per side and 4 megapixels, with 64 MiB decoded per document.
+**Save texture…** exports the decoded RGBA pixels as PNG, 32-bit TGA or paletted BLP1 with eight-bit alpha and mipmaps.
+BLP1 quantizes images with more than 256 colors. Use PNG or TGA to preserve decoded colors.
 This preview uses UV0, the first valid slot-zero reference, nearest filtering and alpha
 cutout on non-opaque layers. For Classic team-color bases the next layer's ordinary bitmap takes
 priority. Team-color blending is still pending. Animated materials and full physically based shading are pending.
@@ -425,7 +448,7 @@ dotnet run --project tests/Checks -c Release --no-build -- samples/ChunkStats/bi
 **More → Textures ZIP…** attaches a session library, even before opening a model.
 Keep game-relative paths inside the ZIP, e.g. `Textures/Crystal.blp`. Match full
 paths case-insensitively with either slash. If absent, try the same path with
-the other extension (BLP/DDS). Duplicate keys are rejected. The counter shows
+the other extension (BLP/DDS), then PNG and TGA. Duplicate keys are rejected. The counter shows
 matched/requested static preview textures, excluding manual overrides,
 embedded demo images and replaceable IDs. **Detach** keeps manual choices.
 No game installation is required. See [MPQ, CASC and offline hosting](docs/packs.md).

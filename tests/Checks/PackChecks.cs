@@ -22,7 +22,8 @@ internal static class PackChecks
             foreach (string name in names)
             {
                 using var file = zip.CreateEntry(name).Open();
-                file.Write(Blp);
+                var image=PreviewTexture.Read(new MemoryStream(Blp));
+                file.Write(Path.GetExtension(name) switch { ".png"=>image.ToPng(), ".tga"=>image.ToTga(), _=>Blp });
             }
         memory.Position = 0;
         return TexturePack.Read(memory);
@@ -50,6 +51,9 @@ internal static class PackChecks
         if (Pack("Textures/Crystal.dds").Apply(refAssets, new()) != (1,1,0) ||
             Pack("Textures/Crystal.blp").Apply(refAssets, new()) != (1,1,0))
             throw new Exception("TIF pack alias failed.");
+        foreach (string ext in new[]{".png",".tga"})
+            if (Pack("textures/Crystal"+ext).Apply(assets,new())!=(1,1,0))
+                throw new Exception("Local art pack fallback failed.");
         var pack = Pack("textures/CRYSTAL.blp");
         if (pack.Apply(assets, images) != (1,1,0) || pack.Apply(assets, images) != (0,0,0))
             throw new Exception("Pack resolution or manual precedence failed.");

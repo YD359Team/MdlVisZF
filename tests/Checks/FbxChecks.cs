@@ -27,6 +27,13 @@ internal static class FbxChecks
         var reload=new ModelDocument(new MemoryStream(ModelDocument.FromFbx(new MemoryStream(result))));
         Check(reload);
         if (!doc.Meshes[0].UV.Span.SequenceEqual(reload.Meshes[0].UV.Span)) throw new Exception("FBX UV mismatch.");
+        var scene=new ModelDocument(new MemoryStream(StarterModel.Empty()));
+        scene.AddPrimitive(Primitive.Cube);
+        scene.AddPrimitive(Primitive.Plane);
+        scene.Translate(1,new Vector3(37,-28,15));
+        var exchange=new ModelDocument(new MemoryStream(ModelDocument.FromFbx(new MemoryStream(scene.ExportFbx()))));
+        if (exchange.Meshes.Count!=2 || exchange.Position(1)!=scene.Position(1) || exchange.Meshes[1].Indices.Length!=6)
+            throw new Exception("FBX object separation or rest offset lost.");
         Array.Fill(result,(byte)255,27,4);
         try { ModelDocument.FromFbx(new MemoryStream(result)); }
         catch (InvalidDataException) { return; }
