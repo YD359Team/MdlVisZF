@@ -111,12 +111,12 @@ internal sealed partial class WireView
                 float opacity=1;
                 if (texture!=null && _animatedLayers!=null && _position>=0 && Motion!=null && _sequence<Motion.Clips.Count)
                 {
-                    var frame=_animatedLayers.SampleMaterial(mesh.MaterialId,Motion.Clips[_sequence],_position);
-                    opacity=frame.Alpha;
-                    if (!frame.UV.IsIdentity)
+                    var layerFrame=_animatedLayers.SampleMaterial(mesh.MaterialId,Motion.Clips[_sequence],_position);
+                    opacity=layerFrame.Alpha;
+                    if (!layerFrame.UV.IsIdentity)
                     {
                         if (_animatedUv.Length<uv.Length) _animatedUv=new Vector2[uv.Length];
-                        for (int j=0;j<uv.Length;j++) _animatedUv[j]=Vector2.Transform(uv[j],frame.UV);
+                        for (int j=0;j<uv.Length;j++) _animatedUv[j]=Vector2.Transform(uv[j],layerFrame.UV);
                         uv=_animatedUv.AsSpan(0,uv.Length);
                     }
                 }
