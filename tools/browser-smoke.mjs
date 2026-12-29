@@ -223,6 +223,14 @@ try {
         throw new Error("New model must be empty");
     console.log("Verified new model, Shift+A, Add menu, right-click, cube, sphere, plane, undo and empty export");
     await Promise.all([oneMesh(), more(0)]);
+    const [fbxFile]=await Promise.all([page.waitForEvent("download",{timeout:10000}),more(6)]);
+    const fbx=await readFile(await fbxFile.path());
+    if (!fbx.includes("Kaydara FBX Binary")) throw new Error("Missing FBX header");
+    const [fbxOpen]=await Promise.all([page.waitForEvent("filechooser",{timeout:10000}),more(5)]);
+    await Promise.all([oneMesh(),fbxOpen.setFiles({name:"Cube.fbx",mimeType:"application/octet-stream",buffer:fbx})]);
+    await checkSolid();
+    console.log("Verified browser FBX exchange");
+    await Promise.all([oneMesh(), more(0)]);
     await checkSolid();
     await click(/^Grid: Z = 0$/);
     async function studioFrame() {

@@ -213,7 +213,20 @@ internal sealed partial class SceneEditor
         fx.Click += (_,_) => AddEmitter();
         var diagnostics = new MenuItem { Text = "Model diagnostics" };
         diagnostics.Click += (_,_) => ShowDiagnostics();
-        List<MenuItem> options = [example, zip, studio, fx, diagnostics, MenuItem.Separator, plus, minus];
+        var importFbx=new MenuItem { Text="Import FBX · static meshes…" };
+        importFbx.Click += async (_,_) => await ImportFbxAsync(nativePicker);
+        var exportFbx=new MenuItem { Text="Export FBX · static meshes…" };
+        exportFbx.Click += async (_,_) =>
+        {
+            if (_document is not { } doc) return;
+            try
+            {
+                if (await SaveCopy(_owner,"Geometry","fbx",doc.ExportFbx,nativePicker,download))
+                    _editStatus.Text="FBX · rest meshes and UV only";
+            }
+            catch (Exception ex) { await MessageBox.ShowAsync(_owner,ex.Message); }
+        };
+        List<MenuItem> options = [example, zip, studio, fx, diagnostics, importFbx, exportFbx, MenuItem.Separator, plus, minus];
         if (!OperatingSystem.IsBrowser()) options.Add(analyze);
         else if (initialPath != null)
         {

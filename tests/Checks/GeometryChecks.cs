@@ -378,6 +378,7 @@ internal static class GeometryChecks
         TopologyChecks.Run(StarterModel.Cube());
         TopologyChecks.Run(Fixture(1100, skin: true));
         TopologyChecks.Run(Fixture(1800, skin: true));
+        FbxChecks.Run();
         TextureChecks();
         PackChecks.Run(Fixture(800));
         using var classic = new MemoryStream(Fixture(800, teamBase: true));
