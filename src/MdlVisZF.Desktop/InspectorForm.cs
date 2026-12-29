@@ -211,7 +211,9 @@ internal sealed partial class SceneEditor
         };
         var fx = new MenuItem { Text = "Add particle emitter" };
         fx.Click += (_,_) => AddEmitter();
-        List<MenuItem> options = [example, zip, studio, fx, MenuItem.Separator, plus, minus];
+        var diagnostics = new MenuItem { Text = "Model diagnostics" };
+        diagnostics.Click += (_,_) => ShowDiagnostics();
+        List<MenuItem> options = [example, zip, studio, fx, diagnostics, MenuItem.Separator, plus, minus];
         if (!OperatingSystem.IsBrowser()) options.Add(analyze);
         else if (initialPath != null)
         {
@@ -324,6 +326,7 @@ internal sealed partial class SceneEditor
         if (!_second) _owner.Title = "MdlVisZF  •  Model editor";
         CancelLookup();
         _document = null;
+        _view.SetDiagnostics(null,null);
         _view.PreviewParticle(null);
         _images.Clear();
         _fixedImages.Clear();

@@ -1,3 +1,4 @@
+using MdlVisZF.Core;
 using ZeppelinForms.Forms.Controls;
 using ZeppelinForms.Forms.Controls.Text;
 using ZeppelinForms.Forms.Enums;
@@ -188,6 +189,7 @@ internal sealed partial class SceneEditor
     {
         int? id = redo ? _document?.Redo() : _document?.Undo();
         if (id == null) return;
+        if (id == ModelDocument.DiagnosticsHistory) { ShowDiagnostics(); return; }
         if (id == int.MinValue) { RefreshEmitter(_document!.LastParticle); return; }
         if (id.Value < 0)
         {

@@ -39,7 +39,7 @@ public static class StarterModel
         }
         w.Write("MDLX"u8);
         Header("VERS", 4); w.Write(800);
-        Block("MODL", () => { Name(sample ? "Cube" : "Untitled"); w.Write(new byte[264]); Bounds(); w.Write(150); });
+        Block("MODL", () => { Name(sample ? "Cube" : "Untitled"); w.Write(new byte[260]); Bounds(); w.Write(150); });
         if (sample) Block("SEQS", () =>
         {
             foreach (var (name, start) in new[] { ("Stand", 0), ("Stand Spin", 2000) })

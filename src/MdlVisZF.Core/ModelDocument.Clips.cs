@@ -98,8 +98,8 @@ public sealed partial class ModelDocument
     private Sequence BlankSequence()
     {
         var source = new Sequence(new byte[132],-1);
-        var model = _index.Chunks.FirstOrDefault(c => c.Tag == "MODL" && c.Size >= 372);
-        if (model.Size > 0) _source.AsSpan((int)model.DataOffset+344,28).CopyTo(source.Data.AsSpan(104));
+        var model = _index.Chunks.FirstOrDefault(c => c.Tag == "MODL" && c.Size is 372 or 376);
+        if (model.Size > 0) _source.AsSpan((int)model.DataOffset+(int)model.Size-32,28).CopyTo(source.Data.AsSpan(104));
         return source;
     }
 

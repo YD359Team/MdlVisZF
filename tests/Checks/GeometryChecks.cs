@@ -362,6 +362,7 @@ internal static class GeometryChecks
         KeyChecks.Run();
         ClipChecks.Run();
         ParticleChecks.Run();
+        DiagnosticsChecks.Run();
         PrimitiveChecks.Run(Fixture(1800, skin: true));
         TopologyChecks.Run(StarterModel.Cube());
         TopologyChecks.Run(Fixture(1100, skin: true));

@@ -115,6 +115,7 @@ internal sealed partial class SceneEditor
         _view.SetPoseTarget(null);
         _insertPoseKey = null;
         _properties.Children.Clear();
+        _view.SetDiagnostics(null,null);
         _view.PreviewParticle(null);
         int target = TextureTarget(entry);
         _loadTexture.IsVisible = _loadTexture.IsEnabled = target >= 0;

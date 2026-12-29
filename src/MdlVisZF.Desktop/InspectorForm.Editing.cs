@@ -47,7 +47,7 @@ internal sealed partial class SceneEditor
         _coordinates.IsVisible = _transform.IsVisible = _move.IsEnabled;
         _editStatus.Text = _document == null
             ? (_meshes.Count > 0 ? "Read only above 64 MiB" : "")
-            : _newModel && !_document.HasEdits ? (_meshes.Count == 0 ? "Shift + A · Add mesh" : "Ready to export") : _document.HasEdits ? "Edited · bounds unchanged" :
+            : _newModel && !_document.HasEdits ? (_meshes.Count == 0 ? "Shift + A · Add mesh" : "Ready to export") : _document.HasEdits ? (_document.ExpandOnExport ? "Edited · expand bounds on export" : "Edited · bounds unchanged") :
               _move.IsEnabled ? "Edit position in model units" : "Select a geoset to move";
         UpdateTransfer();
         UpdateVertices();

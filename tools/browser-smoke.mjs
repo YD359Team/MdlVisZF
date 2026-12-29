@@ -822,6 +822,16 @@ try {
     if (!(await rightScene()).equals(previousB)) throw new Error("Retarget undo failed");
     await click(/^Single$/);
     if (!(await transform()).equals(clipBase)) throw new Error("Source changed during retargeting");
+    await more(4);
+    await click(/^Create collision box$/);
+    const withBox = await transform();
+    const clid = withBox.indexOf("CLID");
+    if (clid<0 || withBox.readInt32LE(clid+4)!==124 || withBox.readFloatLE(clid+108)!==-16)
+        throw new Error("Missing fitted collision box");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(clipBase)) throw new Error("Collision undo changed source");
+    await click(/^Close diagnostics$/);
+    console.log("Verified model diagnostics, fitted CLID and undo");
     await more(3);
     await click(/^Play FX$/);
     await click(/^Stop FX$/);

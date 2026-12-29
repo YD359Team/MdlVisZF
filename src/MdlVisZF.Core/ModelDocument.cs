@@ -23,7 +23,7 @@ public sealed partial class ModelDocument
     public bool LastHistoryWasKey { get; private set; }
     public bool CanRedo => _redo.Count > 0;
     private readonly Dictionary<Geoset, Vector3> _offsets = new(ReferenceEqualityComparer.Instance);
-    public bool HasEdits => AddedParticles>0 || _changedParticles.Count>0 || _bindEdits.Count != 0 || _sequences != null || _keys.Count != 0 || _rig.Count != 0 || _current.Count != _sourceOffsets.Length || _original.Any(m => m.PositionOffset == 0) || _offsets.Count > 0 || _current.Where((mesh,i) => !ReferenceEquals(mesh, Original[i])).Any();
+    public bool HasEdits => ExpandOnExport || !_volumes.SequenceEqual(_initialVolumes) || AddedParticles>0 || _changedParticles.Count>0 || _bindEdits.Count != 0 || _sequences != null || _keys.Count != 0 || _rig.Count != 0 || _current.Count != _sourceOffsets.Length || _original.Any(m => m.PositionOffset == 0) || _offsets.Count > 0 || _current.Where((mesh,i) => !ReferenceEquals(mesh, Original[i])).Any();
 
     public ModelDocument(Stream stream)
     {
@@ -34,6 +34,7 @@ public sealed partial class ModelDocument
         using var snapshot = new MemoryStream(_source, false);
         _index = MdxIndex.Read(snapshot);
         ReadParticles();
+        ReadVolumes();
         _original = MdxGeometry.Read(snapshot, _index).ToList();
         _sourceOffsets = _original.Select(m => m.PositionOffset).ToArray();
         Original = _original.AsReadOnly();
@@ -118,6 +119,13 @@ public sealed partial class ModelDocument
         if (_undo.Last?.Value is not { } entry) return null;
         LastHistoryWasKey = entry is KeyChange or BatchChange { ClipsChanged: false };
         LastClipChange = null;
+        if (entry is BoundsEdit or VolumeEdit)
+        {
+            if (entry is BoundsEdit bounds) ExpandOnExport=!bounds.Enabled;
+            if (entry is VolumeEdit volume) RestoreVolume(volume.Index,volume.Before);
+            _undo.RemoveLast(); _cost-=entry.Cost; _redo.Push(entry);
+            return entry.Id;
+        }
         if (entry is ParticleEdit fx)
         {
             RestoreParticle(fx.Index,fx.Before);
@@ -175,6 +183,13 @@ public sealed partial class ModelDocument
         if (!_redo.TryPop(out var entry)) return null;
         LastHistoryWasKey = entry is KeyChange or BatchChange { ClipsChanged: false };
         LastClipChange = null;
+        if (entry is BoundsEdit or VolumeEdit)
+        {
+            if (entry is BoundsEdit bounds) ExpandOnExport=bounds.Enabled;
+            if (entry is VolumeEdit volume) RestoreVolume(volume.Index,volume.After);
+            _undo.AddLast(entry); _cost+=entry.Cost;
+            return entry.Id;
+        }
         if (entry is ParticleEdit fx)
         {
             RestoreParticle(fx.Index,fx.After);
@@ -222,7 +237,7 @@ public sealed partial class ModelDocument
 
     public byte[] ExportGeometry()
     {
-        byte[] copy = Rebuild();
+        byte[] copy = WriteVolumes(Rebuild());
         using var check = new MemoryStream(copy, false);
         var index = MdxIndex.Read(check);
         if ((_keys.Count != 0 || _rig.Count != 0) && !MdxMotion.Read(check, index).Nodes.SequenceEqual(Motion.Nodes))
@@ -244,6 +259,7 @@ public sealed partial class ModelDocument
                 if (actual[j] != original[j] + offset)
                     throw new InvalidDataException($"Unexpected position in geoset {i}.");
         }
+        if (ExpandOnExport) ScanBounds(copy,index,meshes,true);
         return copy;
     }
 

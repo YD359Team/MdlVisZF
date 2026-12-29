@@ -315,7 +315,7 @@ new history. Files larger than 64 MiB remain viewable without editing.
 **Experimental geometry export** patches moved positions. Vertex count changes also
 remap triangle indices, normals, tangents, bone bindings and UV sets. The editor
 rejects topology changes on unrecognized attribute layouts. Normals and tangents
-are preserved without recomputation. Bounds, collision shapes and animation tracks are not regenerated.
+are preserved without recomputation. Use **More → Model diagnostics** for sampled bounds, opt-in expansion during export and separate collision box or sphere edits. Geometry edits alone leave bounds, collision and animation tracks unchanged.
 This can cause culling or animation mismatches in game. The exported bytes are
 reparsed before writing. Only synthetic files have been tested.
 

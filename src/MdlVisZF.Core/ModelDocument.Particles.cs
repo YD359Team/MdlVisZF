@@ -20,7 +20,7 @@ public sealed partial class ModelDocument
     public string? ParticleWarning { get; private set; }
     public int LastParticle { get; private set; }
     private int AddedParticles => _particles.Count-_originalParticles.Count;
-    private int NextNodeId => Math.Max(_particles.Select(n=>n.Id+1).DefaultIfEmpty().Max(),
+    private int NextNodeId => Math.Max(_particles.Select(n=>n.Id+1).Concat(_volumes.Select(v=>v.Id+1)).DefaultIfEmpty().Max(),
         Motion.Nodes.Select(n=>n.Id+1).DefaultIfEmpty().Max());
 
     private void ReadParticles()

@@ -450,3 +450,24 @@ outside a text field or Undo paint restores the last stroke for this texture.
 Paint history stays separate from model undo because PNG and MDX are independent
 outputs. The scene keeps up to 64 strokes within 32 MiB. PNG writes the current
 preview resolution. The source and game archives stay untouched.
+
+### Model diagnostics
+
+Open More → Model diagnostics in the active pane. The panel pauses playback and
+shows all-LOD bounds in model space. Gold marks the stored model box, mint the
+union of rest and sampled poses, blue the selected collision box or sphere at rest.
+Close diagnostics or select an object to remove the overlay. Findings use zero-based
+clip and geoset indices and local milliseconds. Sampling includes endpoints, uses
+up to 17 evenly spaced times per clip and has a total work limit. Check coverage.
+Particles, unsupported transforms and bind matrices can change actual game bounds.
+
+Expand on export is a reversible document setting. On every export it repeats
+the scan, enlarges undersized supported MODL, GEOS and SEQS boxes and retains
+at least the original radius. It never shrinks authored boxes. Invalid records
+are skipped. The overlay still shows the source for comparison until reopen.
+This is a sampled approximation, not an engine visibility guarantee.
+
+Create a first root box or sphere from all rest vertices on supported models.
+Fit and numeric edits affect the selected CLID independently of extent repair.
+Preserve existing parents and tracks. Plane and cylinder editing, adding more
+shapes, and creation on complex node tables are pending. Test selection in game.
