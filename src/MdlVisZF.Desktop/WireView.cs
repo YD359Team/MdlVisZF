@@ -58,6 +58,9 @@ internal sealed partial class WireView : InteractiveControl
         if (reset || meshes.Length == 0)
         {
             _projection = [];
+            _footprint = [];
+            _shadow = [];
+            _blur = [];
             _bitmap = null;
             _rgba = [];
             _depth = [];

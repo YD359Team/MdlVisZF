@@ -36,9 +36,10 @@ internal sealed partial class WireView
                 {
                     flags |= 2 | (maps.Opaque ? 4 : 0);
                     Upload(maps.Image!,0);
-                    if (maps.Normal != null) { Upload(maps.Normal,1); flags |= 8; }
-                    if (maps.Orm != null) { Upload(maps.Orm,2); flags |= 16; }
-                    if (maps.Emission != null) { Upload(maps.Emission,3); flags |= 32; }
+                    if (!StudioEnabled) flags |= 64;
+                    if (StudioEnabled && maps.Normal != null) { Upload(maps.Normal,1); flags |= 8; }
+                    if (StudioEnabled && maps.Orm != null) { Upload(maps.Orm,2); flags |= 16; }
+                    if (StudioEnabled && maps.Emission != null) { Upload(maps.Emission,3); flags |= 32; }
                 }
                 GpuModel.Draw(MemoryMarshal.AsBytes(points.AsSpan()),
                     MemoryMarshal.AsBytes(MemoryMarshal.AsMemory(indices).Span),

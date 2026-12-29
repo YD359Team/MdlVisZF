@@ -39,6 +39,7 @@ void main(){
     vec2 uv=mix(clamp(coords,0.0,1.0),fract(coords),vec2(wrapMode));
     vec4 albedo=texture(diffuseMap,uv);
     if((flags&4)==0 && albedo.a<0.5) discard;
+    if((flags&64)!=0){ result=vec4(albedo.rgb,coverage); return; }
     float det=ux.x*uy.y-ux.y*uy.x;
     if((flags&8)!=0 && abs(det)>1e-12){
         vec2 xy=texture(normalMap,uv).rg*2.0-1.0;

@@ -225,6 +225,30 @@ try {
     await Promise.all([oneMesh(), more(0)]);
     await checkSolid();
     await click(/^Grid: Z = 0$/);
+    async function studioFrame() {
+        await page.mouse.move(14,32);
+        await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+        return (await page.screenshot({clip:{x:220,y:200,width:560,height:470}})).toString("base64");
+    }
+    const contact = await studioFrame();
+    await more(2);
+    const plain = await studioFrame();
+    const shadowPixels = await page.evaluate(async ([a,b]) => {
+        const pixels = async png => {
+            const bmp = await createImageBitmap(await (await fetch("data:image/png;base64,"+png)).blob());
+            const ctx = new OffscreenCanvas(bmp.width,bmp.height).getContext("2d");
+            ctx.drawImage(bmp,0,0);
+            return ctx.getImageData(0,0,bmp.width,bmp.height).data;
+        };
+        const before=await pixels(a), after=await pixels(b);
+        let count=0;
+        for(let i=0;i<before.length;i+=4)
+            if (after[i+2]-before[i+2]>3 && after[i+1]>before[i+1]) count++;
+        return count;
+    },[contact,plain]);
+    if (shadowPixels < 100) throw new Error("Missing soft contact shadow " + shadowPixels);
+    console.log("Verified studio contact shadow pixels",shadowPixels);
+    await more(2);
     await click(/^Grid: Base$/);
     await click(/^Grid: Off$/);
     await page.getByRole("button", {name:/^Grid: Z = 0$/}).waitFor({state:"attached",timeout:5000});

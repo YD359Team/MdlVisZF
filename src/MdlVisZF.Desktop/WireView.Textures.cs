@@ -118,7 +118,7 @@ internal sealed partial class WireView
                     }
                     Raster(lens,projected[a], projected[b], projected[c],
                         uv.IsEmpty ? default : uv[a], uv.IsEmpty ? default : uv[b], uv.IsEmpty ? default : uv[c],
-                        texture, material.Flags, shade, w, h, pixels, depth, ref budget, material.Opaque, selection, ReferenceEquals(mesh, _selection),material,lighting);
+                        texture, material.Flags, shade, w, h, pixels, depth, ref budget, material.Opaque, selection, ReferenceEquals(mesh, _selection),material,lighting,StudioEnabled);
                     if (budget < 0) break;
                 }
                 if (budget < 0)
@@ -130,7 +130,7 @@ internal sealed partial class WireView
                 _drawn.Add(mesh);
             }
             if (selection != null && budget >= 0) Outline(pixels,selection,w,h);
-            if (budget >= 0 && _grid != GridPlane.Off && _camera.Pitch < -.04f)
+            if (StudioEnabled && budget >= 0 && _grid != GridPlane.Off && _camera.Pitch < -.04f)
                 ContactShadow(rotation,scale,cx,cy,rect,w,h);
             _bitmap.UpdatePixels(pixels);
             _frame = frame;
@@ -166,7 +166,7 @@ internal sealed partial class WireView
 
     private static void Raster(ViewProjection lens, Vector3 a, Vector3 b, Vector3 c, Vector2 ta, Vector2 tb, Vector2 tc,
         PreviewTexture? texture, uint flags, byte shade, int w, int h, byte[] pixels, float[] depth, ref int budget, bool opaque = false,
-        bool[]? selection = null, bool selected = false, Maps maps = default, Lighting lighting = default)
+        bool[]? selection = null, bool selected = false, Maps maps = default, Lighting lighting = default, bool studio = false)
     {
         Vector3 ab = b - a, ac = c - a;
         float det = ab.X * ac.Y - ab.Y * ac.X;
@@ -213,7 +213,8 @@ internal sealed partial class WireView
                 if (!opaque && source[index + 3] < 128) continue;
                 depth[p] = z;
                 if (selection != null) selection[p] = selected;
-                lighting.Shade(maps,uv,source.Slice(index,3),pixels.AsSpan(p*4));
+                if (studio) lighting.Shade(maps,uv,source.Slice(index,3),pixels.AsSpan(p*4));
+                else source.Slice(index,3).CopyTo(pixels.AsSpan(p*4));
                 pixels[p * 4 + 3] = 255;
             }
     }

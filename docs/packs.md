@@ -55,7 +55,7 @@ the current model without reopening it. The browser has no game folder controls.
    War3x.mpq and War3.mpq in that order, then other top-level MPQs alphabetically, as independent archives. Choose the
    Reforged root containing .build.info or Data. CASC patching, locale-specific
    overrides and online retrieval are outside the editor's scope.
-4. Only missing static preview textures are fetched. Unsupported images use
+4. Missing diffuse maps are requested before normal, ORM and emissive maps. Unsupported images use
    the next available source or solid shading. Properties shows the source.
    The 64 MiB decoded preview limit still applies.
 

@@ -417,3 +417,12 @@ For a model containing BPOS, select an editable bone and use Bind matrix.
 Choose an explicit index and load before editing. Check exported bytes and
 undo. Verify matrix interpretation with the asset author before use in game.
 The table index is independent of the selected bone ID.
+
+### Studio and model rendering
+
+Use More to disable studio lighting for color inspection, then re-enable
+it without losing selection or camera framing. Grid Base should move the
+receiver to the original lower bound. Play Stand on the animated cube and
+check the shadow weakens as it rises. Check overlapping meshes and alpha
+holes in both Canvas and WebGL2. Verify legacy HD shaders and animated
+Reforged units on real game assets manually. GPU speed is hardware-dependent.

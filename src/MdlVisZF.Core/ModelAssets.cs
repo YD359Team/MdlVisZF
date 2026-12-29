@@ -31,6 +31,7 @@ public sealed class ModelAssets
     private readonly HashSet<int> _legacyHd = [];
     public int MapId(uint material,int slot) =>
         slot == 0 ? PreviewTextureId(material) : _maps.GetValueOrDefault((material,slot),-1);
+    public int PreviewSlot(TextureUse use) => _legacyHd.Contains(use.Material) ? use.Layer : use.Slot;
     public IEnumerable<int> PreviewIds => _preview.Values.Concat(_maps.Values).Distinct();
     public bool IsPreviewTexture(int texture) => _preview.ContainsValue(texture) || _maps.ContainsValue(texture);
 
@@ -84,7 +85,8 @@ public sealed class ModelAssets
             {
                 if ((uint)use.Texture >= result._textures.Count || !chosen.TryGetValue(use.Material,out int layer)) continue;
                 // Older HD shaders encode one map per layer. Modern records use explicit slots.
-                int slot = result._legacyHd.Contains(use.Material) ? use.Layer : use.Layer == layer ? use.Slot : -1;
+                if (use.Layer != layer && !result._legacyHd.Contains(use.Material)) continue;
+                int slot = result.PreviewSlot(use);
                 if (slot is >= 1 and <= 3) result._maps.TryAdd(((uint)use.Material,slot),use.Texture);
             }
             int broken = result._uses.Count(u => (uint)u.Texture >= result._textures.Count);

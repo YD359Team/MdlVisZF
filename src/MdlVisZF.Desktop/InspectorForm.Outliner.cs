@@ -213,7 +213,8 @@ internal sealed partial class SceneEditor
         {
             string name = (uint)use.Texture < textures.Count
                 ? Clean(textures[use.Texture].Name).Replace('\\', '/').Split('/')[^1] : "(invalid)";
-            string role = use.Slot switch { 0 => "Diffuse", 1 => "Normal", 2 => "ORM", 3 => "Emissive", _ => $"S{use.Slot}" };
+            int slot = _assets.PreviewSlot(use);
+            string role = slot switch { 0 => "Diffuse", 1 => "Normal", 2 => "ORM", 3 => "Emissive", _ => $"S{slot}" };
             Row($"M{use.Material}  L{use.Layer}  {role}  →  T{use.Texture}  {name}");
         }
         if (references.Length > 4) Row($"+{references.Length - 4} more links");

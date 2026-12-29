@@ -5,6 +5,14 @@ namespace MdlVisZF.Desktop;
 
 internal sealed partial class WireView
 {
+    internal bool StudioEnabled { get; private set; } = true;
+    internal void ToggleStudio()
+    {
+        StudioEnabled = !StudioEnabled;
+        _frameDirty = true;
+        InvalidateVisual();
+    }
+
     private readonly record struct Maps(PreviewTexture Image,uint Flags,bool Opaque,
         PreviewTexture? Normal,PreviewTexture? Orm,PreviewTexture? Emission);
 

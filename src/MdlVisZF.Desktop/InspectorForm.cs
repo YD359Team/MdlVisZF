@@ -203,7 +203,13 @@ internal sealed partial class SceneEditor
         example.Click += async (_,_) => await CreateAsync(true);
         var zip = new MenuItem { Text = "Textures ZIP…" };
         zip.Click += async (_,_) => await _choosePack();
-        List<MenuItem> options = [example, zip, MenuItem.Separator, plus, minus];
+        var studio = new MenuItem { Text = "Disable studio lighting" };
+        studio.Click += (_,_) =>
+        {
+            _view.ToggleStudio();
+            studio.Text = _view.StudioEnabled ? "Disable studio lighting" : "Enable studio lighting";
+        };
+        List<MenuItem> options = [example, zip, studio, MenuItem.Separator, plus, minus];
         if (!OperatingSystem.IsBrowser()) options.Add(analyze);
         else if (initialPath != null)
         {

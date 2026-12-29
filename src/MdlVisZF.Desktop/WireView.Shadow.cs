@@ -18,6 +18,7 @@ internal sealed partial class WireView
         if (_shadow.Length != w*h) { _shadow = new byte[w*h]; _blur = new byte[w*h]; }
         else Array.Clear(_shadow);
         int budget = 1_500_000;
+        bool covered = false;
         var lens = Lens;
         float visibility = Math.Clamp((-_camera.Pitch-.04f)*4,0,1);
         foreach (var (_,points,_,indices) in _meshes)
@@ -57,10 +58,12 @@ internal sealed partial class WireView
                         float z = a.Z+ab.Z*u+ac.Z*v;
                         if (z < -.05f || z > .45f) continue;
                         byte opacity = (byte)(152*visibility*MathF.Pow(1-Math.Abs(z)/.45f,2));
+                        covered |= opacity != 0;
                         _shadow[y*w+x] = Math.Max(_shadow[y*w+x],opacity);
                     }
             }
         }
+        if (!covered) return;
         // Two separable passes at quarter resolution, then bilinear upsampling.
         int radius = Math.Clamp((int)(scale*width/rect.Width*.01f),1,7);
         for (int pass=0; pass<2; pass++)

@@ -348,8 +348,21 @@ BLP1 (paletted or single-scan four-channel JPEG) or DDS (RGB/BGR24, RGBA/BGRA32,
 to 32 MiB, 4096 per side and 4 megapixels, with 64 MiB decoded per document.
 This preview uses UV0, the first valid slot-zero reference, nearest filtering and alpha
 cutout on non-opaque layers. For Classic team-color bases the next layer's ordinary bitmap takes
-priority. Team-color blending is still pending. Animated materials and PBR are pending.
+priority. Team-color blending is still pending. Animated materials and full physically based shading are pending.
 The demo includes synthetic BLPs in private ZFTX chunks for offline testing.
+Use [WebGL2 preview](https://yd359team.github.io/MdlVisZF/?webgl2) to try
+indexed GPU triangle rendering in the browser. The standard demo and desktop
+use the software renderer. Both paths use studio lighting by default.
+**More → Disable studio lighting** shows original diffuse colors without the
+contact shadow. Grid Off hides only the floor and shadow. Contact shadows
+approximate the current pose using geometry, ignoring texture cutouts.
+
+The preview combines diffuse, tangent-space normal (RG), occlusion/roughness/
+metallic (ORM) and emissive maps from the active layer. It also recognizes
+older Shader_HD_Default layer stacks. It estimates the tangent basis from
+deformed triangles and UV0. Team masks, reflection probes and animated
+material blending remain unsupported.
+
 Cycle **View: Textured → Solid → Wire**. Missing images or UVs use flat shading
 with a camera-relative light. Excessive overdraw falls back to wireframe. Reload to discard image overrides. Export never
 writes preview overrides or changes texture paths.

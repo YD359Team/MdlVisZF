@@ -61,7 +61,7 @@ the downloaded app, build it from source. CI checks both binary architectures an
 ## Rendering checks for ZeppelinForms 0.22.1
 
 Each viewport reuses its own WritableBitmap, depth buffer, projected points
-and optional outline mask. The rasterizer still runs on the CPU. Resize
+and optional outline mask. Desktop and default Canvas rasterize on the CPU. Resize
 both split panes, switch between wire and textured modes, and scrub a clip
 to check for stale pixels. Compare allocation rates after warm-up at fixed
 viewport size. Wire edges and vertex markers use batched drawing calls.
@@ -70,6 +70,10 @@ Keep the browser package and the source of zf.js at the same release.
 For the experimental ZeppelinForms GLES backend append `?webgl2` to the
 demo URL. The pinned ZF checkout supplies the native bridge via
 `tools/browser-assets.sh`. Canvas remains the default and the fallback
-when context creation fails. WebGL accelerates drawing and compositing.
-The MDX triangle rasterizer and depth buffer still run on the CPU.
+when context creation fails. WebGL2 draws indexed MDX triangles in a separate context with depth testing,
+perspective-correct UVs and per-fragment lighting. It reads back RGBA for
+the ZF viewport, selection outline and contact shadow. Animation and skinning
+still run on the CPU. Weight Paint uses the CPU depth buffer. The editor
+falls back to CPU rendering on a context or shader failure. Readback and
+buffer uploads can dominate frame time, so compare both modes on target hardware.
 Use `-p:UseZfWebGl=false` for a Canvas-only browser build.

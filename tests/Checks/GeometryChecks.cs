@@ -401,6 +401,15 @@ internal static class GeometryChecks
                 maps.MapId(0,3)!=1 || maps.MapId(1,1)!=0 || maps.MapId(0,4)!=-1 ||
                 !maps.PreviewIds.SequenceEqual(new[]{0,1})) throw new Exception("HD material slot mismatch.");
         }
+        // Old HD shaders use one map per layer. Classic materials with the
+        // same record layout must keep their original layer selection.
+        var legacy = Fixture(1000,teamBase:true);
+        int mtls = legacy.AsSpan().IndexOf("MTLS"u8);
+        "Shader_HD_DefaultUnit"u8.CopyTo(legacy.AsSpan(mtls+20));
+        using var oldHd = new MemoryStream(legacy);
+        var stacked = ModelAssets.Read(oldHd,MdxIndex.Read(oldHd));
+        if (stacked.MapId(0,0) != 1 || stacked.MapId(0,1) != 0 || stacked.PreviewSlot(stacked.Uses[1]) != 1)
+            throw new Exception("Legacy HD layer indexing failed.");
         Console.WriteLine("Reforged normal, ORM and emission slot checks passed.");
         byte[] data = Fixture(1100);
         void Reject(int position, uint value)
