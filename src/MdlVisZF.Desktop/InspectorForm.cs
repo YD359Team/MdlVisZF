@@ -231,7 +231,9 @@ internal sealed partial class SceneEditor
         Preview("Purple",0x540081); Preview("Yellow",0xfffc01); Preview("Orange",0xfe8a0e);
         Preview("Green",0x20c000); Preview("Pink",0xe55bb0); Preview("Gray",0x959697);
         Preview("Base only",null);
-        List<MenuItem> options = [example, zip, studio, fx, diagnostics, importFbx, exportFbx, component, layers, MenuItem.Separator, plus, minus];
+        var ribbon=new MenuItem { Text="Add ribbon to bone" };
+        ribbon.Click+=(_,_)=>AddRibbon();
+        List<MenuItem> options = [example, zip, studio, fx, diagnostics, importFbx, exportFbx, component, layers, ribbon, MenuItem.Separator, plus, minus];
         if (!OperatingSystem.IsBrowser()) options.Add(analyze);
         else if (initialPath != null)
         {

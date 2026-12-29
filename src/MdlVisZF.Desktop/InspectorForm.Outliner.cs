@@ -8,7 +8,7 @@ namespace MdlVisZF.Desktop;
 
 internal sealed partial class SceneEditor
 {
-    private enum Kind { Mesh, Material, Texture, Clip, Joint, Particle }
+    private enum Kind { Mesh, Material, Texture, Clip, Joint, Particle, Ribbon }
     private sealed record Entry(Kind Kind, int Id, string Caption)
     {
         public override string ToString() => Caption;
@@ -36,6 +36,7 @@ internal sealed partial class SceneEditor
         if (_assets == null) return;
         _joints.Clear();
         _fxNodes.Clear();
+        _ribbonNodes.Clear();
         _clipNodes.Clear();
         _tree.BeginUpdate();
         try
@@ -69,17 +70,24 @@ internal sealed partial class SceneEditor
                 }
                 if (rig.Nodes.Count > 0) _tree.Nodes.Add(bones);
             }
-            if (_document is { Particles.Count: > 0 } model)
+            if (_document is { } model && model.Particles.Count+model.Ribbons.Count>0)
             {
-                var group = new TreeNode($"Effects ({model.Particles.Count})");
+                var group = new TreeNode($"Effects ({model.Particles.Count+model.Ribbons.Count})");
                 foreach (var fx in model.Particles)
                 {
                     var leaf = new TreeNode(new Entry(Kind.Particle,_fxNodes.Count,$"PRE2 · {Clean(fx.Name)}"));
                     group.Children.Add(leaf);
                     _fxNodes.Add(leaf);
                 }
+                foreach (var r in model.Ribbons)
+                {
+                    var leaf=new TreeNode(new Entry(Kind.Ribbon,_ribbonNodes.Count,$"RIBB · {Clean(r.Name)}"));
+                    group.Children.Add(leaf);
+                    _ribbonNodes.Add(leaf);
+                }
                 _tree.Nodes.Add(group);
             }
+            if (_document?.RibbonWarning is string error) _tree.Nodes.Add(new TreeNode(error));
             if (_document?.ParticleWarning is string warning) _tree.Nodes.Add(new TreeNode(warning));
             var materials = new TreeNode($"Materials ({_assets.MaterialCount})");
             for (int i = 0; i < _assets.MaterialCount; i++)
@@ -142,6 +150,7 @@ internal sealed partial class SceneEditor
         }
 
         Row(entry.Caption);
+        if (entry.Kind==Kind.Ribbon) { RibbonProperties(entry.Id); return; }
         if (entry.Kind == Kind.Particle) { ParticleProperties(entry.Id); return; }
         if (entry.Kind is Kind.Clip or Kind.Joint && _view.Motion is { } motion)
         {

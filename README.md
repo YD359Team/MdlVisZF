@@ -432,6 +432,15 @@ the colors with the pickers. **Original** resets the draft. **Apply style** reco
 undo step and keeps the atlas intervals and animated tracks. Speed and emission fields
 have their own **Apply FX** command.
 
+For a weapon trail, select a moving bone in **Skeleton**, then choose **More → Add ribbon to bone**.
+Open **Effects → RIBB** to change the material ID, upper and lower heights, tint, alpha,
+lifetime, gravity, emission rate and atlas grid or tile. **Apply ribbon** commits one undo step.
+Creation requires a material and no populated BPOS table. Play or scrub a clip with motion
+across the ribbon width. A stationary pivot or movement parallel to the width can produce no visible area.
+The editor approximates trails from parent transforms and the diffuse map in the software renderer.
+It preserves emitter-local tracks without evaluating them. Sampling is bounded and resets at clip start.
+Verify timing, orientation, color and blend behavior in game.
+
 Open **UV → Paint** on a textured mesh for a dedicated painting window.
 Choose a swatch, click the color chip for the spectrum or type a HEX value.
 Right-click the texture to sample RGB, or use **Eyedropper**. Alpha stays locked.

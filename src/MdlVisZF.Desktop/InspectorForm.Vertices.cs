@@ -201,6 +201,7 @@ internal sealed partial class SceneEditor
             }
             RefreshMaterials(redo);
         }
+        if (id==ModelDocument.RibbonHistory) { RefreshRibbon(_document!.LastRibbon); return; }
         if (id == ModelDocument.DiagnosticsHistory) { ShowDiagnostics(); return; }
         if (id == int.MinValue) { RefreshEmitter(_document!.LastParticle); return; }
         if (id.Value < 0)

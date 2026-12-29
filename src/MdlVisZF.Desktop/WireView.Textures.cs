@@ -90,7 +90,7 @@ internal sealed partial class WireView
             int budget = 16_000_000;
             bool gpu = false;
 #if ZF_WEBGL
-            if (_paint == null && !HasParticles) gpu = DrawGpu(rotation,rect,scale,cx,cy,w,h,selection);
+            if (_paint == null && !HasParticles && !HasRibbons) gpu = DrawGpu(rotation,rect,scale,cx,cy,w,h,selection);
 #endif
             if (!gpu) foreach (var (mesh, points, _, indices) in _meshes)
             {
@@ -139,6 +139,7 @@ internal sealed partial class WireView
             if (selection != null && budget >= 0) Outline(pixels,selection,w,h);
             if (StudioEnabled && budget >= 0 && _grid != GridPlane.Off && _camera.Pitch < -.04f)
                 ContactShadow(rotation,scale,cx,cy,rect,w,h);
+            if (budget>=0) PaintRibbons(rotation,scale,cx,cy,rect,w,h);
             if (budget>=0) PaintParticles(rotation,scale,cx,cy,rect,w,h);
             _bitmap.UpdatePixels(pixels);
             _frame = frame;
@@ -174,7 +175,7 @@ internal sealed partial class WireView
 
     private static void Raster(ViewProjection lens, Vector3 a, Vector3 b, Vector3 c, Vector2 ta, Vector2 tb, Vector2 tc,
         PreviewTexture? texture, uint flags, byte shade, int w, int h, byte[] pixels, float[] depth, ref int budget, bool opaque = false,
-        bool[]? selection = null, bool selected = false, Maps maps = default, Lighting lighting = default, bool studio = false)
+        bool[]? selection = null, bool selected = false, Maps maps = default, Lighting lighting = default, bool studio = false,Vector4? ribbon=null)
     {
         Vector3 ab = b - a, ac = c - a;
         float det = ab.X * ac.Y - ab.Y * ac.X;
@@ -202,6 +203,26 @@ internal sealed partial class WireView
                 int p = y * w + x;
                 float z = a.Z + u * ab.Z + v * ac.Z;
                 if (z >= depth[p]) continue;
+                if (ribbon is Vector4 tint)
+                {
+                    if (texture!=null)
+                    {
+                        var st=ta*(1-u-v)+tb*u+tc*v;
+                        if (lens.Strength!=0) st/=lens.ReciprocalW(z);
+                        if (!float.IsFinite(st.LengthSquared())) continue;
+                        int t=4*(Texel(st.Y,texture.Height,false)*texture.Width+Texel(st.X,texture.Width,false));
+                        tint*=new Vector4(source[t],source[t+1],source[t+2],source[t+3])/255f;
+                    }
+                    if (tint.W<=0) continue;
+                    int j=p*4;
+                    float under=pixels[j+3]/255f*(1-tint.W);
+                    float alpha=tint.W+under;
+                    for (int channel=0;channel<3;channel++)
+                        pixels[j+channel]=(byte)Math.Clamp((255*tint[channel]*tint.W+pixels[j+channel]*under)/alpha+.5f,0,255);
+                    pixels[j+3]=(byte)Math.Clamp(alpha*255+.5f,0,255);
+                    depth[p]=z;
+                    continue;
+                }
                 if (texture == null)
                 {
                     if (selection != null) selection[p] = selected;

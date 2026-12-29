@@ -15,6 +15,8 @@ internal sealed partial class SceneEditor
     private int TextureTarget(Entry? entry)
     {
         if (_assets == null || entry == null || entry.Kind is Kind.Joint or Kind.Clip) return -1;
+        if (entry.Kind==Kind.Ribbon && _document!=null)
+            return _assets.PreviewTextureId((uint)_document.Ribbons[entry.Id].Material);
         if (entry.Kind == Kind.Particle && _document != null)
         {
             int texture = _document.Particles[entry.Id].Texture;

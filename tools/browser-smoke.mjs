@@ -949,6 +949,17 @@ try {
     await click(/^Undo$/);
     if (!(await transform()).equals(clipBase)) throw new Error("Particle undo failed");
     console.log("Verified particle creation, playback and undo");
+    await click(/^\+ Bone$/);
+    const trailBase=await transform();
+    await more(9);
+    await click(/^Apply ribbon$/);
+    const trail=await transform();
+    const ribb=trail.indexOf("RIBB");
+    if (ribb<0 || trail.readUInt32LE(ribb+4)!==152 || trail.readUInt32LE(ribb+104)!==0x4000)
+        throw new Error("Ribbon emitter missing");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(trailBase)) throw new Error("Ribbon undo failed");
+    console.log("Verified ribbon creation and undo");
     console.log("Verified retarget preview, cancel, import and undo across scenes");
     console.log("Verified pose preview, Auto Key rotation and scale");
     console.log("Verified pose key insertion, deletion and undo");

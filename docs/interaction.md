@@ -548,3 +548,12 @@ Start a rectangle in empty space across Move and Rotate. Hold Ctrl while startin
 a drag on a highlighted key. The originals stay visible during the drag.
 Undo should remove only the copies. A collision in either channel cancels the whole copy.
 Shift adds a second rectangle and A selects editable keys in all three rows.
+
+### Ribbon emitters
+
+Select a bone near the weapon tip and choose More → Add ribbon to bone.
+The emitter starts at the bone pivot. The strip spans local Z. Choose a clip
+that moves the pivot across the blade path. Scrub forward and back to compare
+the same frame. The trail is reconstructed from earlier poses in the current clip.
+Apply ribbon saves the static fields together. Reset fields discards the current draft.
+Ribbon creation and field changes are separate undo steps.
