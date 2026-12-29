@@ -18,8 +18,10 @@ internal static class DiagnosticsChecks
         var expanded=doc.ExportGeometry();
         var reopened=new ModelDocument(new MemoryStream(expanded));
         var fixedReport=reopened.DiagnoseBounds();
-        if (fixedReport.Candidates!=0 || fixedReport.Stored?.Max.X<141 || fixedReport.Stored?.Min.X!=-24 ||
-            expanded[^1]!=71) throw new Exception("Expand-only repair");
+        // Stand Spin sweeps the translated cube across the negative X axis halfway through the clip.
+        if (fixedReport.Candidates!=0 || fixedReport.Stored is not { } box || box.Max.X<141 ||
+            box.Min.X> -140 || box.Max.Z<24 || box.Min.Z> -16 || expanded[^1]!=71)
+            throw new Exception($"Expand-only repair {fixedReport}");
         doc.Undo();
         if (!moved.SequenceEqual(doc.ExportGeometry())) throw new Exception("Expansion undo");
         doc.Undo();
