@@ -4,7 +4,7 @@ using System.Text;
 
 namespace MdlVisZF.Core;
 
-// Binary FBX. Skip unrelated subtrees (including embedded media) by absolute offset.
+// Binary FBX. Skip unrelated subtrees (including unrequested media) by absolute offset.
 internal static partial class FbxReader
 {
     private sealed record Node(string Tag,object[] Values,List<Node> Children)
@@ -18,7 +18,7 @@ internal static partial class FbxReader
 
     private static InvalidDataException Bad(string field) => new($"Invalid or unsupported FBX {field}.");
 
-    private static Node Parse(Stream stream,bool rigged,bool animated)
+    private static Node Parse(Stream stream,bool rigged,bool animated,bool media)
     {
         if (stream.Length is <27 or >ModelDocument.MaxEditBytes) throw Bad("size (64 MiB limit)");
         using var r = new BinaryReader(stream,Encoding.UTF8,true);
@@ -49,7 +49,7 @@ internal static partial class FbxReader
                     int size=Size(end);
                     if (size>65536) throw Bad("string");
                     return Encoding.UTF8.GetString(r.ReadBytes(size));
-                case 'R': int skip=Size(end); stream.Position+=skip; return 0;
+                case 'R': int skip=Size(end); if (media) return r.ReadBytes(skip); stream.Position+=skip; return 0;
                 case 'i': case 'd': case 'f': case 'l':
                     int count=r.ReadInt32(), encoding=r.ReadInt32(), length=Size(end);
                     int stride=type is 'd' or 'l'?8:4;
@@ -92,6 +92,7 @@ internal static partial class FbxReader
                     "GlobalSettings" or "Properties70" or "P" or "Vertices" or "PolygonVertexIndex" or
                     "LayerElementNormal" or "LayerElementUV" or "MappingInformationType" or
                     "ReferenceInformationType" or "UV" or "UVIndex" or "Normals" or "NormalsIndex") &&
+                    !(media && tag is "Material" or "Texture" or "Video" or "Content") &&
                     !(rigged && tag is "Pose" or "PoseNode" or "Node" or "Matrix" or "Deformer" or "Indexes" or "Weights" or "TransformLink") &&
                     !(animated && tag is "AnimationStack" or "AnimationLayer" or "AnimationCurveNode" or
                         "AnimationCurve" or "KeyTime" or "KeyValueFloat"))
@@ -132,9 +133,49 @@ internal static partial class FbxReader
             Matrix4x4.CreateRotationY(rot.Y)*Matrix4x4.CreateRotationZ(rot.Z)*Matrix4x4.CreateTranslation(Channel("Lcl Translation"));
     }
 
-    internal static IEnumerable<Geoset> Read(Stream stream,List<RigNode>? joints=null,Animation? animation=null)
+    // One material per mesh. Never resolve external filenames from an FBX.
+    private static Dictionary<long,uint> EmbeddedMaps(List<Node> objects,List<Node> connections,List<PreviewTexture> media)
     {
-        var root=Parse(stream,joints!=null,animation!=null);
+        var nodes=objects.Where(o=>o.Tag is "Material" or "Texture" or "Video" or "Model").ToDictionary(o=>o.Id);
+        var children=connections.Where(c=>c.Tag=="C" && c.At(0) as string=="OO")
+            .ToLookup(c=>Convert.ToInt64(c.At(2)),c=>Convert.ToInt64(c.At(1)));
+        var diffuse=connections.Where(c=>c.Tag=="C" && c.At(0) as string=="OP" &&
+            c.At(3) as string is "DiffuseColor" or "Diffuse")
+            .ToLookup(c=>Convert.ToInt64(c.At(2)),c=>Convert.ToInt64(c.At(1)));
+        var videos=new Dictionary<long,uint>();
+        var result=new Dictionary<long,uint>();
+        long remaining=ModelDocument.MaxEditBytes;
+        var textures=nodes.Values.Where(n=>n.Tag=="Texture").ToDictionary(n=>n.Id,
+            n=>children[n.Id].FirstOrDefault(id=>nodes.GetValueOrDefault(id)?.Tag=="Video"));
+        var maps=nodes.Values.Where(n=>n.Tag=="Material").ToDictionary(n=>n.Id,
+            n=>textures.GetValueOrDefault(diffuse[n.Id].FirstOrDefault(textures.ContainsKey)));
+        foreach (var model in nodes.Values.Where(n=>n.Tag=="Model"))
+        {
+            var slots=children[model.Id].Where(maps.ContainsKey).Take(2).ToArray();
+            if (slots.Length!=1) continue;
+            long video=maps[slots[0]];
+            if (video==0 || nodes[video].Get("Content")?.At(0) is not byte[] {Length:>0} bytes) continue;
+            if (!videos.TryGetValue(video,out uint slot))
+            {
+                if (media.Count>=256 || remaining<=0) throw Bad("embedded texture budget");
+                try
+                {
+                    var image=PreviewTexture.Read(new MemoryStream(bytes,false),Math.Min(remaining,16777216));
+                    remaining-=image.Pixels.Length;
+                    media.Add(image);
+                    slot=(uint)media.Count;
+                }
+                catch (InvalidDataException) { slot=0; }
+                videos.Add(video,slot);
+            }
+            if (slot!=0) result.Add(model.Id,slot);
+        }
+        return result;
+    }
+
+    internal static IEnumerable<Geoset> Read(Stream stream,List<RigNode>? joints=null,Animation? animation=null,List<PreviewTexture>? media=null)
+    {
+        var root=Parse(stream,joints!=null,animation!=null,media!=null);
         var objects=root.Get("Objects")?.Children ?? throw Bad("objects");
         var settings=root.Get("GlobalSettings");
         double Number(string key,double fallback) => settings?.Property(key) is {Length:>=5} p ? Convert.ToDouble(p[4]) : fallback;
@@ -153,6 +194,7 @@ internal static partial class FbxReader
         var models=objects.Where(n=>n.Tag=="Model").ToDictionary(n=>n.Id);
         var links=(root.Get("Connections")?.Children ?? []).Where(c=>c.Tag=="C" && c.At(0) as string=="OO")
             .ToLookup(c=>Convert.ToInt64(c.At(1)),c=>Convert.ToInt64(c.At(2)));
+        var materials=media==null ? null : EmbeddedMaps(objects,root.Get("Connections")?.Children ?? [],media);
         var conversion=basis*Matrix4x4.CreateScale(scale);
         var rig=joints==null ? null : new Skeleton(objects,links,conversion,joints);
         if (animation!=null) rig!.ImportClips(animation,objects,root.Get("Connections")!.Children,models,links,conversion,joints!);
@@ -178,6 +220,8 @@ internal static partial class FbxReader
             if (rig!=null) mesh=rig.Apply(geo,mesh,sources!);
             if ((vertices+=mesh.Positions.Length)>1_000_000 || (indices+=mesh.Indices.Length)>3_000_000)
                 throw Bad("geometry budget");
+            if (materials!=null && materials.TryGetValue(instance,out uint material))
+                mesh=mesh with { MaterialId=material };
             yield return mesh;
         }
     }

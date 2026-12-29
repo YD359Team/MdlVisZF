@@ -125,6 +125,16 @@ internal static class FbxChecks
 
     public static void Run()
     {
+        var cube=new ModelDocument(new MemoryStream(StarterModel.Cube()));
+        byte[] tga=[0,0,2,0,0,0,0,0,0,0,0,0,1,0,1,0,32,40,12,34,56,255];
+        var pixel=PreviewTexture.Read(new MemoryStream(tga));
+        var textured=cube.ExportFbx(new Dictionary<int,PreviewTexture>{{0,pixel}});
+        var seen=new Dictionary<int,PreviewTexture>();
+        var mappedDoc=new ModelDocument(new MemoryStream(ModelDocument.FromFbx(new MemoryStream(textured),seen)));
+        if (seen.Count!=1 || !seen[1].Pixels.Span.SequenceEqual(pixel.Pixels.Span) ||
+            mappedDoc.Meshes[0].MaterialId!=1 || mappedDoc.ReadLayers(1).Single().Texture.Path!=@"Textures\FBX-1.blp")
+            throw new Exception("FBX embedded PNG binding failed");
+        Console.WriteLine("FBX_IMG "+Convert.ToBase64String(textured));
         BlenderRig();
         BlenderActions();
         // Blender 4.3.2 factory cube at (2,3,4), mesh only, default axes/units, no baking.

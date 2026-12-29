@@ -10,7 +10,8 @@ internal sealed partial class SceneEditor
     {
         var import=new MenuItem { Text="Import FBX" };
         var export=new MenuItem { Text="Export FBX" };
-        void Option(string label,string pickerId,string stem,Func<Stream,byte[]> read,
+        bool embed=false;
+        void Option(string label,string pickerId,string stem,Func<Stream,Dictionary<int,PreviewTexture>,byte[]> read,
             Func<ModelDocument,byte[]> write,Func<ModelDocument,string> status)
         {
             var open=new MenuItem { Text=label+"…" };
@@ -30,20 +31,27 @@ internal sealed partial class SceneEditor
             export.Items.Add(save);
         }
         Option("Static meshes","open-fbx","Geometry",ModelDocument.FromFbx,
-            doc=>doc.ExportFbx(),_=>"static meshes and UV only");
+            doc=>doc.ExportFbx(embed ? _images : null),_=>"static meshes and UV");
         Option("Skeleton and weights","open-rig","Rig",ModelDocument.FromRiggedFbx,
-            doc=>doc.ExportRiggedFbx(),doc=>$"{doc.Motion.Nodes.Count} bones · rest pose only");
+            doc=>doc.ExportRiggedFbx(embed ? _images : null),doc=>$"{doc.Motion.Nodes.Count} bones · rest pose only");
         Option("Rig and clips","open-actions","Animated",ModelDocument.FromAnimatedFbx,
-            doc=>doc.ExportAnimatedFbx(),doc=>$"{doc.Motion.Clips.Count} clips · {doc.Motion.Nodes.Count} bones");
+            doc=>doc.ExportAnimatedFbx(embed ? _images : null),doc=>$"{doc.Motion.Clips.Count} clips · {doc.Motion.Nodes.Count} bones");
+        var toggle=new MenuItem { Text="Embed diffuse PNG · Off" };
+        toggle.Click+=(_,_)=>{
+            embed=!embed;
+            toggle.Text="Embed diffuse PNG · "+(embed ? "On" : "Off");
+        };
+        export.Items.Add(toggle);
         return (import,export);
     }
 
     private async Task ImportFbxAsync(Func<string,string?>? picker,string pickerId,string label,
-        Func<Stream,byte[]> read,Func<ModelDocument,string> status)
+        Func<Stream,Dictionary<int,PreviewTexture>,byte[]> read,Func<ModelDocument,string> status)
     {
         try
         {
             if (!await MayReplaceAsync()) return;
+            var images=new Dictionary<int,PreviewTexture>();
             byte[] bytes;
             string name;
             if (picker!=null)
@@ -51,7 +59,7 @@ internal sealed partial class SceneEditor
                 if (picker(pickerId) is not string path) return;
                 name=Path.GetFileName(path);
                 using var file=File.OpenRead(path);
-                bytes=read(file);
+                bytes=read(file,images);
             }
             else
             {
@@ -62,15 +70,20 @@ internal sealed partial class SceneEditor
                 if (selected==null) return;
                 name=selected.Name;
                 await using var file=await selected.OpenReadAsync();
-                bytes=read(file);
+                bytes=read(file,images);
             }
             using var model=new MemoryStream(bytes,false);
             LoadModel(Path.ChangeExtension(name,".mdx"),model);
+            if (_document!=null && images.Count>0)
+            {
+                foreach (var pair in images) _fixedImages[pair.Key]=pair.Value;
+                ApplyPack();
+            }
             _newModel=_document!=null;
             UpdateEditBar();
             _showOutline?.Invoke();
             _view.Focus();
-            if (_document!=null) _editStatus.Text="FBX · "+status(_document);
+            if (_document!=null) _editStatus.Text="FBX · "+status(_document)+$" · {images.Count} embedded maps";
         }
         catch (Exception ex) { await MessageBox.ShowAsync(_owner,ex.Message); }
     }
