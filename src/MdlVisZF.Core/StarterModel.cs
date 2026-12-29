@@ -9,9 +9,9 @@ public static class StarterModel
     public static byte[] Cube() => Build(true);
     public static byte[] Empty() => Build(false);
 
-    internal static byte[] Rig(List<RigNode> joints) => Build(false,joints);
+    internal static byte[] Rig(List<RigNode> joints,FbxReader.Animation? animation) => Build(false,joints,animation);
 
-    private static byte[] Build(bool sample,List<RigNode>? joints=null)
+    private static byte[] Build(bool sample,List<RigNode>? joints=null,FbxReader.Animation? animation=null)
     {
         using var buffer = new MemoryStream();
         using var w = new BinaryWriter(buffer, Encoding.ASCII, true);
@@ -42,6 +42,13 @@ public static class StarterModel
         w.Write("MDLX"u8);
         Header("VERS", 4); w.Write(joints==null ? 800 : 1100);
         Block("MODL", () => { Name(sample ? "Cube" : "Untitled"); w.Write(new byte[260]); Bounds(); w.Write(150); });
+        if (animation!=null) Block("SEQS",()=>{
+            foreach (var clip in animation.Clips)
+            {
+                Name(clip.Name); w.Write(clip.Start); w.Write(clip.End);
+                w.Write(0f); w.Write(clip.Loop ? 0 : 1); w.Write(0f); w.Write(0); Bounds();
+            }
+        });
         if (sample) Block("SEQS", () =>
         {
             foreach (var (name, start) in new[] { ("Stand", 0), ("Stand Spin", 2000) })
@@ -92,6 +99,7 @@ public static class StarterModel
                 {
                     Name(joints?[id].Name ?? (id == 0 ? "Root" : "Cube"));
                     w.Write(id); w.Write(joints?[id].Parent ?? (id - 1)); w.Write(256);
+                    animation?.Write(w,id);
                     if (!sample) return;
                     if (id == 0)
                     {

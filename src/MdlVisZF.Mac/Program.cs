@@ -32,7 +32,7 @@ public sealed class EditorDelegate : NSApplicationDelegate
         panel.AllowsMultipleSelection = false;
         panel.CanChooseDirectories = extension is "Classic" or "Reforged";
         panel.CanChooseFiles = !panel.CanChooseDirectories;
-        panel.Title = panel.CanChooseDirectories ? $"Choose {extension} folder" : extension == "dll" ? "Run a trusted analyzer DLL" : extension == "zip" ? "Choose texture ZIP" : extension == "texture" ? "Preview BLP, DDS, PNG or TGA" : extension=="open-rig" ? "Import FBX skeleton and weights" : extension=="open-fbx" ? "Import binary FBX · static meshes" : "Open MDX";
+        panel.Title = panel.CanChooseDirectories ? $"Choose {extension} folder" : extension == "dll" ? "Run a trusted analyzer DLL" : extension == "zip" ? "Choose texture ZIP" : extension == "texture" ? "Preview BLP, DDS, PNG or TGA" : extension=="open-actions" ? "Import FBX rig and clips" : extension=="open-rig" ? "Import FBX skeleton and weights" : extension=="open-fbx" ? "Import binary FBX · static meshes" : "Open MDX";
         return panel.RunModal() == 1 ? panel.Url?.Path : null;
     }
 

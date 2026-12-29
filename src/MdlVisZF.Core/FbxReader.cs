@@ -18,7 +18,7 @@ internal static partial class FbxReader
 
     private static InvalidDataException Bad(string field) => new($"Invalid or unsupported FBX {field}.");
 
-    private static Node Parse(Stream stream,bool rigged)
+    private static Node Parse(Stream stream,bool rigged,bool animated)
     {
         if (stream.Length is <27 or >ModelDocument.MaxEditBytes) throw Bad("size (64 MiB limit)");
         using var r = new BinaryReader(stream,Encoding.UTF8,true);
@@ -50,14 +50,20 @@ internal static partial class FbxReader
                     if (size>65536) throw Bad("string");
                     return Encoding.UTF8.GetString(r.ReadBytes(size));
                 case 'R': int skip=Size(end); stream.Position+=skip; return 0;
-                case 'i': case 'd': case 'f':
+                case 'i': case 'd': case 'f': case 'l':
                     int count=r.ReadInt32(), encoding=r.ReadInt32(), length=Size(end);
-                    int stride=type=='d'?8:4;
+                    int stride=type is 'd' or 'l'?8:4;
                     if (count<0 || count>9_000_000 || (budget-=count*(type=='i'?4:8))<0 ||
                         encoding is not (0 or 1) || encoding==0 && length!=stride*count) throw Bad("array");
                     using (var raw=new MemoryStream(r.ReadBytes(length),false))
                     using (var data=new BinaryReader(encoding==1 ? new ZLibStream(raw,CompressionMode.Decompress) : raw))
                     {
+                        if (type=='l')
+                        {
+                            var times=new long[count];
+                            for (int i=0;i<count;i++) times[i]=data.ReadInt64();
+                            return times;
+                        }
                         if (type=='i')
                         {
                             var ints=new int[count];
@@ -86,7 +92,9 @@ internal static partial class FbxReader
                     "GlobalSettings" or "Properties70" or "P" or "Vertices" or "PolygonVertexIndex" or
                     "LayerElementNormal" or "LayerElementUV" or "MappingInformationType" or
                     "ReferenceInformationType" or "UV" or "UVIndex" or "Normals" or "NormalsIndex") &&
-                    !(rigged && tag is "Pose" or "PoseNode" or "Node" or "Matrix" or "Deformer" or "Indexes" or "Weights" or "TransformLink"))
+                    !(rigged && tag is "Pose" or "PoseNode" or "Node" or "Matrix" or "Deformer" or "Indexes" or "Weights" or "TransformLink") &&
+                    !(animated && tag is "AnimationStack" or "AnimationLayer" or "AnimationCurveNode" or
+                        "AnimationCurve" or "KeyTime" or "KeyValueFloat"))
                 {
                     stream.Position=end;
                     continue;
@@ -105,7 +113,7 @@ internal static partial class FbxReader
         return new("",[],Children(stream.Length,0));
     }
 
-    private static Matrix4x4 Local(Node model)
+    private static Matrix4x4 Local(Node model,Func<string,Vector3,Vector3>? sample=null)
     {
         Vector3 V(string key, Vector3 fallback=default) => model.Property(key) is {Length:>=7} p
             ? new(Convert.ToSingle(p[4]),Convert.ToSingle(p[5]),Convert.ToSingle(p[6])) : fallback;
@@ -114,14 +122,19 @@ internal static partial class FbxReader
             V("ScalingPivot")!=default || V("GeometricRotation")!=default || V("GeometricTranslation")!=default ||
             V("GeometricScaling",Vector3.One)!=Vector3.One || V("RotationOffset")!=default || V("ScalingOffset")!=default)
             throw Bad("transform. Apply transforms before exporting");
-        Vector3 rot=V("Lcl Rotation")*(MathF.PI/180);
-        return Matrix4x4.CreateScale(V("Lcl Scaling",Vector3.One))*Matrix4x4.CreateRotationX(rot.X)*
-            Matrix4x4.CreateRotationY(rot.Y)*Matrix4x4.CreateRotationZ(rot.Z)*Matrix4x4.CreateTranslation(V("Lcl Translation"));
+        Vector3 Channel(string key,Vector3 fallback=default)
+        {
+            var value=V(key,fallback);
+            return sample==null ? value : sample(key,value);
+        }
+        Vector3 rot=Channel("Lcl Rotation")*(MathF.PI/180);
+        return Matrix4x4.CreateScale(Channel("Lcl Scaling",Vector3.One))*Matrix4x4.CreateRotationX(rot.X)*
+            Matrix4x4.CreateRotationY(rot.Y)*Matrix4x4.CreateRotationZ(rot.Z)*Matrix4x4.CreateTranslation(Channel("Lcl Translation"));
     }
 
-    internal static IEnumerable<Geoset> Read(Stream stream,List<RigNode>? joints=null)
+    internal static IEnumerable<Geoset> Read(Stream stream,List<RigNode>? joints=null,Animation? animation=null)
     {
-        var root=Parse(stream,joints!=null);
+        var root=Parse(stream,joints!=null,animation!=null);
         var objects=root.Get("Objects")?.Children ?? throw Bad("objects");
         var settings=root.Get("GlobalSettings");
         double Number(string key,double fallback) => settings?.Property(key) is {Length:>=5} p ? Convert.ToDouble(p[4]) : fallback;
@@ -142,6 +155,7 @@ internal static partial class FbxReader
             .ToLookup(c=>Convert.ToInt64(c.At(1)),c=>Convert.ToInt64(c.At(2)));
         var conversion=basis*Matrix4x4.CreateScale(scale);
         var rig=joints==null ? null : new Skeleton(objects,links,conversion,joints);
+        if (animation!=null) rig!.ImportClips(animation,objects,root.Get("Connections")!.Children,models,links,conversion,joints!);
         int meshes=0,vertices=0,indices=0,corners=0;
         foreach (var geo in objects.Where(n=>n.Tag=="Geometry" && n.At(2) as string=="Mesh"))
         foreach (long instance in links[geo.Id].Where(models.ContainsKey).DefaultIfEmpty())

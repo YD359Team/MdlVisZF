@@ -6,7 +6,7 @@ namespace MdlVisZF.Core;
 internal static partial class FbxReader
 {
     // One skin per geometry. Keep weights in FBX control-point space until UV and normal seams split.
-    private sealed class Skeleton
+    private sealed partial class Skeleton
     {
         private readonly Dictionary<long,Matrix4x4> _bind=[];
         private readonly Dictionary<long,int> _ids=[];
@@ -76,6 +76,7 @@ internal static partial class FbxReader
                     if (parent<0 || owner[bone.Id].Any(_ids.ContainsKey) || links[bone.Id].Any(x=>!_ids.ContainsKey(x)) ||
                         !_bind.TryGetValue(parents[0],out var parentBind)) throw Bad($"missing bind pose for {name}");
                     global=Local(bone)*parentBind;
+                    _bind.Add(bone.Id,global);
                 }
                 var pivot=Vector3.Transform(global.Translation,basis);
                 if (!float.IsFinite(pivot.LengthSquared())) throw Bad("pivot");

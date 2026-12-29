@@ -72,9 +72,42 @@ internal static class FbxChecks
         Console.WriteLine("Blender FBX import, seam weights, terminal pivot, editing and animated MDX reload passed.");
     }
 
+    private static void BlenderActions()
+    {
+        // Blender 4.3.2 at 24 fps. Frames 1..25, armature at (2,3,3), child tilted 45 degrees.
+        using var reader=new StreamReader(typeof(FbxChecks).Assembly.GetManifestResourceStream("Checks.Fixtures.BlenderActions.base64")!);
+        using var gzip=new GZipStream(new MemoryStream(Convert.FromBase64String(reader.ReadToEnd())),CompressionMode.Decompress);
+        using var input=new MemoryStream();
+        gzip.CopyTo(input);
+        input.Position=0;
+        var doc=new ModelDocument(new MemoryStream(ModelDocument.FromAnimatedFbx(input)));
+        var motion=doc.Motion;
+        var names=motion.Clips.Select(c=>c.Name).ToList();
+        if (names.Count!=2 || !names.Contains("Strike") || !names.Contains("Walk") || motion.Clips.Any(c=>c.End-c.Start!=1000))
+            throw new Exception("FBX clip boundaries: "+string.Join(",",motion.Clips));
+        int root=motion.Nodes.Single(b=>b.Name=="Root").Id;
+        int arm=motion.Nodes.Single(b=>b.Name=="Arm").Id;
+        int walk=names.IndexOf("Walk"),strike=names.IndexOf("Strike");
+        var pose=motion.Pose(walk,500,false);
+        if (Vector3.Distance(pose[root].Translation,Vector3.UnitX)>.001f ||
+            Vector3.Distance(pose[arm].Translation,Vector3.UnitX)>.001f)
+            throw new Exception($"Root displacement {pose[root]} / {pose[arm]}");
+        var hit=motion.Pose(strike,500,false)[arm];
+        if (Vector3.Distance(hit.Translation,new(1.207107f,1.87868f,-1.207107f))>.001f ||
+            Vector3.Distance(Vector3.TransformNormal(Vector3.UnitX,hit),new(.853553f,.5f,.146447f))>.001f)
+            throw new Exception($"Blender rotation mismatch: {hit}");
+        var target=new ModelDocument(new MemoryStream(StarterModel.Cube()));
+        var imported=target.ImportBoneClip(motion,walk,"March");
+        if (Math.Abs(target.Motion.Pose(imported.Clip,500)[0].M41-1)>.001f) throw new Exception("FBX retarget");
+        target.Undo();
+        if (target.HasEdits) throw new Exception("FBX retarget undo");
+        Console.WriteLine("Blender Walk and Strike, child rest rotation and clip transfer passed.");
+    }
+
     public static void Run()
     {
         BlenderRig();
+        BlenderActions();
         // Blender 4.3.2 factory cube at (2,3,4), mesh only, default axes/units, no baking.
         using var reader=new StreamReader(typeof(FbxChecks).Assembly.GetManifestResourceStream("Checks.Fixtures.BlenderCube.base64")!);
         using var gzip=new GZipStream(new MemoryStream(Convert.FromBase64String(reader.ReadToEnd())),CompressionMode.Decompress);
