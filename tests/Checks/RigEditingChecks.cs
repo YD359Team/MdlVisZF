@@ -20,6 +20,18 @@ internal static class RigEditingChecks
         var original = buffer.ToArray();
         var doc = new ModelDocument(buffer);
         var source = new ModelDocument(new MemoryStream(StarterModel.Cube()));
+        var baseline = source.ExportGeometry();
+        if (source.BindNearest(0) != 12 || source.BindNearest(0) != 0)
+            throw new Exception("Nearest pivot must affect only the lower half once.");
+        var reopened = new ModelDocument(new MemoryStream(source.ExportGeometry())).Meshes[0];
+        for (int i = 0; i < 24; i++)
+            if (reopened.Weight(i,reopened.Positions.Span[i].Z < 0 ? 0 : 1) != 1)
+                throw new Exception("Incorrect nearest pivot after export.");
+        source.Undo();
+        if (!source.ExportGeometry().SequenceEqual(baseline)) throw new Exception("Nearest pivot history.");
+        if (source.BindNearest(0,[0,1]) != 1 || source.Meshes[0].Weight(3,1) != 1)
+            throw new Exception("Nearest binding escaped selection.");
+        source.Undo();
         var copy = source.CopyMesh(0);
         if (copy.BoneName != "Cube") throw new Exception("Rigid source bone not detected.");
         var named = original.ToArray();
@@ -45,6 +57,13 @@ internal static class RigEditingChecks
             throw new Exception("Selected weights lost across clipboard or topology changes.");
         if (weights.HasSkin)
         {
+            var prior = doc.ExportGeometry();
+            doc.PaintSkin(0,new Dictionary<int,float> { [0] = .5f, [1] = 0 },bone,100);
+            var soft = new ModelDocument(new MemoryStream(doc.ExportGeometry())).Meshes[0];
+            if (Math.Abs(soft.Weight(0,bone)-.75f) > .005f || soft.Weight(1,bone) != unchanged)
+                throw new Exception("Soft SKIN strength failed.");
+            doc.Undo();
+            if (!prior.SequenceEqual(doc.ExportGeometry())) throw new Exception("Soft brush history.");
             doc.BindVertices(0,[0],bone,25);
             var result = new ModelDocument(new MemoryStream(doc.ExportGeometry())).Meshes[0];
             if (Math.Abs(result.Weight(0,bone)-.25f) > .003f ||

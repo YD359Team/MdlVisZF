@@ -6,17 +6,42 @@ public sealed partial class ModelDocument
     public void BindVertices(int id, IEnumerable<int> selected, int bone, int percent = 100)
     {
         if (!Bones().Any(n => n.Id == bone)) throw new InvalidOperationException("Choose a bone from this model.");
+        ApplyWeights(id,Selection(id,selected),_ => bone,percent,null);
+    }
+
+    public void PaintSkin(int id, IReadOnlyDictionary<int,float> strengths, int bone, int percent)
+    {
+        if (!Meshes[id].HasSkin || !Bones().Any(n => n.Id == bone))
+            throw new InvalidOperationException("Soft painting requires SKIN and an existing bone.");
+        if (strengths.Values.Any(s => !float.IsFinite(s) || s < 0 || s > 1))
+            throw new InvalidOperationException("Invalid brush strength.");
+        ApplyWeights(id,Selection(id,strengths.Keys),_ => bone,percent,strengths);
+    }
+
+    private void ApplyWeights(int id, int[] keys, Func<int,int> targetBone, int percent,
+        IReadOnlyDictionary<int,float>? strengths)
+    {
         var mesh = Meshes[id];
-        var keys = Selection(id, selected);
         var changed = mesh with { RigidBone = null, Rows = SourceRows(mesh) };
         if (mesh.Skin.Length != 0)
         {
             if (mesh.Skin.Length != mesh.Positions.Length * 8) throw new InvalidDataException("Incomplete SKIN.");
-            if (bone > (_index.Version >= 1400 ? ushort.MaxValue : byte.MaxValue))
-                throw new InvalidOperationException("Bone ID exceeds this SKIN format.");
             if (percent is < 0 or > 100) throw new InvalidOperationException("Use a weight from 0 to 100.");
             var skin = mesh.Skin.ToArray();
-            foreach (int i in keys) SetInfluence(skin.AsSpan(i*8,8), (ushort)bone, percent);
+            foreach (int i in keys)
+            {
+                int bone = targetBone(i);
+                if (bone > (_index.Version >= 1400 ? ushort.MaxValue : byte.MaxValue))
+                    throw new InvalidOperationException("Bone ID exceeds this SKIN format.");
+                int target = (255*percent + 50)/100;
+                if (strengths != null)
+                {
+                    int old = (int)MathF.Round(mesh.Weight(i,bone)*255);
+                    target = (int)MathF.Round(old+(target-old)*strengths[i]);
+                    if (target == old) continue;
+                }
+                SetInfluence(skin.AsSpan(i*8,8),(ushort)bone,target);
+            }
             if (skin.AsSpan().SequenceEqual(mesh.Skin)) return;
             changed = changed with { Skin = skin, EditedSkin = true };
         }
@@ -27,11 +52,12 @@ public sealed partial class ModelDocument
                 throw new InvalidOperationException("Unsupported matrix groups.");
             var groups = mesh.Groups.ToArray();
             var table = mesh.Matrices.ToList();
-            var remap = new Dictionary<byte,byte>();
+            var remap = new Dictionary<(byte,int),byte>();
             foreach (int i in keys)
             {
+                int bone = targetBone(i);
                 byte old = groups[i];
-                if (!remap.TryGetValue(old, out byte group))
+                if (!remap.TryGetValue((old,bone), out byte group))
                 {
                     if (old >= mesh.Matrices.Length) throw new InvalidDataException("Broken matrix group.");
                     int[] ids = [bone];
@@ -41,7 +67,7 @@ public sealed partial class ModelDocument
                         if (other.Length != 1) throw new InvalidOperationException("Equal blend requires one other bone on each vertex.");
                         ids = [other[0], bone];
                     }
-                    remap[old] = group = GroupIndex(table, ids);
+                    remap[(old,bone)] = group = GroupIndex(table, ids);
                 }
                 groups[i] = group;
             }
@@ -61,9 +87,8 @@ public sealed partial class ModelDocument
         return (byte)(table.Count-1);
     }
 
-    private static void SetInfluence(Span<ushort> row, ushort bone, int percent)
+    private static void SetInfluence(Span<ushort> row, ushort bone, int target)
     {
-        int target = (255*percent + 50)/100;
         int other = 0, used = 0;
         for (int i = 0; i < 4; i++)
             if (row[i] != bone && row[4+i] != 0) { other += row[4+i]; used++; }

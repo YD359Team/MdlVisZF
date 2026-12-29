@@ -11,8 +11,10 @@ internal sealed partial class WireView
     private RigNode? _place;
     private Action<Vector3>? _placed;
     private int? _paint;
-    private Action<int[]>? _painted;
-    private readonly HashSet<int> _stroke = [];
+    private Action<IReadOnlyDictionary<int,float>>? _painted;
+    private readonly Dictionary<int,float> _stroke = [];
+    internal bool SoftBrush { get; set; }
+    internal bool VisibleBrush { get; set; }
     private Vector2? _brushLast;
     private int _brushRadius = 32;
     internal bool RigTool => _place != null || _paint != null;
@@ -51,7 +53,7 @@ internal sealed partial class WireView
         _placed = commit;
     }
 
-    internal void PaintWeights(int bone, Action<int[]> commit)
+    internal void PaintWeights(int bone, Action<IReadOnlyDictionary<int,float>> commit)
     {
         PrepareRigTool();
         _paint = bone;
@@ -93,6 +95,24 @@ internal sealed partial class WireView
         return true;
     }
 
+    // Sample the nearest covered pixels around a projected vertex, including silhouettes.
+    private bool BrushVisible(Point point, Vector3 position)
+    {
+        if (!VisibleBrush) return true;
+        if (_bitmap == null || _frameDirty || Mode == Shading.Wire || _drawn.Count == 0) return false;
+        int w = _bitmap.Width, h = _bitmap.Height;
+        int x = (int)(point.X*w/_frame.Width), y = (int)(point.Y*h/_frame.Height);
+        float z = Vector3.Transform(position,_frame.Rotation).Y;
+        float tolerance = 2*_frame.Width/(w*_frame.Scale);
+        for (int j = Math.Max(0,y-1); j <= Math.Min(h-1,y+1); j++)
+            for (int i = Math.Max(0,x-1); i <= Math.Min(w-1,x+1); i++)
+            {
+                float depth = _depth[j*w+i];
+                if (float.IsFinite(depth) && MathF.Abs(z-depth) <= tolerance) return true;
+            }
+        return false;
+    }
+
     private void ExtendStroke()
     {
         if (_brushLast is not Vector2 a) return;
@@ -106,7 +126,15 @@ internal sealed partial class WireView
             var p = mesh.Screen[i];
             var v = new Vector2(p.X,p.Y)-a;
             float t = length == 0 ? 0 : Math.Clamp(Vector2.Dot(v,segment)/length,0,1);
-            if ((v-segment*t).LengthSquared() <= _brushRadius*_brushRadius) _stroke.Add(i);
+            float d2 = (v-segment*t).LengthSquared();
+            if (d2 > _brushRadius*_brushRadius || !BrushVisible(p,mesh.Points[i])) continue;
+            float amount = 1;
+            if (SoftBrush && mesh.Mesh.HasSkin)
+            {
+                float f = 1-MathF.Sqrt(d2)/_brushRadius;
+                amount = f*f*(3-2*f);
+            }
+            if (amount > _stroke.GetValueOrDefault(i)) _stroke[i] = amount;
         }
         _brushLast = _cursor;
         InvalidateVisual();
@@ -116,11 +144,11 @@ internal sealed partial class WireView
     {
         ExtendStroke();
         _brushLast = null;
-        int[] picked = [.._stroke];
+        var picked = new Dictionary<int,float>(_stroke);
         _stroke.Clear();
         ReleaseMouseCapture();
         InvalidateVisual();
-        if (picked.Length > 0) _painted?.Invoke(picked);
+        if (picked.Count > 0) _painted?.Invoke(picked);
     }
 
     private void DrawRigTool(Graphics g)
@@ -138,8 +166,9 @@ internal sealed partial class WireView
         for (int i = 0; i < mesh.Screen.Length; i++)
         {
             var p = mesh.Screen[i];
+            if (!BrushVisible(p,mesh.Points[i])) continue;
             float w = mesh.Mesh.Weight(i,bone);
-            Color tint = _stroke.Contains(i) ? mint : w <= 0 ? new Color(74,114,170) :
+            Color tint = _stroke.TryGetValue(i,out float strength) ? new Color(84,(byte)(120+122*strength),196) : w <= 0 ? new Color(74,114,170) :
                 new Color((byte)(55+200*w),(byte)(180-34*w),(byte)(255-222*w));
             g.FillRectangle(new Rectangle(p.X-3,p.Y-3,6,6),tint);
         }

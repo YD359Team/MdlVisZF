@@ -388,8 +388,16 @@ real Warcraft rigs manually, especially helpers and dissimilar rest axes.
 Use Chain on a selected bone to keep the last inserted joint selected.
 Click to commit one child and orbit to place the next on a different plane.
 Set pivot is a one-shot rest edit, preserving child pivots and local keys.
-Choose Weight Paint on a mesh to paint a constant weight through all layers
+Choose Weight Paint on a mesh to paint by default through all layers
 of that geoset. Testing the whole swept disk keeps fast strokes continuous
 and catches duplicate seam rows. This intentional X-ray behavior matches
 box selection. Escape cancels pending points. Releasing commits one edit.
 Check brush placement on dense native SKIN meshes and high DPI manually.
+
+Use the same stroke across the left edge of an axis-aligned cube. Expect
+twelve rows in X-ray and six in Visible. Visible samples a 3×3 depth
+neighborhood for boundary pixels, so tightly overlapping surfaces may
+still blend. Use Solid or Textured. Wire has no depth buffer. Soft uses
+the highest strength along a stroke so event frequency does not accumulate
+weights. Classic supports hard strokes only. Bind nearest measures distance
+to rest pivots, including mesh offsets, with ties going to the lowest bone ID.

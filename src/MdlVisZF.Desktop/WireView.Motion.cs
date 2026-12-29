@@ -239,11 +239,36 @@ internal sealed partial class WireView
             Point joint = project(NormalizePosition(p));
             points[node.Id] = joint;
             Color color = node.Helper ? new(177, 152, 250) : new(255, 202, 82);
-            if (points.TryGetValue(node.Parent, out var parent)) g.DrawLine(parent, joint, color, 2);
+            if (points.TryGetValue(node.Parent, out var parent))
+            {
+                if (node.Helper) g.DrawLine(parent,joint,color,1);
+                else DrawBoneLink(g,parent,joint,node.Id == _weightBone);
+            }
             if (node.Id == _weightBone)
                 g.DrawEllipse(new Rectangle(joint.X-7,joint.Y-7,14,14), new Color(102,234,216), 2);
             g.DrawLine(new(joint.X-3, joint.Y), new(joint.X+3, joint.Y), color, 2);
             g.DrawLine(new(joint.X, joint.Y-3), new(joint.X, joint.Y+3), color, 2);
         }
+    }
+
+    // Faceted links are a screen-space overlay. Cap their width on close-ups.
+    private static void DrawBoneLink(Graphics g, Point a, Point b, bool selected)
+    {
+        float length = Point.DistanceBetween(a,b);
+        Color light = selected ? new(115,255,215) : new(255,215,119);
+        Color shade = selected ? new(31,157,150) : new(176,107,48);
+        if (length < 14)
+        {
+            g.DrawLine(a,b,light,2);
+            return;
+        }
+        float dx = b.X-a.X, dy = b.Y-a.Y;
+        float r = Math.Min(10,length*.105f)/length;
+        float x = a.X+dx*.22f, y = a.Y+dy*.22f;
+        Point left = new(x-dy*r,y+dx*r), right = new(x+dy*r,y-dx*r);
+        Span<Point> vertices = stackalloc Point[] { a,left,b,right };
+        g.FillTriangles(vertices,[0,1,2],light);
+        g.FillTriangles(vertices,[2,3,0],shade);
+        g.DrawLines([a,left,left,b,b,right,right,a],new Color(30,34,47),1);
     }
 }

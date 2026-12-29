@@ -1,6 +1,7 @@
 using MdlVisZF.Core;
 using ZeppelinForms.Forms.Controls;
 using ZeppelinForms.Forms.Controls.Tree;
+using ZeppelinForms.Forms.Enums;
 
 namespace MdlVisZF.Desktop;
 
@@ -71,8 +72,50 @@ internal sealed partial class SceneEditor
 
     private readonly Button _paintButton = new()
     {
-        Text = "Weight Paint ›", ToolTip = "Paint through this mesh · Wheel changes radius · Esc to finish"
+        Text = "Weight Paint ›", ToolTip = "Choose target bone · Wheel changes radius · Esc to finish"
     };
+
+    private void AddBrushTools(int id)
+    {
+        var depth = new Button { ToolTip = "Visible uses the depth buffer in Solid or Textured mode. X-ray paints through." };
+        var edge = new Button { ToolTip = "Soft blends toward the target weight at the brush edge", IsVisible = _meshes[id].HasSkin };
+        var nearest = new Button { Text = "Bind nearest", ToolTip = "100% to the closest rest pivot · Vertex mode limits this to selected rows" };
+        void Update()
+        {
+            depth.Text = _view.VisibleBrush ? "Visible" : "X-ray";
+            edge.Text = _view.SoftBrush ? "Soft" : "Hard";
+            _view.RefreshVertices();
+        }
+        depth.Click += (_,_) =>
+        {
+            _view.VisibleBrush = !_view.VisibleBrush;
+            if (_view.VisibleBrush && _view.Mode == WireView.Shading.Wire)
+                _editStatus.Text = "Switch to Solid or Textured to paint visible vertices.";
+            else _editStatus.Text = _view.VisibleBrush ? "Visible vertices only" : "Paint through mesh";
+            Update();
+        };
+        edge.Click += (_,_) => { _view.SoftBrush = !_view.SoftBrush; Update(); };
+        nearest.Click += (_,_) =>
+        {
+            if (_document is not { } doc || _activeMesh != id) return;
+            try
+            {
+                int count = doc.BindNearest(id,_view.VertexMode ? _view.Vertices : null);
+                if (count > 0) RevealMove(id);
+                _editStatus.Text = $"Nearest rest pivot · {count} vertices changed";
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException)
+            {
+                _editStatus.Text = ex.Message;
+            }
+        };
+        Update();
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3,
+            OverflowX = Overflow.Auto, Children = { depth,edge,nearest } };
+        StyleToolbar(tools);
+        _properties.Children.Add(_paintButton);
+        _properties.Children.Add(tools);
+    }
 
     private void BeginPainting(ModelDocument doc, int id, RigNode joint)
     {
@@ -81,10 +124,12 @@ internal sealed partial class SceneEditor
             if (_document != doc || _activeMesh != id) return;
             try
             {
-                doc.BindVertices(id,vertices,joint.Id,_percent);
+                if (_view.SoftBrush && _meshes[id].HasSkin)
+                    doc.PaintSkin(id,vertices,joint.Id,_percent);
+                else doc.BindVertices(id,vertices.Keys,joint.Id,_percent);
                 RevealMove(id);
                 BeginPainting(doc,id,joint);
-                _editStatus.Text = $"{vertices.Length} vertices · {_percent}% {Clean(joint.Name)} · Esc to finish";
+                _editStatus.Text = $"{vertices.Count} vertices · {_percent}% {Clean(joint.Name)} · Esc to finish";
             }
             catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException)
             {
@@ -92,7 +137,7 @@ internal sealed partial class SceneEditor
             }
         });
         _paintButton.Text = "Stop painting";
-        _editStatus.Text = $"X-ray · {_percent}% {Clean(joint.Name)} · Wheel changes radius · Esc to finish";
+        _editStatus.Text = $"{(_view.VisibleBrush ? "Visible" : "X-ray")} · {_percent}% {Clean(joint.Name)} · Wheel changes radius · Esc to finish";
     }
 
     private void ChooseBinding(bool paint)

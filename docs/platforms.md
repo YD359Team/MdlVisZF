@@ -57,3 +57,12 @@ dotnet build src/MdlVisZF.Mac -c Release -t:Run
 Use the Pointer button to navigate with a trackpad. The host uses AppKit's file picker.
 This development build has no Developer ID signing or notarization. If your Mac blocks
 the downloaded app, build it from source. CI checks both binary architectures and runs the app on Intel.
+
+## Rendering checks for ZeppelinForms 0.22.1
+
+Each viewport reuses its own WritableBitmap, depth buffer, projected points
+and optional outline mask. The rasterizer still runs on the CPU. Resize
+both split panes, switch between wire and textured modes, and scrub a clip
+to check for stale pixels. Compare allocation rates after warm-up at fixed
+viewport size. Wire edges and vertex markers use batched drawing calls.
+Keep the browser package and the source of zf.js at the same release.

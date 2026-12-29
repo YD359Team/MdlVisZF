@@ -180,7 +180,7 @@ internal sealed partial class SceneEditor
             }
             _view.Highlight(mesh);
             if (_document != null && !mesh.Positions.IsEmpty && _view.Motion?.Nodes.Any(n => !n.Helper) == true)
-                _properties.Children.Add(_paintButton);
+                AddBrushTools(id);
             if (_document == null && !mesh.Positions.IsEmpty)
             {
                 var center = GeometryTransform.Center(mesh, null);

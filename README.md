@@ -189,7 +189,9 @@ moves a single rest pivot. Esc or right-click finishes the tool. Each click
 is undoable. Adding joints to models with BPOS remains disabled.
 
 Select a mesh and use **Weight Paint** in Properties to choose a bone.
-The brush paints through the selected mesh, including hidden vertices.
+**X-ray** paints through the selected mesh. **Visible** compares against
+the scene depth buffer in Solid or Textured mode. SKIN meshes also offer
+**Soft** falloff based on the closest approach of the brush during a stroke.
 Wheel changes radius. Mint marks pending changes, blue to orange shows
 existing influence. Release to commit one stroke or press Esc to cancel.
 Object mode assigns 100%. Choose a percentage in Vertices for blending.
@@ -199,7 +201,12 @@ to pick the target bone. Classic supports 100% and a 50/50 split with one
 other bone. On SKIN meshes the menu offers 0–100% in 25% steps. Remaining
 influences share the balance proportionally, up to four bones per vertex.
 Zero removes an influence only when another remains. Undo restores the previous
-weights. Brush painting is planned.
+weights.
+
+**Bind nearest** assigns each vertex fully to the nearest bone pivot in
+rest coordinates. Vertex mode restricts the operation to selected rows.
+This is a starting point for painting. Inspect the result during playback.
+The faceted skeleton overlay highlights the active bone in mint.
 
 ### Create and transfer animation clips
 

@@ -284,6 +284,14 @@ try {
     await click(/^Undo$/);
     if (!(await transform()).equals(cube)) throw new Error("Undo did not restore original weights");
     console.log("Verified rigid bone binding and byte-exact undo");
+    await click(/^Bind nearest$/);
+    const autoBound = await transform();
+    const autoStart = autoBound.indexOf("GNDX")+8;
+    if (autoBound.subarray(autoStart,autoStart+24).filter(v=>v!==0).length!==12)
+        throw new Error("Nearest pivot binding failed");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(cube)) throw new Error("Auto bind history failed");
+    console.log("Verified nearest binding and undo");
     await click(/^Vertices$/);
     await click(/^All$/);
     await click(/^100% ›$/);
@@ -322,6 +330,21 @@ try {
     await click(/^Undo$/);
     if (!(await transform()).equals(cube)) throw new Error("Brush stroke was not atomic");
     console.log("Verified weight paint through seams and single undo");
+    await click(/^X-ray$/);
+    await click(/^Weight Paint ›$/);
+    await choose(0);
+    await page.getByRole("button",{name:/^Stop painting$/}).waitFor({state:"attached",timeout:5000});
+    await page.mouse.move(brushX,cy-(rail.y-cy)*0.85);
+    await page.mouse.down();
+    await page.mouse.move(brushX,cy+(rail.y-cy)*0.85,{steps:5});
+    await page.mouse.up();
+    await page.keyboard.press("Escape");
+    const visiblePaint = await transform();
+    if (visiblePaint.subarray(groupStart,groupStart+24).filter(v=>v!==0).length!==6)
+        throw new Error("Depth brush did not isolate the visible half");
+    await click(/^Undo$/);
+    await click(/^Visible$/);
+    console.log("Verified depth brush on projected coincident vertices");
     async function checkMesh(vertices, triangles) {
         const bytes = await transform();
         const n = bytes.readUInt32LE(bytes.indexOf("VRTX")+4);
