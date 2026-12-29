@@ -100,6 +100,12 @@ internal sealed partial class SceneEditor
                 if (e.Key == Key.Escape) { e.Handled = true; return; }
             }
             if (_view.AddShortcut(e) || _view.TransformKey(e)) { e.Handled = true; return; }
+            if (_view.VertexMode && _view.Mode3D==WireView.Element.Face && e.Key==Key.I && e.Modifiers==KeyModifiers.None)
+            {
+                VertexCommand(Key.I);
+                e.Handled=true;
+                return;
+            }
             if (e.Key == Key.I && e.Modifiers == KeyModifiers.None && _insertPoseKey != null)
             {
                 _insertPoseKey();

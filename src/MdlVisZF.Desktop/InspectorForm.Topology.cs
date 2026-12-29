@@ -20,6 +20,8 @@ internal sealed partial class SceneEditor
     private readonly Button _merge = new() { Text = "Merge M" };
     private readonly Button _fill = new() { Text = "Face F" };
     private readonly Button _extrude = new() { Text = "Extrude E" };
+    private readonly Button _inset=new();
+    private float _insetFraction=.2f;
     private readonly Button _weld=new() { Text="Weld",ToolTip="W · Merge matching rows within distance, preserving seams and weights" };
     private readonly Button _individual=new() { Text="Individual",ToolTip="Extrude each triangle along its own normal" };
     private readonly TextBox _weldDistance=new() { Width=76,Text="0",AccessibleName="Weld distance",ToolTip="Maximum distance · 0 matches identical positions" };
@@ -65,6 +67,22 @@ internal sealed partial class SceneEditor
             button.Click += (_,_) => VertexCommand(key);
             _topology.Children.Add(button);
         }
+        EditorIcons.Set(_inset,"M2 2H22V22H2Z M7 7H17V17H7Z M2 2L7 7 M22 2L17 7 M22 22L17 17 M2 22L7 17",
+            "Inset I","Inset polygon · I repeats the last percentage");
+        _inset.Click+=(_,_)=>{
+            List<MenuItem> items=[];
+            foreach (int percent in new[]{10,20,33,50,75})
+            {
+                var option=new MenuItem { Text=$"Inset {percent}%" };
+                option.Click+=(_,_)=>{
+                    _insetFraction=percent/100f;
+                    VertexCommand(Key.I);
+                };
+                items.Add(option);
+            }
+            Popup(_inset,items);
+        };
+        _topology.Children.Add(_inset);
         _weld.Click+=(_,_)=>VertexCommand(Key.W);
         _individual.Click+=(_,_)=>VertexCommand(Key.E,true);
         _topology.Children.Add(_weld);
@@ -98,13 +116,13 @@ internal sealed partial class SceneEditor
         }
         int n = _view.Vertices.Count;
         _merge.IsVisible = _fill.IsVisible = mode == Element.Vertex;
-        _extrude.IsVisible = mode == Element.Face;
+        _inset.IsVisible = _extrude.IsVisible = mode == Element.Face;
         _duplicate.IsVisible = mode != Element.Edge;
         _duplicate.IsEnabled = _extrude.IsEnabled = n > 0;
         _merge.IsEnabled = _weld.IsEnabled = n >= 2;
         _weld.IsVisible=_weldDistance.IsVisible=mode==Element.Vertex;
         _individual.IsVisible=_faceDistance.IsVisible=mode==Element.Face;
-        _individual.IsEnabled=_view.Faces.Count>0;
+        _inset.IsEnabled=_individual.IsEnabled=_view.Faces.Count>0;
         _fill.IsEnabled = n >= 3;
         if (mode == Element.Edge)
         {
@@ -115,7 +133,7 @@ internal sealed partial class SceneEditor
         if (mode == Element.Face)
         {
             _selectedCount.Text = $"G{_activeMesh} · {_view.Faces.Count} faces";
-            _editStatus.Text = "E extrudes along X/Y/Z · zero uses the region normal";
+            _editStatus.Text = "I insets · E extrudes along X/Y/Z or normal";
         }
         if (_activeMesh < 0) _selectedCount.Text = "Pick a mesh";
     }
@@ -145,6 +163,14 @@ internal sealed partial class SceneEditor
                 break;
             case Key.D:
                 throw new InvalidOperationException("Choose vertices or faces to duplicate.");
+            case Key.I when mode==Element.Face:
+                var caps=doc.InsetFaces(id,faces,_insetFraction);
+                _view.SelectMode(Element.Face);
+                faces.UnionWith(caps);
+                foreach (int face in caps)
+                    for (int j=0;j<3;j++) vertices.Add(doc.Meshes[id].Indices.Span[3*face+j]);
+                RevealMove(id);
+                break;
             case Key.W when mode==Element.Vertex:
                 var rows=doc.WeldVertices(id,vertices,Distance(_weldDistance));
                 if (rows.Length!=vertices.Count) SelectResult(rows);

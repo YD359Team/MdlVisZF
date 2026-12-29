@@ -557,3 +557,12 @@ that moves the pivot across the blade path. Scrub forward and back to compare
 the same frame. The trail is reconstructed from earlier poses in the current clip.
 Apply ribbon saves the static fields together. Reset fields discards the current draft.
 Ribbon creation and field changes are separate undo steps.
+
+### Inset and extrude
+
+Select both triangles on one side of the sample cube. Choose Inset 20%.
+One perimeter should surround the two inner triangles. Check for 28 vertices and
+20 triangles. Press E for a raised panel or use a negative displacement for a recess.
+The inner faces stay selected so the next tool can operate without another pick.
+Undo twice to recover the original model. UV0 follows the inset. Additional UV sets
+and bone weights are inherited from the original corners.

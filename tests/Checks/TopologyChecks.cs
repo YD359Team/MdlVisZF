@@ -53,6 +53,29 @@ internal static class TopologyChecks
         doc.Undo();
         doc.Undo();
         Undo();
+        var inset=doc.InsetFaces(0,[0],.25f);
+        var insetMesh=Reopen();
+        if (inset.Length!=1 || insetMesh.Positions.Length!=mesh.Positions.Length+3 ||
+            insetMesh.Indices.Length!=mesh.Indices.Length+18) throw new Exception("Triangle inset failed.");
+        Undo();
+        if (mesh.Positions.Length==24)
+        {
+            var inside=doc.InsetFaces(0,[0,1],.25f);
+            var panel=Reopen();
+            if (panel.Positions.Length!=28 || panel.Indices.Length!=60 || inside.Length!=2 ||
+                panel.UV.Span[24]!=new Vector2(.125f,.875f) ||
+                panel.Positions.Span[24]!=new Vector3(16,12,-12))
+                throw new Exception("Inset perimeter or UV mismatch.");
+            doc.ExtrudeFaces(0,inside,default);
+            if (Reopen().Indices.Length!=84) throw new Exception("Inset cap selection failed.");
+            doc.Undo();
+            Undo();
+        }
+        else
+        {
+            try { doc.InsetFaces(0,[0,1]); throw new Exception("Bent inset accepted."); }
+            catch (InvalidOperationException) { }
+        }
         var tops=doc.ExtrudeIndividual(0,[0,1],.25f);
         var separate=Reopen();
         if (tops.Length!=6 || separate.Indices.Length!=mesh.Indices.Length+36 ||

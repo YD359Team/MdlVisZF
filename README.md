@@ -255,6 +255,10 @@ triangle centers. Transform tools operate on the selected vertex records.
 - **Weld** or **W** joins selected rows within the distance beside the button.
   Zero matches exact positions. UV sets, normals, tangents, groups and skin weights must match.
   The nearest retained row wins, with ties resolved by the lowest index.
+- **Inset** adds a border to a flat convex polygon. Select its triangles together, choose
+  a percentage or press **I** to repeat the last amount (initially 20%). The inner faces
+  remain selected for **E**. The percentage scales toward the vertex centroid, so the
+  border width can vary. Interior vertices, holes and disconnected regions are unsupported.
 - **Individual** extrudes each triangle along its own normal. The signed distance beside
   the button applies to all selected triangles. Zero uses 25% of each shortest edge.
 - **E** extrudes selected faces by the Properties X/Y/Z vector. With all three
