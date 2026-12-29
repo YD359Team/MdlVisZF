@@ -811,6 +811,13 @@ try {
     if (added < 0 || keyed.toString("ascii", added+92, added+96) !== "KGTR" ||
         keyed.readInt32LE(added+108) !== 40 || keyed.readFloatLE(added+112) !== 7)
         throw new Error("Missing local translation key at 40 ms");
+    await click(/^Graph$/);
+    await page.mouse.click(720,490);
+    await click(/^Apply key$/);
+    if ((await transform()).equals(keyed)) throw new Error("Graph did not insert a key");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(keyed)) throw new Error("Graph undo failed");
+    console.log("Verified graph edit and undo");
     const poseRail = await page.getByRole("slider").first().boundingBox();
     const keyX = poseRail.x + 7 + (poseRail.width-14)*40/1600;
     const keyY = poseRail.y + poseRail.height + 11;

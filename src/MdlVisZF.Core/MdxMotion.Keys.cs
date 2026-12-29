@@ -40,6 +40,19 @@ public sealed partial class MdxMotion
             .Select(k => k.Time - start).ToArray() ?? [];
     }
 
+    public Func<int,float> LocalCurve(int bone,PoseChannel channel,int clip,int axis)
+    {
+        if ((uint)axis>2 || channel is not (PoseChannel.Move or PoseChannel.Scale))
+            throw new ArgumentOutOfRangeException(nameof(axis));
+        KeyTime(clip,0);
+        var track=LocalTrack(bone,channel);
+        var fallback=channel==PoseChannel.Move ? Vector4.Zero : new Vector4(1,1,1,0);
+        return ms=>{
+            KeyTime(clip,ms);
+            return (track?.Sample(Clips[clip],ms,_durations,fallback) ?? fallback)[axis];
+        };
+    }
+
     public Vector4 LocalValue(int bone, PoseChannel channel, int clip, long ms)
     {
         KeyTime(clip, ms);

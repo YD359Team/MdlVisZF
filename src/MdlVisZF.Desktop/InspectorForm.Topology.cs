@@ -20,6 +20,8 @@ internal sealed partial class SceneEditor
     private readonly Button _merge = new() { Text = "Merge M" };
     private readonly Button _fill = new() { Text = "Face F" };
     private readonly Button _extrude = new() { Text = "Extrude E" };
+    private readonly Button _loopCut=new() { Text="Loop Cut", ToolTip="Ctrl+R · Cut perpendicular to one edge" };
+    private float _cutFraction=.5f;
     private readonly Button _inset=new();
     private float _insetFraction=.2f;
     private readonly Button _weld=new() { Text="Weld",ToolTip="W · Merge matching rows within distance, preserving seams and weights" };
@@ -83,6 +85,17 @@ internal sealed partial class SceneEditor
             Popup(_inset,items);
         };
         _topology.Children.Add(_inset);
+        _loopCut.Click+=(_,_)=>{
+            List<MenuItem> options=[];
+            foreach (int percent in new[]{25,50,75})
+            {
+                var option=new MenuItem { Text=$"Cut {percent}%" };
+                option.Click+=(_,_)=>{ _cutFraction=percent/100f; VertexCommand(Key.R); };
+                options.Add(option);
+            }
+            Popup(_loopCut,options);
+        };
+        _topology.Children.Add(_loopCut);
         _weld.Click+=(_,_)=>VertexCommand(Key.W);
         _individual.Click+=(_,_)=>VertexCommand(Key.E,true);
         _topology.Children.Add(_weld);
@@ -117,6 +130,8 @@ internal sealed partial class SceneEditor
         int n = _view.Vertices.Count;
         _merge.IsVisible = _fill.IsVisible = mode == Element.Vertex;
         _inset.IsVisible = _extrude.IsVisible = mode == Element.Face;
+        _loopCut.IsVisible=mode==Element.Edge;
+        _loopCut.IsEnabled=_view.Edges.Count==1;
         _duplicate.IsVisible = mode != Element.Edge;
         _duplicate.IsEnabled = _extrude.IsEnabled = n > 0;
         _merge.IsEnabled = _weld.IsEnabled = n >= 2;
@@ -163,6 +178,10 @@ internal sealed partial class SceneEditor
                 break;
             case Key.D:
                 throw new InvalidOperationException("Choose vertices or faces to duplicate.");
+            case Key.R when mode==Element.Edge:
+                if (_view.Edges.Count!=1) throw new InvalidOperationException("Select a single edge.");
+                SelectResult(doc.LoopCut(id,_view.Edges.Single(),_cutFraction));
+                break;
             case Key.I when mode==Element.Face:
                 var caps=doc.InsetFaces(id,faces,_insetFraction);
                 _view.SelectMode(Element.Face);

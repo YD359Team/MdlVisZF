@@ -5,6 +5,20 @@ internal static class TopologyChecks
 {
     internal static void Run(byte[] bytes)
     {
+        var sample=StarterModel.Cube();
+        var cut=new ModelDocument(new MemoryStream(sample));
+        var rowsCut=cut.LoopCut(0,new(0,1));
+        var resultCut=new ModelDocument(new MemoryStream(cut.ExportGeometry())).Meshes[0];
+        if (rowsCut.Length!=12 || resultCut.Indices.Length!=84 || resultCut.Positions.Length!=36 ||
+            rowsCut.Select(i=>resultCut.Positions.Span[i]).Distinct().Count()!=8 ||
+            rowsCut.Any(i=>resultCut.Positions.Span[i].Z!=0) ||
+            !rowsCut.Any(i=>resultCut.UV.Span[i]==new Vector2(.5f,.5f)))
+            throw new Exception("Loop cut seam or interpolation failed.");
+        cut.Undo();
+        if (!cut.ExportGeometry().SequenceEqual(sample)) throw new Exception("Loop cut undo failed.");
+        try { cut.LoopCut(0,new(0,2)); throw new Exception("Cut through a corner accepted."); }
+        catch (InvalidOperationException) { }
+        if (cut.CanUndo) throw new Exception("Invalid cut changed history.");
         var doc = new ModelDocument(new MemoryStream(bytes));
         var mesh = doc.Meshes[0];
         var first = mesh.Indices.Span[..3].ToArray().Select(i => (int)i).ToArray();

@@ -7,7 +7,7 @@ public sealed partial class ModelDocument
 {
     // Retained MDX attributes are copied by original row on export. Compare those
     // bytes too, including UV sets which are not exposed in the UV editor.
-    private Func<int,int,bool> CompatibleRows(int id)
+    private Func<int,int,bool> CompatibleRows(int id,bool interpolateUv=false)
     {
         var mesh=Meshes[id];
         var original=Original[id];
@@ -48,7 +48,7 @@ public sealed partial class ModelDocument
             mesh.Groups.Length!=0 && mesh.Groups.Length!=mesh.Positions.Length)
             throw new InvalidDataException("Incomplete vertex bindings.");
         return (a,b)=>{
-            if (!mesh.UV.IsEmpty && mesh.UV.Span[a]!=mesh.UV.Span[b]) return false;
+            if (!interpolateUv && !mesh.UV.IsEmpty && mesh.UV.Span[a]!=mesh.UV.Span[b]) return false;
             if (mesh.Groups.Length!=0 && mesh.Groups[a]!=mesh.Groups[b]) return false;
             if (mesh.HasSkin && !mesh.Skin.AsSpan(a*8,8).SequenceEqual(mesh.Skin.AsSpan(b*8,8))) return false;
             int x=mesh.Rows?[a] ?? a,y=mesh.Rows?[b] ?? b;

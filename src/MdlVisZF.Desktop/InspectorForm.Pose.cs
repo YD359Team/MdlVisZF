@@ -24,6 +24,8 @@ internal sealed partial class SceneEditor
         void UpdateAuto() => auto.Text = _autoKey ? "Auto Key · On" : "Auto Key · Off";
         UpdateAuto();
         auto.Click += (_, _) => { _autoKey = !_autoKey; UpdateAuto(); _view.Focus(); };
+        var graphButton=new Button { Text="Graph", ToolTip="Edit a local Move or Scale curve" };
+        graphButton.Click+=async (_,_)=>await OpenGraph(doc,bone,channelNow);
         var copyPose = new Button { Text = "Copy pose", ToolTip = "Copy all named bones at the current saved frame" };
         var pastePose = new Button { Text = "Paste pose", ToolTip = "Key matching bones in this frame" };
         copyPose.Click += (_,_) =>
@@ -82,7 +84,7 @@ internal sealed partial class SceneEditor
             fields[i] = new TextBox { Width = 55, ToolTip = i == 3 ? "Angle in degrees" : "XYZ"[i].ToString() };
             values.Children.Add(fields[i]);
         }
-        foreach (var row in new UIElement[] { Line(toggle, auto), channels, Line(previous, status, next), hint, values,
+        foreach (var row in new UIElement[] { Line(toggle, auto, graphButton), channels, Line(previous, status, next), hint, values,
             Line(insert, remove), Line(time, jump, move), Line(copyPose, pastePose) }) _properties.Children.Add(row);
 
         void RefreshFrame()
@@ -92,6 +94,7 @@ internal sealed partial class SceneEditor
             copyPose.IsEnabled = pastePose.IsEnabled = ms >= 0 && !_view.Playing;
             for (int i = 0; i < buttons.Count; i++) buttons[i].IsEnabled = i != (int)channelNow;
             bool rotation = channelNow == PoseChannel.Rotate;
+            graphButton.IsEnabled=!rotation && !_view.Playing && _view.ClipIndex>=0 && doc.Motion.Clips.Count>_view.ClipIndex;
             fields[3].IsVisible = rotation;
             hint.Text = rotation ? "Axis X / Y / Z   ·   Degrees" : "Local X / Y / Z";
             keys = [];
