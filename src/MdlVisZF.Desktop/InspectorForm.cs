@@ -233,7 +233,7 @@ internal sealed partial class SceneEditor
         Preview("Base only",null);
         var ribbon=new MenuItem { Text="Add ribbon to bone" };
         ribbon.Click+=(_,_)=>AddRibbon();
-        List<MenuItem> options = [example, zip, studio, fx, diagnostics, importFbx, exportFbx, component, layers, ribbon, MenuItem.Separator, plus, minus];
+        List<MenuItem> options = [example, zip, studio, fx, diagnostics, importFbx, exportFbx, ribbon, component, layers, MenuItem.Separator, plus, minus];
         if (!OperatingSystem.IsBrowser()) options.Add(analyze);
         else if (initialPath != null)
         {

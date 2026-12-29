@@ -162,7 +162,7 @@ try {
     await click(/^Split$/);
     await click(/^Copy mesh$/);
     await click(/^More ›$/,1);
-    await choose(7);
+    await choose(8);
     const component=await rightScene();
     if(component.readUInt32LE(component.indexOf("TEXS")+4)!==536) throw new Error("Missing component texture");
     await click(/^Undo$/,1);
@@ -951,7 +951,7 @@ try {
     console.log("Verified particle creation, playback and undo");
     await click(/^\+ Bone$/);
     const trailBase=await transform();
-    await more(9);
+    await more(7);
     await click(/^Apply ribbon$/);
     const trail=await transform();
     const ribb=trail.indexOf("RIBB");
