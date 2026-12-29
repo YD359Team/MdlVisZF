@@ -769,6 +769,15 @@ try {
     console.log("Verified pose key insertion, deletion and undo");
     if (errors.length || writes.length) throw new Error(JSON.stringify({errors, writes}));
     console.log("Demo restored at " + url);
+    const gpu = new URL(url);
+    gpu.searchParams.set("webgl2","1");
+    await Promise.all([loaded(), page.goto(gpu.href,{timeout:90000})]);
+    await page.waitForSelector("#status",{state:"detached",timeout:60000});
+    await click(/^Use orthographic$/);
+    await page.getByRole("button",{name:/^Ortho ›$/}).waitFor({state:"attached",timeout:5000});
+    const webgl = await page.evaluate(() => !!document.getElementById("zf-canvas").getContext("webgl2"));
+    if (errors.length || writes.length) throw new Error(JSON.stringify({errors,writes}));
+    console.log(webgl ? "Verified WebGL2 projection toggle" : "Verified canvas fallback");
 } catch (error) {
     for (const context of browser.contexts())
         for (const tab of context.pages())
