@@ -20,7 +20,10 @@ public sealed partial class ModelDocument
         return doc.ExportGeometry();
     }
 
-    public byte[] ExportFbx()
+    public byte[] ExportFbx() => WriteFbx(false);
+    public byte[] ExportRiggedFbx() => WriteFbx(true);
+
+    private byte[] WriteFbx(bool rigged)
     {
         using var output = new MemoryStream();
         using var w = new BinaryWriter(output);
@@ -80,13 +83,55 @@ public sealed partial class ModelDocument
         });
         var ids = Enumerable.Range(0,Meshes.Count).Where(i=>!Meshes[i].Indices.IsEmpty).ToArray();
         if (ids.Length==0) throw new InvalidOperationException("Add faces before exporting FBX.");
-        if (ids.Sum(i=>Meshes[i].Positions.Length*40L+Meshes[i].Indices.Length*32L+2048)>60*1024*1024)
+        long budget=60*1024*1024-ids.Sum(i=>Meshes[i].Positions.Length*40L+Meshes[i].Indices.Length*32L+2048);
+        if (budget<0)
             throw new InvalidOperationException("FBX exceeds the 64 MiB interchange limit.");
         static void Put(double[] a,int i,Vector3 v)
         {
             a[i*3]=v.X; a[i*3+1]=v.Z; a[i*3+2]=-v.Y;
         }
+        Dictionary<int,RigNode> joints=rigged ? Motion.Nodes.ToDictionary(j=>j.Id) : [];
+        List<Cluster> groups=rigged ? Clusters(ids,joints,budget) : [];
+        const long armature=10;
         Node("Objects",()=>{
+            if (rigged)
+            {
+                Node("Model",()=>Leaf("Version",232),armature,"Armature\0\u0001Model","Null");
+                foreach (var joint in joints.Values)
+                {
+                    long key=JointId(joint.Id);
+                    Vector3 p=joint.Pivot-(joints.GetValueOrDefault(joint.Parent)?.Pivot ?? default);
+                    string name=string.IsNullOrWhiteSpace(joint.Name) ? $"Bone{joint.Id}" : joint.Name;
+                    Node("Model",()=>{
+                        Leaf("Version",232);
+                        Node("Properties70",()=>Leaf("P","Lcl Translation","Lcl Translation","","A",(double)p.X,(double)p.Z,-(double)p.Y));
+                    },key,name+"\0\u0001Model","LimbNode");
+                    Node("NodeAttribute",()=>Leaf("TypeFlags","Skeleton"),key+1_000_000L,name+"\0\u0001NodeAttribute","LimbNode");
+                }
+                foreach (int id in ids)
+                    Node("Deformer",()=>Leaf("Version",101),SkinId(id),$"Skin{id}\0\u0001Deformer","Skin");
+                foreach (var group in groups)
+                {
+                    Vector3 p=joints[group.Bone].Pivot;
+                    Node("Deformer",()=>{
+                        Leaf("Version",100);
+                        Leaf("Indexes",group.Indices.ToArray());
+                        Leaf("Weights",group.Weights.ToArray());
+                        Leaf("Transform",PivotMatrix(-p));
+                        Leaf("TransformLink",PivotMatrix(p));
+                        Leaf("TransformAssociateModel",PivotMatrix(default));
+                    },group.Id,$"Cluster{group.Id}\0\u0001SubDeformer","Cluster");
+                }
+                Node("Pose",()=>{
+                    Leaf("Type","BindPose"); Leaf("Version",100); Leaf("NbPoseNodes",1+joints.Count+ids.Length);
+                    void Pose(long key,Vector3 p)=>Node("PoseNode",()=>{
+                        Leaf("Node",key); Leaf("Matrix",PivotMatrix(p));
+                    });
+                    Pose(armature,default);
+                    foreach (var joint in joints.Values) Pose(JointId(joint.Id),joint.Pivot);
+                    foreach (int id in ids) Pose(1001L+2*id,default);
+                },11L,"Rest\0\u0001Pose","BindPose");
+            }
             foreach (int id in ids)
             {
                 long key = 1000L+2*id;
@@ -131,6 +176,22 @@ public sealed partial class ModelDocument
             }
         });
         Node("Connections",()=>{
+            if (rigged)
+            {
+                Leaf("C","OO",armature,0L);
+                foreach (var joint in joints.Values)
+                {
+                    long key=JointId(joint.Id);
+                    Leaf("C","OO",key,joints.ContainsKey(joint.Parent) ? JointId(joint.Parent) : armature);
+                    Leaf("C","OO",key+1_000_000L,key);
+                }
+                foreach (int id in ids) Leaf("C","OO",SkinId(id),1000L+2*id);
+                foreach (var group in groups)
+                {
+                    Leaf("C","OO",group.Id,SkinId(group.Mesh));
+                    Leaf("C","OO",JointId(group.Bone),group.Id);
+                }
+            }
             foreach (int id in ids)
             {
                 long key=1000L+2*id;
@@ -141,6 +202,7 @@ public sealed partial class ModelDocument
         w.Write(Convert.FromHexString("FABCAB09D0C8D466B176FB831CF7267E"));
         w.Write(0); w.Write(new byte[16-output.Position%16]); w.Write(7400); w.Write(new byte[120]);
         w.Write(Convert.FromHexString("F85A8C6ADEF5D97EECE90CE3758F290B"));
+        if (output.Length>MaxEditBytes) throw new InvalidOperationException("FBX exceeds 64 MiB.");
         return output.ToArray();
     }
 }

@@ -226,9 +226,20 @@ internal sealed partial class SceneEditor
             }
             catch (Exception ex) { await MessageBox.ShowAsync(_owner,ex.Message); }
         };
+        var rigFbx=new MenuItem { Text="Export FBX · skeleton and weights…" };
+        rigFbx.Click += async (_,_) =>
+        {
+            if (_document is not { } doc) return;
+            try
+            {
+                if (await SaveCopy(_owner,"Rig","fbx",doc.ExportRiggedFbx,nativePicker,download))
+                    _editStatus.Text="FBX · rest skeleton and weights · no clips";
+            }
+            catch (Exception ex) { await MessageBox.ShowAsync(_owner,ex.Message); }
+        };
         var component=new MenuItem { Text="Paste mesh with material" };
         component.Click += async (_,_) => await PasteWithMaterial();
-        List<MenuItem> options = [example, zip, studio, fx, diagnostics, importFbx, exportFbx, component, MenuItem.Separator, plus, minus];
+        List<MenuItem> options = [example, zip, studio, fx, diagnostics, importFbx, exportFbx, component, rigFbx, MenuItem.Separator, plus, minus];
         if (!OperatingSystem.IsBrowser()) options.Add(analyze);
         else if (initialPath != null)
         {

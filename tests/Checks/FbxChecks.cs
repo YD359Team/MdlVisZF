@@ -34,6 +34,14 @@ internal static class FbxChecks
         var exchange=new ModelDocument(new MemoryStream(ModelDocument.FromFbx(new MemoryStream(scene.ExportFbx()))));
         if (exchange.Meshes.Count!=2 || exchange.Position(1)!=scene.Position(1) || exchange.Meshes[1].Indices.Length!=6)
             throw new Exception("FBX object separation or rest offset lost.");
+        var rig=new ModelDocument(new MemoryStream(StarterModel.Cube()));
+        rig.BindVertices(0,[0],0,50);
+        var rigBytes=rig.ExportRiggedFbx();
+        for (int i=0;i<rigBytes.Length;i+=2048)
+            Console.WriteLine($"FBX_TEST{i} "+Convert.ToBase64String(rigBytes,i,Math.Min(2048,rigBytes.Length-i)));
+        if (!rigBytes.AsSpan().Contains("TransformLink"u8) ||
+            !rigBytes.AsSpan().Contains("BindPose"u8) || rig.ExportFbx().AsSpan().Contains("BindPose"u8))
+            throw new Exception("FBX skeleton mode failed.");
         Array.Fill(result,(byte)255,27,4);
         try { ModelDocument.FromFbx(new MemoryStream(result)); }
         catch (InvalidDataException) { return; }
