@@ -829,9 +829,9 @@ try {
     green.writeUInt16LE(0x07e0,128);
     const slot = Buffer.alloc(276);
     slot.write("TEXS"); slot.writeUInt32LE(268,4);
-    const header = Buffer.alloc(8);
-    header.write("ZFTX"); header.writeUInt32LE(green.length,4);
-    const fixture = Buffer.concat([particle,fxTrack,slot,header,dds,header,green]);
+    const fxHeader = Buffer.alloc(8);
+    fxHeader.write("ZFTX"); fxHeader.writeUInt32LE(green.length,4);
+    const fixture = Buffer.concat([particle,fxTrack,slot,fxHeader,dds,fxHeader,green]);
     const record = particle.indexOf("PRE2")+8;
     fixture.writeUInt32LE(311,record-4);
     fixture.writeUInt32LE(311,record);

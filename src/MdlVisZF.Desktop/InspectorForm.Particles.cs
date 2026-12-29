@@ -41,7 +41,9 @@ internal sealed partial class SceneEditor
     private void RefreshParticleTextures()
     {
         if (_document == null || _assets == null) return;
+        var previous = _assets.PreviewIds.ToArray();
         _assets.SetParticleTextures(_document.Particles);
+        if (_assets.PreviewIds.SequenceEqual(previous)) return;
         ApplyPack();
     }
 

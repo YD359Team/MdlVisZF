@@ -49,7 +49,7 @@ internal sealed partial class WireView
     {
         if (_fxAssets==null || !HasParticles) return;
         bool isolated = _solo>=0 && (_soloClock>=0 || _position<0);
-        long time = isolated && _soloClock>=0 ? _soloClock : _position<0 ? 750 : _fxClock;
+        long time = isolated && _soloClock>=0 ? _soloClock : _position<0 ? 750 : _position;
         int remaining = 2048, budget = 2_000_000;
         var lens = Lens;
         for (int id=isolated?_solo:0;id<_sources.Count && remaining>0;id++)
@@ -57,7 +57,7 @@ internal sealed partial class WireView
             var fx = _sources[id];
             var style = _fxAssets.Style(id);
             if (!isolated && _position>=0 && Motion!=null)
-                fx = Motion.SampleEmitter(fx,style,_sequence,time);
+                fx = Motion.SampleEmitter(fx,style,_sequence,_position,_fxClock);
             if (fx.Life>0 && fx.Rate>0 && float.IsFinite(fx.Life+fx.Rate))
             {
                 var basis = _pose != null && _pose.TryGetValue(fx.Parent,out var m) ? m : Matrix4x4.Identity;

@@ -74,7 +74,7 @@ public sealed class ParticleStyle
 
 public sealed partial class MdxMotion
 {
-    public ParticleSource SampleEmitter(ParticleSource source,ParticleStyle style,int clipIndex,long milliseconds)
+    public ParticleSource SampleEmitter(ParticleSource source,ParticleStyle style,int clipIndex,long milliseconds,long? globalTime = null)
     {
         if ((uint)clipIndex>=Clips.Count || milliseconds<0) return source;
         var clip = Clips[clipIndex];
@@ -83,7 +83,7 @@ public sealed partial class MdxMotion
         bool visible = true;
         foreach (var track in style.Tracks)
         {
-            float Get(float fallback) => track.Sample(clip,track.Global>=0 ? milliseconds : local,
+            float Get(float fallback) => track.Sample(clip,track.Global>=0 ? globalTime ?? milliseconds : local,
                 _durations,new(fallback,0,0,0)).X;
             switch (track.Tag)
             {
