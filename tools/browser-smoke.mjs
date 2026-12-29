@@ -528,20 +528,39 @@ try {
     await click(/^Undo$/);
     await click(/^UV$/);
     await click(/^Paint$/);
-    const brush = await page.getByRole("button",{name:/^PNG$/}).boundingBox();
-    await page.mouse.click(brush.x+8,brush.y+brush.height+90);
-    const [paintFile] = await Promise.all([page.waitForEvent("download",{timeout:10000}), click(/^PNG$/)]);
-    const png = await readFile(await paintFile.path());
-    const rgba = await page.evaluate(async data => {
-        const bitmap = await createImageBitmap(await (await fetch("data:image/png;base64,"+data)).blob());
-        const ctx = new OffscreenCanvas(bitmap.width,bitmap.height).getContext("2d");
-        ctx.drawImage(bitmap,0,0);
-        return Array.from(ctx.getImageData(2,2,1,1).data);
-    },png.toString("base64"));
-    if (rgba.join()!=="240,96,48,255") throw new Error("Paint pixel "+rgba);
+    await page.getByRole("button",{name:/^Done painting$/}).waitFor({state:"attached"});
+    const brushPoint = () => page.mouse.click(528,400);
+    async function paintPixel() {
+        const [file] = await Promise.all([page.waitForEvent("download",{timeout:10000}), click(/^PNG$/)]);
+        const png = await readFile(await file.path());
+        return page.evaluate(async data => {
+            const bitmap = await createImageBitmap(await (await fetch("data:image/png;base64,"+data)).blob());
+            const ctx = new OffscreenCanvas(bitmap.width,bitmap.height).getContext("2d");
+            ctx.drawImage(bitmap,0,0);
+            return Array.from(ctx.getImageData(2,2,1,1).data).join();
+        },png.toString("base64"));
+    }
+    await brushPoint();
+    if (await paintPixel()!=="240,96,48,255") throw new Error("Initial brush pixel");
     await click(/^Undo paint$/);
-    await click(/^Edit UV$/);
-    console.log("Verified brush, PNG pixels and paint undo");
+    await click(/^Swatch #429EFF$/);
+    await brushPoint();
+    if (await paintPixel()!=="66,158,255,255") throw new Error("Palette colour");
+    await click(/^Swatch #FFFFFF$/);
+    await click(/^Eyedropper$/);
+    await page.mouse.move(528,400);
+    await page.mouse.wheel(0,-120);
+    await brushPoint();
+    await click(/^Undo paint$/);
+    if (await paintPixel()!=="255,0,255,255") throw new Error("Eyedropper changed the texture or history");
+    await brushPoint();
+    if (await paintPixel()!=="66,158,255,255") throw new Error("Texture sampling after zoom");
+    await click(/^Done painting$/);
+    await click(/^Paint$/);
+    await click(/^Undo paint$/);
+    if (await paintPixel()!=="255,0,255,255") throw new Error("Paint history after reopen");
+    await click(/^Done painting$/);
+    console.log("Verified paint dialog, swatches, texture eyedropper, PNG and persistent undo");
     await click(/^Flip U$/);
     const flipped = await transform();
     if (flipped.readFloatLE(flipped.indexOf("UVBS")+8) !== 1) throw new Error("Flip U failed");
