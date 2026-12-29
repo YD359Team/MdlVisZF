@@ -92,7 +92,7 @@ public sealed partial class ModelDocument
     private byte[] RewriteRig(byte[] input, bool motionOnly = false)
     {
         if (_sequences != null) input = RewriteSequences(input, motionOnly);
-        if (_rig.Count == 0 && _keys.Count == 0 && AddedParticles == 0 && !AddedVolume) return input;
+        if (_rig.Count == 0 && _keys.Count == 0 && AddedParticles == 0 && AddedRibbons==0 && !AddedVolume) return input;
         using var stream = new MemoryStream(input, false);
         var chunks = MdxIndex.Read(stream).Chunks;
         var pending = new Dictionary<int,RigNode>(_rig);
@@ -100,6 +100,7 @@ public sealed partial class ModelDocument
         int pivotCount = checked((int)chunks.Where(c => c.Tag == "PIVT").Sum(c => (long)c.Size) / 12);
         int extra = Math.Max(0, _rig.Keys.DefaultIfEmpty(-1).Max() + 1 - pivotCount);
         var added = _particles.Skip(_originalParticles.Count).ToDictionary(n=>n.Id,n=>n.Pivot);
+        foreach (var r in _ribbons.Skip(_initialRibbons.Count)) added.Add(r.Id,r.Pivot);
         if (AddedVolume) added.Add(_volumes[^1].Id, _volumes[^1].Box.Center);
         if (added.Count>0) extra = Math.Max(extra,added.Keys.Max()+1-pivotCount);
         var bones = chunks.Where(c => c.Tag == "BONE").ToArray();

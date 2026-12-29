@@ -52,7 +52,7 @@ internal sealed partial class SceneEditor
             }
             Popup(mirror,options);
         };
-        _topology.Children.Add(mirror);
+        // Keep the primary operations in reach on narrow inspectors.
         foreach (var mode in Enum.GetValues<Element>())
         {
             var button = new Button();
@@ -71,6 +71,7 @@ internal sealed partial class SceneEditor
         _topology.Children.Add(_weldDistance);
         _topology.Children.Add(_individual);
         _topology.Children.Add(_faceDistance);
+        _topology.Children.Add(mirror);
     }
 
     private void SwitchMode(Element mode)

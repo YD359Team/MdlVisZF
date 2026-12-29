@@ -190,6 +190,6 @@ public sealed partial class ModelDocument
         CopyTo(_source.Length);
         if (_surfaces.Count>0 && lastMaterial.Tag==null) Extend(lastMaterial,"MTLS");
         if (_surfaces.Count>0 && lastTexture.Tag==null) Extend(lastTexture,"TEXS");
-        return WriteParticles(WriteBindMatrices(RewriteRig(output.ToArray())));
+        return WriteRibbons(WriteParticles(WriteBindMatrices(RewriteRig(output.ToArray()))));
     }
 }

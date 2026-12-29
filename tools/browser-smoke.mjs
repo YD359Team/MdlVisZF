@@ -454,7 +454,7 @@ try {
     await page.mouse.click(cx+52,cy+48);
     await page.keyboard.press("Shift+d");
     await checkMesh(27,13);
-    await page.keyboard.press("a");
+    await click(/^All$/);
     await click(/^Weld$/);
     await checkMesh(24,12);
     await click(/^Undo$/);
