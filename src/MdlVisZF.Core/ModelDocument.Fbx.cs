@@ -34,7 +34,9 @@ public sealed partial class ModelDocument
     public byte[] ExportFbx() => WriteFbx(false);
     public byte[] ExportRiggedFbx() => WriteFbx(true);
 
-    private byte[] WriteFbx(bool rigged)
+    public byte[] ExportAnimatedFbx() => WriteFbx(true,true);
+
+    private byte[] WriteFbx(bool rigged,bool animated=false)
     {
         using var output = new MemoryStream();
         using var w = new BinaryWriter(output);
@@ -59,6 +61,14 @@ public sealed partial class ModelDocument
                     case long l: w.Write((byte)'L'); w.Write(l); break;
                     case int i: w.Write((byte)'I'); w.Write(i); break;
                     case double d: w.Write((byte)'D'); w.Write(d); break;
+                    case long[] a:
+                        w.Write((byte)'l'); w.Write(a.Length); w.Write(0); w.Write(a.Length*8);
+                        foreach (var v in a) w.Write(v);
+                        break;
+                    case float[] a:
+                        w.Write((byte)'f'); w.Write(a.Length); w.Write(0); w.Write(a.Length*4);
+                        foreach (var v in a) w.Write(v);
+                        break;
                     case double[] a:
                         w.Write((byte)'d'); w.Write(a.Length); w.Write(0); w.Write(a.Length*8);
                         foreach (var v in a) w.Write(v);
@@ -104,7 +114,9 @@ public sealed partial class ModelDocument
         Dictionary<int,RigNode> joints=rigged ? Motion.Nodes.ToDictionary(j=>j.Id) : [];
         List<Cluster> groups=rigged ? Clusters(ids,joints,budget) : [];
         const long armature=10;
+        List<object[]> actions=[];
         Node("Objects",()=>{
+            if (animated) WriteActions(Node,actions,joints);
             if (rigged)
             {
                 Node("Model",()=>Leaf("Version",232),armature,"Armature\0\u0001Model","Null");
@@ -189,6 +201,7 @@ public sealed partial class ModelDocument
             }
         });
         Node("Connections",()=>{
+            foreach (var link in actions) Leaf("C",link);
             if (rigged)
             {
                 Leaf("C","OO",armature,0L);

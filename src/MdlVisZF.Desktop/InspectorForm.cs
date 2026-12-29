@@ -241,9 +241,20 @@ internal sealed partial class SceneEditor
         importRig.Click += async (_,_) => await ImportFbxAsync(nativePicker,true);
         var importActions=new MenuItem { Text="Import FBX · rig and clips…" };
         importActions.Click += async (_,_) => await ImportFbxAsync(nativePicker,true,true);
+        var exportActions=new MenuItem { Text="Export FBX · rig and clips…" };
+        exportActions.Click += async (_,_) =>
+        {
+            if (_document is not { } doc) return;
+            try
+            {
+                if (await SaveCopy(_owner,"Animated","fbx",doc.ExportAnimatedFbx,nativePicker,download))
+                    _editStatus.Text=$"FBX · {doc.Motion.Clips.Count} clips · baked at 30 fps";
+            }
+            catch (Exception ex) { await MessageBox.ShowAsync(_owner,ex.Message); }
+        };
         var component=new MenuItem { Text="Paste mesh with material" };
         component.Click += async (_,_) => await PasteWithMaterial();
-        List<MenuItem> options = [example, zip, studio, fx, diagnostics, importFbx, exportFbx, component, rigFbx, importRig, importActions, MenuItem.Separator, plus, minus];
+        List<MenuItem> options = [example, zip, studio, fx, diagnostics, importFbx, exportFbx, component, rigFbx, importRig, importActions, exportActions, MenuItem.Separator, plus, minus];
         if (!OperatingSystem.IsBrowser()) options.Add(analyze);
         else if (initialPath != null)
         {

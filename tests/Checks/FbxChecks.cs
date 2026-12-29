@@ -96,6 +96,18 @@ internal static class FbxChecks
         if (Vector3.Distance(hit.Translation,new(1.207107f,1.87868f,-1.207107f))>.001f ||
             Vector3.Distance(Vector3.TransformNormal(Vector3.UnitX,hit),new(.853553f,.5f,.146447f))>.001f)
             throw new Exception($"Blender rotation mismatch: {hit}");
+        var exported=doc.ExportAnimatedFbx();
+        using (var buffer=new MemoryStream())
+        {
+            using (var zip=new GZipStream(buffer,CompressionLevel.SmallestSize,true)) zip.Write(exported);
+            var zipped=buffer.ToArray();
+            for (int i=0;i<zipped.Length;i+=1536)
+                Console.WriteLine($"ACTION_TEST{i} "+Convert.ToBase64String(zipped,i,Math.Min(1536,zipped.Length-i)));
+        }
+        var roundTrip=new ModelDocument(new MemoryStream(ModelDocument.FromAnimatedFbx(new MemoryStream(exported))));
+        if (!roundTrip.Motion.Clips.SequenceEqual(motion.Clips) ||
+            Vector3.Distance(roundTrip.Motion.Pose(strike,500)[arm].Translation,hit.Translation)>.002f)
+            throw new Exception("FBX action round trip failed.");
         var target=new ModelDocument(new MemoryStream(StarterModel.Cube()));
         var imported=target.ImportBoneClip(motion,walk,"March");
         if (Math.Abs(target.Motion.Pose(imported.Clip,500)[0].M41-1)>.001f) throw new Exception("FBX retarget");
@@ -138,6 +150,12 @@ internal static class FbxChecks
             throw new Exception("FBX object separation or rest offset lost.");
         var rig=new ModelDocument(new MemoryStream(StarterModel.Cube()));
         rig.BindVertices(0,[0],0,50);
+        var spin=new ModelDocument(new MemoryStream(ModelDocument.FromAnimatedFbx(new MemoryStream(rig.ExportAnimatedFbx()))));
+        for (int ms=0;ms<=1600;ms+=100)
+        {
+            Vector3 Point(MdxMotion m)=>Vector3.Transform(Vector3.UnitX,m.Pose(1,ms,false)[1]);
+            if (Vector3.Distance(Point(spin.Motion),Point(rig.Motion))>.002f) throw new Exception($"Full turn at {ms} ms.");
+        }
         var rigBytes=rig.ExportRiggedFbx();
         var restored=new ModelDocument(new MemoryStream(ModelDocument.FromRiggedFbx(new MemoryStream(rigBytes))));
         if (restored.Motion.Nodes.Count!=2 || Math.Abs(restored.Meshes[0].Weight(0,0)-.5f)>.003f)
