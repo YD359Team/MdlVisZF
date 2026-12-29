@@ -527,6 +527,21 @@ try {
         throw new Error("Material assignment missing");
     await click(/^Undo$/);
     await click(/^UV$/);
+    await click(/^Paint$/);
+    const brush = await page.getByRole("button",{name:/^PNG$/}).boundingBox();
+    await page.mouse.click(brush.x+8,brush.y+brush.height+90);
+    const [paintFile] = await Promise.all([page.waitForEvent("download",{timeout:10000}), click(/^PNG$/)]);
+    const png = await readFile(await paintFile.path());
+    const rgba = await page.evaluate(async data => {
+        const bitmap = await createImageBitmap(await (await fetch("data:image/png;base64,"+data)).blob());
+        const ctx = new OffscreenCanvas(bitmap.width,bitmap.height).getContext("2d");
+        ctx.drawImage(bitmap,0,0);
+        return Array.from(ctx.getImageData(2,2,1,1).data);
+    },png.toString("base64"));
+    if (rgba.join()!=="240,96,48,255") throw new Error("Paint pixel "+rgba);
+    await click(/^Undo paint$/);
+    await click(/^Edit UV$/);
+    console.log("Verified brush, PNG pixels and paint undo");
     await click(/^Flip U$/);
     const flipped = await transform();
     if (flipped.readFloatLE(flipped.indexOf("UVBS")+8) !== 1) throw new Error("Flip U failed");
@@ -788,6 +803,14 @@ try {
     if (!(await rightScene()).equals(previousB)) throw new Error("Retarget undo failed");
     await click(/^Single$/);
     if (!(await transform()).equals(clipBase)) throw new Error("Source changed during retargeting");
+    await more(3);
+    await click(/^Play FX$/);
+    await click(/^Stop FX$/);
+    const particle = await transform();
+    if (particle.indexOf("PRE2") < 0 || particle.readUInt32LE(particle.indexOf("PRE2")+4)!==271) throw new Error("Missing PRE2");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(clipBase)) throw new Error("Particle undo failed");
+    console.log("Verified particle creation, playback and undo");
     console.log("Verified retarget preview, cancel, import and undo across scenes");
     console.log("Verified pose preview, Auto Key rotation and scale");
     console.log("Verified pose key insertion, deletion and undo");
