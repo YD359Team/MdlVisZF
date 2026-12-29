@@ -1,0 +1,79 @@
+# Running the preview
+
+Install the .NET 10 SDK. Run commands from the repository root. The main solution
+builds the Windows host, core, example and checks. Other hosts have their own project
+files so Windows contributors can build without Apple and WebAssembly workloads.
+SharedUI.props links the same editor files into the other hosts.
+
+## Windows and Linux
+
+```sh
+dotnet run --project src/MdlVisZF.Desktop -c Release
+# On Linux instead
+dotnet run --project src/MdlVisZF.Linux -c Release
+```
+
+Either executable accepts a local MDX path. The Linux host selects X11 or Wayland.
+Set ZF_LINUX_BACKEND=x11 to force X11. CI exercises X11 with Xvfb.
+
+## Apple and browser build inputs
+
+Use the pinned ZeppelinForms 0.22.1 source for the experimental Apple project, browser
+interop module and Inter font. The clone is a local build dependency.
+
+```sh
+git clone https://github.com/YD359Team/ZeppelinForms-solution.git .zf
+git -C .zf checkout --detach 0db78f0fff8ecb3a87d45f722949057a4d0961f1
+```
+
+## Browser
+
+The [live demo](https://yd359team.github.io/MdlVisZF/) updates after a successful Browser preview run on main, independently of the desktop builds. The Demo workflow in main promotes the browser artifact after checking its commit against the current branch head. The verify job checks version.txt and exercises the same Chromium flow on the deployed site. To retry deployment, run Demo from main after a successful browser build. Pull requests cannot deploy.
+
+```sh
+dotnet workload install wasm-tools
+bash tools/browser-assets.sh
+dotnet publish src/MdlVisZF.Browser -c Release -o preview
+dotnet build samples/ChunkStats -c Release
+dotnet run --project tests/Checks -c Release -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll preview/wwwroot/GeometryDemo.mdx
+python3 -m http.server 8080 --bind 127.0.0.1 --directory preview/wwwroot
+```
+
+For a downloaded browser artifact, run the server in the folder containing index.html
+without the --directory argument. Visit http://127.0.0.1:8080/ in Chromium.
+The app reads files into browser memory. It does not upload models or run external DLLs.
+Large files can exhaust browser memory. A static host must serve .wasm as application/wasm.
+
+## macOS
+
+Use macOS 15+, Xcode and the .NET 10 Apple workloads. The referenced framework
+project targets both macOS and iOS. The editor targets macOS only.
+
+```sh
+dotnet workload install macos ios
+dotnet build src/MdlVisZF.Mac -c Release -t:Run
+```
+
+Use the Pointer button to navigate with a trackpad. The host uses AppKit's file picker.
+This development build has no Developer ID signing or notarization. If your Mac blocks
+the downloaded app, build it from source. CI checks both binary architectures and runs the app on Intel.
+
+## Rendering checks for ZeppelinForms 0.22.1
+
+Each viewport reuses its own WritableBitmap, depth buffer, projected points
+and optional outline mask. Desktop and default Canvas rasterize on the CPU. Resize
+both split panes, switch between wire and textured modes, and scrub a clip
+to check for stale pixels. Compare allocation rates after warm-up at fixed
+viewport size. Wire edges and vertex markers use batched drawing calls.
+Keep the browser package and the source of zf.js at the same release.
+
+For the experimental ZeppelinForms GLES backend append `?webgl2` to the
+demo URL. The pinned ZF checkout supplies the native bridge via
+`tools/browser-assets.sh`. Canvas remains the default and the fallback
+when context creation fails. WebGL2 draws indexed MDX triangles in a separate context with depth testing,
+perspective-correct UVs and per-fragment lighting. It reads back RGBA for
+the ZF viewport, selection outline and contact shadow. Animation and skinning
+still run on the CPU. Weight Paint uses the CPU depth buffer. The editor
+falls back to CPU rendering on a context or shader failure. Readback and
+buffer uploads can dominate frame time, so compare both modes on target hardware.
+Use `-p:UseZfWebGl=false` for a Canvas-only browser build.

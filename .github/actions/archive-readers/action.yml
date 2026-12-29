@@ -1,0 +1,25 @@
+name: Archive readers
+description: Build and test desktop readers on the packaging host
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+      with:
+        repository: ladislav-zezula/StormLib
+        ref: d60b7e6d3501474f4d92c7b9c752a37e78385f67
+        path: storm-src
+        persist-credentials: false
+    - uses: actions/checkout@v4
+      with:
+        repository: ladislav-zezula/CascLib
+        ref: 52f2edcfad3bf8ba5d88154ae6a1b79348fbe779
+        path: casc-src
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - shell: bash
+      run: |
+        python tools/build-archives.py
+        cp readers/* tests/Checks/bin/Release/net10.0/
+        MDLVIS_ARCHIVE_FIXTURE=classic-fixture dotnet tests/Checks/bin/Release/net10.0/Checks.dll samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll

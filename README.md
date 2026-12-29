@@ -1,43 +1,170 @@
 # MdlVisZF
 
-**[Open the interactive demo](https://yd359team.github.io/MdlVisZF/)** · [Development branch](https://github.com/YD359Team/MdlVisZF/tree/DEV_0.1.0) · [Preview downloads](https://github.com/YD359Team/MdlVisZF/actions/workflows/ci.yml)
+An independent Warcraft III model editor in development, written in C# on .NET 10.
+The editor shares one ZeppelinForms 0.22.1 UI across Windows, Linux, macOS and WebAssembly.
 
-MdlVisZF is an independent Warcraft III model editor in development using C#, .NET 10 and ZeppelinForms 0.22.
-The current preview inspects binary MDX files and displays textured, solid or wireframe geometry. You can move a geoset, edit its vertices, undo or redo changes, and export a separate MDX geometry copy.
+## [Try MdlVisZF in your browser](https://yd359team.github.io/MdlVisZF/)
 
-**New model** opens an empty Classic document. Use **+ Add**, **Shift+A** in the viewport or right-click to insert a cube, sphere, cylinder or plane at the origin. Press **G** to move the selected mesh. Each addition has its own undo step.
+The demo opens a synthetic crystal model.
+Click a crystal to inspect its material, try **Next LOD**, or choose **Open MDX** for a local file.
+**More → Reload demo** brings back the example. Browser files stay local and the browser host does not load DLLs.
 
-Try **More → Animated cube sample → Bones → Play** to explore a generated Classic model. Select **Stand Spin** in the left **Animations** list to switch without interrupting playback. Double-click an animation row to play from the beginning. Drag the timeline to inspect a pose. Gold marks show transform keys. Use **Clips** to hide or restore the list. **Rest** clears the preview pose. Export a copy and reopen it with **Open MDX**. Animation and skeleton data are currently read-only. See the [roadmap](https://github.com/YD359Team/MdlVisZF/blob/DEV_0.1.0/docs/roadmap.md).
+## [Download 0.1.0](https://github.com/YD359Team/MdlVisZF/releases/tag/v0.1.0)
 
-The grid uses model Z = 0. Cycle **Grid** to place it at the lowest original vertex or hide it.
+For development snapshots see [desktop CI](https://github.com/YD359Team/MdlVisZF/actions/workflows/ci.yml) or [Browser preview](https://github.com/YD359Team/MdlVisZF/actions/workflows/browser.yml).
+Each build includes GeometryDemo.mdx. See [Build and run](docs/platforms.md) for dependencies and limitations.
 
-The demo opens with two synthetic crystals. Cycle **View: Textured → Solid → Wire**. Meshes without images use flat shading. Click a crystal to see its material and texture references.
-Try **Next LOD** to compare detail levels. Choose **Open MDX** to inspect a local model and **More → Reload demo** to return.
-For a quick test, select the left crystal, set X to 0.25 in **Properties** and click **Move**. Try **Undo**, **Redo** and **Export MDX copy**.
+| Host | Launch |
+| --- | --- |
+| Windows x64 | Extract the ZIP and start MdlVisZF.Desktop.exe |
+| Linux x64 | Extract the tar.gz and run `./MdlVisZF.Linux` |
+| macOS 15+ (Intel and Apple Silicon, experimental) | Unpack the ZIP and open MdlVisZF.app |
+| Browser (WebAssembly) | Serve the extracted files over HTTP and open index.html |
 
-For a local MDX, select a geoset and choose **Load texture…** to preview a paletted or four-channel single-scan JPEG BLP1 or DDS (RGB/BGR24, RGBA/BGRA32, DXT1/3/5 or DX10 BC1/2/3/7). The preview uses UV0 and the first valid static base texture. For Classic materials with a team-color base it prefers the second layer’s ordinary bitmap. Overrides are temporary.
+## Start a model
 
-On desktop, open **Game files** beside Outliner. Pick a Classic folder with War3.mpq, a Reforged installation root, or both. The editor remembers your choices locally and looks up textures in the background. **Clear** forgets a folder. [Folder setup and search order](https://github.com/YD359Team/MdlVisZF/blob/DEV_0.1.0/docs/packs.md#desktop-installation-folders)
+**New model** opens an empty Classic MDX 800 document with a root, default
+material and no meshes or sequences. Use **+ Add**, **Shift+A** in the viewport
+or the viewport context menu. Each cube, UV sphere, cylinder or plane becomes
+a new geoset. The first shape starts at the origin. Later shapes appear just
+outside the visible LOD along +X, centered on its Y and Z range. Their width
+is one third of the largest model span, capped at 32 units. Press **G** to move it. Undo removes the addition.
+In an existing model the new geoset uses the active material (otherwise M0),
+shared LOD and a basic binding to node 0. Verify the binding before use in game.
 
-Choosing a game folder opens **Models**. Return via **Game files → Browse game models**. Search by filename, path or unit rawcode (try `hfoo`), toggle **Units only**, and double-click a result to open it. Classic, Reforged SD and HD are listed separately. The catalog depends on locally available archive names and unit metadata. [Catalog details](https://github.com/YD359Team/MdlVisZF/blob/DEV_0.1.0/docs/packs.md#browsing-game-models)
+## Try the animated example
 
-Choose **Categories** in Models to browse archive folders by race and unit, or **List** for thumbnails. Single-click a catalog item for an independent 3D preview. The scrollable list loads thumbnails beside each model name. Reforged .tif references resolve to compiled DDS or BLP files. Check the preview footer for the MDX revision, triangle count and texture lookup results. Use **Variant** to compare matching relative paths, **Favorite** to bookmark a model and **Library**, **Favorites** or **Recent** to choose a collection. **Show all** resets the collection, search and unit filter together. Missing CASC paths trigger a cached search for the exact relative path or a unique filename in each edition.
+Choose **More → Animated cube sample** on any platform. The editor generates a Classic MDX 800 with
+a UV-mapped mesh, two bones and two example clips. Toggle **Bones**, press
+**Play**, then select **Stand Spin** under **Outliner → Animations** to switch
+without interrupting playback. Double-click a row in **Animations** to play it from the start. **Clips** collapses or restores
+the list. Drag the timeline below the viewport to pause and inspect a pose.
+Gold ticks mark local transform keys. **Rest** returns to the original pose. **+40 ms** steps forward.
+Export a copy immediately or select the cube and move the geoset first.
+Playback never bakes the current pose into the exported mesh.
 
-**More → Textures ZIP…** attaches a local texture library for this session. It checks game-relative paths automatically when you open a model. **Detach** removes the pack. No installed game is required. The demo contains only synthetic artwork.
+See the [development roadmap](docs/roadmap.md) for editing plans and limitations.
 
-[Preparing packs from MPQ or CASC and hosting a preloaded browser build](https://github.com/YD359Team/MdlVisZF/blob/DEV_0.1.0/docs/packs.md) · [Download the optional .NET importer](https://github.com/YD359Team/MdlVisZF/actions/workflows/archives.yml)
+## Inspect an MDX file
+
+On desktop open **Game files** beside Outliner to choose Classic and/or Reforged folders. The editor remembers both, reads local MPQ/CASC resources in the background and still works without either game. Choosing a folder opens **Models**. Filter by name, path or unit rawcode (e.g. `hfoo`), then press Enter or double-click a row. Classic, Reforged SD and HD entries open directly from local archives. [Search order and setup](docs/packs.md#desktop-installation-folders).
+
+Use **Categories** for archive folders or **List** for thumbnails.
+Single-click a catalog result to orbit and play it in the amber **Preview · read only** tab.
+**Open in scene** opens the model for editing. **Back to scene** returns to your document.
+**Variant** switches between matching game-relative paths. **Favorite** saves
+a bookmark. Choose **Library**, **Favorites** or **Recent** directly. **Show all** in Models clears the search, unit filter and collection together. Search also
+matches available unit names and inferred categories such as Heroes or Doodads.
+
+Choose **Open MDX** and select a binary model. The inspector shows the raw format version,
+the number of top-level chunks and their payload offsets and sizes in **Chunks**. Use Previous and Next
+to move through sets of ten. Opening a file never writes to disk.
+
+### 3D preview
+
+Try **Open MDX → GeometryDemo.mdx** from the preview ZIP. Click **Select** to cycle through Orbit, Pan and Select. Drag with the primary
+button in Orbit or Pan mode. Use + and − for centered zoom. Alternatively drag with the middle mouse
+button to orbit and hold Shift while starting a drag to pan. Scroll to zoom toward the pointer. **Fit view** resets the camera.
+**Next LOD** changes detail while preserving the camera and shared model bounds. Unassigned geosets remain visible. You can
+also pass an MDX path as the first command-line argument.
+
+The synthetic demo contains two octahedra at LOD 0 and a tetrahedron at LOD 1.
+It contains synthetic materials and no skeleton or image files.
+
+### Exchange meshes with Blender
+
+Use **More → Import FBX · static meshes…** to create an editable model from a binary FBX 7.x file (64 MiB maximum).
+For Blender, use the default -Z forward / Y up axes. One Blender unit maps to one editor unit with standard metric settings.
+Apply complex transforms and triangulate concave polygons first. Import handles XYZ transforms, parent transforms, triangle fans,
+split normals and the first UV set. Split large objects before export (65,536 vertices per mesh including UV and normal seams).
+
+**More → Export FBX · static meshes…** writes binary FBX 7.4 with one object per nonempty geoset in rest pose, including all LODs.
+Keep the original MDX for materials, textures, skeletons, animation, collisions and effects. Those data are outside this FBX workflow.
+
+### Inspect the model
+
+Hover over a toolbar icon to see its action and shortcut. The names in this
+guide are also available to screen readers. Mint marks the active transform
+tool. Editing, rigging and camera controls share a row and wrap in narrow
+panes. Animation commands retain their text labels.
+
+Solid and textured views outline the visible portion of the selected object
+in amber. Enter vertex mode or choose Wire to inspect triangle edges. The
+grid changes spacing with zoom and tilt. Red and green mark the world axes.
+
+The docked workspace has a **3D View**, an **Outliner**, **Properties**
+and a **Chunks** tab. Drag a splitter to resize a panel or move a tab to rearrange it.
+
+- Right-click a mesh to select it and open its object or vertex commands. Right-click empty space or press Shift+A to add a primitive.
+- Left-click inside a projected triangle to pick the nearest visible geoset, including back faces.
+  The matching row appears in the Outliner and the selected mesh turns gold.
+- Choose G2 in the demo tree to switch to LOD 1. Choose G0 to return to LOD 0.
+  Navigation preserves the camera. Changing LOD manually clears a geoset selection.
+- Expand **Materials** and choose M1 to isolate its users on the current level.
+  Click empty space or **Show all** to clear the selection and filter.
 
 ### Edit vertices
 
-Choose **New model → + Add → Cube → Vertices**. Click a corner, Shift-click another, or drag a box through the mesh. Use **All** (A), **Copy** (Ctrl+C), then **Paste** (Ctrl+V). The duplicate starts selected at its original position. Enter 40 for X in Properties and choose **Move**. **Object** returns to whole-mesh selection.
+Select a mesh and choose **Vertices**. **More → Animated cube sample** selects its only mesh on entry.
+Use **Select**. Click a corner, Shift-click to toggle it, or drag a box
+through the mesh. Shift-drag adds to the selection. Coincident seam vertices
+are selected together. **All** (A) selects the mesh, Esc clears the selection.
+The counter shows MDX vertex records, including UV and normal splits.
 
-**Delete** removes vertices and touching triangles. **Cut** (Ctrl+X) copies before deleting. Only fully selected triangles go to the clipboard. Paste stays within the source geoset. Use **Undo** to restore boundary triangles. Keyboard shortcuts work in the viewport.
+- Use X/Y/Z and **Move** for the selected vertices. **Object** returns to whole-mesh edits.
+- **Copy** (Ctrl+C) stores the selected vertices and fully selected triangles within the current geoset.
+- **Paste** (Ctrl+V) inserts at the copied coordinates. Use **Move** to separate the selected copy.
+- **Delete** removes vertices and every touching triangle. **Cut** (Ctrl+X) copies then deletes.
+  Pasting a partial cut cannot recreate triangles crossing the selection boundary. Use Undo for that.
+- Shortcuts apply in the viewport. Ctrl+Z undoes and Ctrl+Y redoes. History is memory bounded.
+
+### Two scenes and the compass
+
+**Split** opens scene B with an empty model. Drag the divider to resize.
+Open or create a model on either side. Each side has its own camera, selection,
+timeline, history and export. **Single** hides B and pauses it. Press **Split**
+again to restore it. Export both documents separately before quitting.
+
+1. Select a geoset in A. Use **Copy mesh** or press Ctrl+C in the viewport.
+   In vertex or face mode the selection determines what gets copied.
+2. Select a target geoset in B to use its material, or leave the selection empty
+   to use M0. **Paste mesh** or Ctrl+V in B creates a separate shared-LOD
+   geoset at the original model coordinates. Use G to move it. Undo in B leaves A intact.
+3. The same workflow works from B to A. In the same document, the vertex
+   clipboard still supports pasting back into its original geoset.
+
+This is a geometry transfer. It carries rest positions including edits, complete
+selected triangles, normals and UV0. Missing UVs default to zero and missing
+normals to +Z. Rigid geometry follows a same-name bone when that name is unique in both
+skeletons. Otherwise the new geoset defaults to node 0. Check the paste status
+and use **Bind bone** to choose a different target. Source
+materials, textures, rig, weights, animations, extra UV layers and tangents
+are excluded. Check target bindings and bounds before using an export in game.
+
+For an equipped item, **Copy mesh** in A, select a bone in B and use **Paste at bone**.
+This aligns the bounding box center to the pivot and binds all vertices to the bone.
+Use G and R for grip alignment, then play an attack. **More → Paste mesh with material**
+without a bone selection keeps the original coordinates. Both commands create a new
+material, remap texture IDs and carry available preview images. Undo removes the entire insertion.
+Use compatible static UV0 layers (same MDX version or both 1100+).
+Animated layers and texture transforms require ordinary geometry paste.
+Save custom image files separately at their referenced paths.
+
+Click X, Y, Z or their negative ends on the upper-right compass to look from
+that side. Each camera keeps its own pan and zoom. **Fit view** resets framing.
 
 ### Components and topology
 
-**Ortho ›** cycles Front, Right, Top and the default oblique view. Numpad 1/3/7
+Free orbit starts above the grid in perspective. Toggle projection using
+the icon beside the view name or Numpad 5. **Persp ›** or **Ortho ›**
+cycles Front, Right, Top and the default oblique view. Axis views snap to
+orthographic. Orbit again to restore the preferred free projection. Numpad 1/3/7
 jump to the three standard views without resetting zoom or pan.
 In **Vertices**, use the digit row or buttons to switch selection type.
+Choose **Mirror ›** in Properties to reflect G/R/S edits across X, Y or Z
+at the model origin. Select one side. Only exact existing counterparts
+within the active mesh follow, including duplicate UV seams. Explicitly
+selected vertices always follow the direct transform.
 
 | Mode | Selection | Delete |
 | --- | --- | --- |
@@ -59,9 +186,130 @@ triangle centers. Transform tools operate on the selected vertex records.
 New walls inherit the original vertex attributes. UVs can stretch or collapse
 and normals are not regenerated. Check exports in a separate viewer before use.
 
+### Delete geometry and inspect bones
+
+Select a geoset in the viewport or Outliner. In object mode **Delete** removes
+the entire geoset, including its geoset animation records. Surviving geoset
+and animation indices in BONE and GEOA are updated. Materials and joints remain
+available for reuse. Undo restores the original geometry. In component mode
+Delete applies only to selected vertices, edges or faces.
+
+In **More → Animated cube sample**, enable **Bones** and click a joint in the
+3D view or choose a node under **Skeleton**. Blue through orange marks show
+increasing direct influence on visible vertices. Properties counts all LODs.
+Select the mesh in object mode and choose **Bind bone → Root**. Play Stand Spin
+to compare, then undo. This replaces all vertex weights of one geoset with a
+100% binding to an existing bone. It does not move the rest pose or create
+new animation tracks. Helpers remain read-only.
+
+### Edit the skeleton
+
+Choose **+ Bone** to place a joint at the selection center or at the origin
+with no selection. Selecting a joint first creates a child at its pivot.
+Set its name, parent and pivot XYZ in **Properties**, then click **Apply bone**.
+The editor rejects cycles. Reparenting retains local animation keys, so check
+the new motion in world space. Adding joints to models with nonempty BPOS
+is disabled until bind matrices can be extended safely.
+For advanced edits, **Bind matrix…** in bone Properties loads an existing
+BPOS entry by explicit zero-based table index. Coefficients are displayed
+in file order. Apply writes an undoable export override. The viewport does
+not interpret these matrices. Invalid or repeated tables remain read-only.
+
+In bone Properties, **Chain** places successive children in the view plane
+through the last joint. Orbit between clicks to change depth. **Set pivot**
+moves a single rest pivot. Esc or right-click finishes the tool. Each click
+is undoable. Adding joints to models with BPOS remains disabled.
+
+Select a mesh and use **Weight Paint** in Properties to choose a bone.
+**X-ray** paints through the selected mesh. **Visible** compares against
+the scene depth buffer in Solid or Textured mode. SKIN meshes also offer
+**Soft** falloff based on the closest approach of the brush during a stroke.
+Wheel changes radius. Mint marks pending changes, blue to orange shows
+existing influence. Release to commit one stroke or press Esc to cancel.
+Object mode assigns 100%. Choose a percentage in Vertices for blending.
+
+In **Vertices**, select points, choose a percentage and use **Bind vertices**
+to pick the target bone. Classic supports 100% and a 50/50 split with one
+other bone. On SKIN meshes the menu offers 0–100% in 25% steps. Remaining
+influences share the balance proportionally, up to four bones per vertex.
+Zero removes an influence only when another remains. Undo restores the previous
+weights.
+
+**Bind nearest** assigns each vertex fully to the nearest bone pivot in
+rest coordinates. Vertex mode restricts the operation to selected rows.
+This is a starting point for painting. Inspect the result during playback.
+The faceted skeleton overlay highlights the active bone in mint.
+
+### Create and transfer animation clips
+
+Open **Clip…** above the viewport or select an animation in the Outliner.
+For a first animation on a new model, enter a name and a duration in
+milliseconds and choose **New clip**. Toggle Loop or Once. Apply changes the
+selected clip. Duplicate uses the displayed settings, copying local bone and
+helper keys and scaling their times to the new duration. Delete clip removes
+its local keys. Undo restores the whole operation.
+
+For visual retargeting, select a clip in scene A and click **Retarget…**
+in B. Review the links, use **Skip** to release an occupied bone, then
+choose a new destination. **Preview** plays both rigs together. **Import clip**
+adds a uniquely named clip in B with one undo step. Swap A and B to reverse
+the direction. **Scale moves** adjusts local translation keys and tangents
+by the ratio of matched parent distances. Root motion stays at original scale.
+The tool assumes compatible local axes and does not solve IK or bind poses.
+
+In Split View, use **Copy clip** in A and **Clip… → Paste clip** in B. This
+creates a new animation from matching local bone tracks. To transfer a single
+frame, enter **Pose** on a bone, pause and use **Copy pose**. Choose a clip
+and time in either pane and use **Paste pose**. This keys all three local
+channels on each matching bone in one undo step. Commit a preview before
+copying. The two clipboards are independent.
+
+Matching uses names unique in each skeleton, ignoring case. Unmatched and
+ambiguous names are skipped. Check playback on the destination rig because
+different pivots, parents or proportions can change the result. Transfer
+excludes helpers, effects, material animation and global tracks. Incompatible
+target tracks, timing collisions and overlaps are rejected. A conservative
+signature check blocks structural timing edits when non-skeletal animation
+may be present. Renaming and looping remain separate from timing edits.
+
+### Animate a bone
+
+Open **More → Animated cube sample**, select **Root** in Skeleton and click
+**Pose** in Properties. Pause on Stand. Enter 800 in the time field and
+click **Go**. Set Move Z to 16, click **Set key**, then play Stand. Undo
+restores the original bounce. Return to **Edit bone** for rest pivot edits.
+
+Choose Move, Rotate or Scale. Rotation takes a local axis XYZ and an angle
+in degrees. The arrows visit keys on this bone and channel. Use the timeline
+or **Go** to sample another time. **Set key** (I with viewport focus) writes
+the fields at the playhead. To retime an existing key, enter a destination
+in clip-relative milliseconds and click **Move key** without clicking Go.
+**Delete key** affects only the current channel. Changing frame or channel
+discards uncommitted fields. Export a copy to save.
+
+In **Pose**, drag a colored axis or use G, R, S with optional X, Y, Z and
+a numeric value. Move and Rotate use the parent's axes. Scale follows the
+bone. Release a handle or press Enter to preview. **Auto Key** starts off.
+Use **Set key** or I to keep the preview. Esc cancels an active drag or
+clears the pending preview. Switching bones, channels or time clears it too.
+With Auto Key on, confirming a viewport transform writes one key immediately.
+Numeric fields in Properties still require Set key.
+
+The three rows beneath the time ruler show keys for the selected bone.
+Click a diamond to visit its channel and time, or drag it to retime it.
+Use the numeric Move key field for millisecond precision. Occupied destinations
+are protected. Shift-click diamonds to toggle a group across the three rows of one bone.
+Drag a selected key to move the group, or press Delete with the rows focused.
+One Undo restores the group. No partial move is made if a destination is
+occupied or outside the clip.
+
+Existing step and linear tracks retain interpolation. New tracks are linear.
+Global sequences, splines, overlapping clips and ambiguous tracks are protected
+from edits. The editor does not recalculate animation bounds.
+
 ### Transform a geoset or selected vertices
 
-Choose **Grab G**, **Rotate R** or **Scale S** in Properties, then drag an arrow,
+Choose **Move G**, **Rotate R** or **Scale S** above the 3D view, then drag an arrow,
 ring or square. Red, green and blue correspond to X, Y and Z. Release to apply.
 The pivot is the center of the selected bounds in the rest pose.
 
@@ -71,11 +319,136 @@ left-click applies once. Esc, right-click or changing focus cancels the preview.
 Try **G X 3 Enter**, **R Z 90 Enter** or **S Z 2 Enter**. Rotation uses degrees
 and scale uses a factor. Use Backspace to correct a number.
 
-**Experimental export** remaps the affected triangles and vertex attributes. Normals and tangents are preserved without recalculation. Bounds, skeletons, animation, collisions and other detail levels stay unchanged. Editing is limited to 64 MiB per file. Export before closing or refreshing the page.
+### Move a geoset and export a copy
 
-Files stay in your browser. The web version does not load external DLLs.
+**Position** displays the center of the rest geometry bounds in model units.
+It follows the selected vertices in edit mode. For example, G0 and G1 of
+GeometryDemo have X centers of −1.3 and +1.3. Enter 0.25 in X and click **Move**
+to place the center at X = 0.25. Click **Position** to switch to **Delta** for a
+relative movement instead. Dots and decimal commas work. One move is one undo step.
+**Undo** and **Redo** follow the affected mesh across detail levels. The camera
+keeps the original framing, so large translations can move geometry off screen.
 
-The development branch contains the editor, tests and [build instructions](https://github.com/YD359Team/MdlVisZF/blob/DEV_0.1.0/docs/platforms.md).
-This branch hosts the [Pages deployment workflow](https://github.com/YD359Team/MdlVisZF/actions/workflows/demo.yml).
+**Export MDX copy** creates a new file on desktop or a download in the browser.
+Export before closing the window or refreshing the page. Reopening a file starts a
+new history. Files larger than 64 MiB remain viewable without editing.
 
-[MIT license](LICENSE)
+**Experimental geometry export** patches moved positions. Vertex count changes also
+remap triangle indices, normals, tangents, bone bindings and UV sets. The editor
+rejects topology changes on unrecognized attribute layouts. Normals and tangents
+are preserved without recomputation. Use **More → Model diagnostics** for sampled bounds, opt-in expansion during export and separate collision box or sphere edits. Geometry edits alone leave bounds, collision and animation tracks unchanged.
+This can cause culling or animation mismatches in game. The exported bytes are
+reparsed before writing. Only synthetic files have been tested.
+
+### Effects and paint
+
+Use **More → Add particle emitter** to attach sparks to the selected bone.
+Select an existing PRE2 under **Effects** to edit base parameters. **Play FX**
+isolates the base emitter. Play a clip to see textured PRE2 particles and animated
+parameters. Creation needs a texture slot and an empty or absent BPOS table.
+
+Open **UV → Paint** on a textured mesh for a dedicated painting window.
+Choose a swatch, click the color chip for the spectrum or type a HEX value.
+Right-click the texture to sample RGB, or use **Eyedropper**. Alpha stays locked.
+Zoom with the wheel, pan with middle drag and use **Fit** to recenter.
+**Undo paint** affects the active texture. Export **PNG**, **TGA** or **BLP** separately for each
+texture before switching models. Output uses the decoded preview dimensions,
+which may be smaller than the original. MDX export does not embed these pixels.
+
+### Assign materials and edit UVs
+
+Select a geoset and open **M0 ›** in **Properties** (the number is its current
+material). Pick another existing material by ID and preview texture name.
+This changes the whole geoset at its own LOD. Other users of the old material
+keep their assignment. A material without a preview may render solid.
+
+Open **UV** to see UV0 over the preview image or grid. In object mode, drag
+to move the whole layout. In vertex mode, select points in the 3D view first.
+Orange points mark the affected UVs. Right-click during a drag to cancel.
+**Flip U**, **Flip V**, **90°**, **½** and **2×** operate around the center of
+the unit tile. Values outside 0–1 are allowed. **Done** returns to Properties.
+Each operation is one undo step. **Export MDX copy** saves assignments and UVs.
+Loading a local replacement image still changes only the preview.
+
+### Inspect texture references
+
+Expand **Textures** in the Outliner and choose **T0** to isolate the left crystal at LOD 0.
+Choose **T1** to see the right crystal using team color. **Show all** clears
+the filter. **Chunks** returns to the structural index. The camera stays in place.
+Properties lists up to four static links and reports how many more exist.
+
+T, M, L and S identify the texture, material, layer and slot (zero-based).
+The inspector uses static references only. Animation keys can change a texture
+during playback. An entry without static links may still be used. Select a geoset, material or texture and use **Load texture…** to preview a local
+PNG, true-color TGA (24/32 bit, raw or RLE), BLP1 (paletted or single-scan four-channel JPEG) or DDS (RGB/BGR24, RGBA/BGRA32, DXT1/3/5, DX10 BC1/2/3/7) on all geosets sharing that texture. Files are limited
+to 32 MiB, 4096 per side and 4 megapixels, with 64 MiB decoded per document.
+**Save texture…** exports the decoded RGBA pixels as PNG, 32-bit TGA or paletted BLP1 with eight-bit alpha and mipmaps.
+BLP1 quantizes images with more than 256 colors. Use PNG or TGA to preserve decoded colors.
+This preview uses UV0, the first valid slot-zero reference, nearest filtering and alpha
+cutout on non-opaque layers. For Classic team-color bases the next layer's ordinary bitmap takes
+priority. Team-color blending is still pending. Animated materials and full physically based shading are pending.
+The demo includes synthetic BLPs in private ZFTX chunks for offline testing.
+Use [WebGL2 preview](https://yd359team.github.io/MdlVisZF/?webgl2) to try
+indexed GPU triangle rendering in the browser. The standard demo and desktop
+use the software renderer. Both paths use studio lighting by default.
+**More → Disable studio lighting** shows original diffuse colors without the
+contact shadow. Grid Off hides only the floor and shadow. Contact shadows
+approximate the current pose using geometry, ignoring texture cutouts.
+
+The preview combines diffuse, tangent-space normal (RG), occlusion/roughness/
+metallic (ORM) and emissive maps from the active layer. It also recognizes
+older Shader_HD_Default layer stacks. It estimates the tangent basis from
+deformed triangles and UV0. Team masks, reflection probes and animated
+material blending remain unsupported.
+
+Cycle **View: Textured → Solid → Wire**. Missing images or UVs use flat shading
+with a camera-relative light. Excessive overdraw falls back to wireframe. Reload to discard image overrides. Export never
+writes preview overrides or changes texture paths.
+
+The preview reads static triangle lists in GEOS for revisions 800 through 1800 in steps of 100. Newer layouts are experimental.
+It uses Classic matrix groups and four-weight HD SKIN records for playback. The grid starts at model Z = 0. Cycle **Grid** to place it at the lowest original vertex or hide it. Colors distinguish successive geosets. The preview is limited
+to 4096 geosets, one million positions and three million indices per file.
+Files beyond these limits or with unsupported geometry remain available in index mode.
+Only synthetic files have been tested so far.
+
+The inspector checks the MDLX signature, chunk boundaries and a single four-byte VERS.
+It accepts unknown version numbers and repeated opaque chunks. A successful scan says
+nothing about the validity of geometry, animation or materials. MDL text import,
+material creation and animation editing are pending.
+
+## Checks
+
+```sh
+dotnet run --project tests/Checks -c Release
+```
+
+The checks use synthetic containers. Game files and the Delphi sources are excluded.
+
+[Interaction design](docs/interaction.md) · [Design notes and roadmap](docs/roadmap.md) · [MIT](LICENSE)
+
+## Try the sample C# analyzer
+
+On desktop only, after building Release, open an MDX and click **More → Analyzer DLL…**.
+Select `samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll` to see tag counts and the eight
+largest groups by total payload size. Only select DLLs you trust. They run synchronously
+with your permissions and can freeze or terminate the application.
+
+To write a single-assembly plugin, reference MdlVisZF.Core, implement IMdxAnalyzer in one
+public concrete class with a public parameterless constructor and return a short text report.
+The contract is experimental. Sidecar dependencies and background tasks are unsupported.
+
+Run the integration checks after building the solution.
+
+```sh
+dotnet run --project tests/Checks -c Release --no-build -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll
+```
+
+### Portable texture packs
+
+**More → Textures ZIP…** attaches a session library, even before opening a model.
+Keep game-relative paths inside the ZIP, e.g. `Textures/Crystal.blp`. Match full
+paths case-insensitively with either slash. If absent, try the same path with
+the other extension (BLP/DDS), then PNG and TGA. Duplicate keys are rejected. The counter shows
+matched/requested static preview textures, excluding manual overrides,
+embedded demo images and replaceable IDs. **Detach** keeps manual choices.
+No game installation is required. See [MPQ, CASC and offline hosting](docs/packs.md).

@@ -1,0 +1,11 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+TestResults/
+preview/
+.zf/
+src/MdlVisZF.Browser/wwwroot/zf.js
+src/MdlVisZF.Browser/wwwroot/Inter-Regular.ttf
+src/MdlVisZF.Browser/zf_webgl.cpp

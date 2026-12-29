@@ -1,0 +1,52 @@
+name: Offline texture importer
+on:
+  push:
+    branches: [main, DEV_0.1.0, DEV_0.2.0]
+    paths:
+      - 'tests/Checks/GameFolderChecks.cs'
+      - 'tools/TexturePack/**'
+      - 'src/MdlVisZF.GameFiles/**'
+      - '.github/workflows/archives.yml'
+      - 'src/MdlVisZF.Core/**'
+permissions:
+  contents: read
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/checkout@v4
+        with:
+          repository: ladislav-zezula/StormLib
+          ref: d60b7e6d3501474f4d92c7b9c752a37e78385f67
+          path: storm-src
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ladislav-zezula/CascLib
+          ref: 52f2edcfad3bf8ba5d88154ae6a1b79348fbe779
+          path: casc-src
+          persist-credentials: false
+      - run: |
+          cmake -S storm-src -B storm-build -DBUILD_SHARED_LIBS=ON -DSTORM_USE_BUNDLED_LIBRARIES=ON
+          cmake --build storm-build --parallel 4
+          cmake -S casc-src -B casc-build -DCASC_BUILD_SHARED_LIB=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build casc-build --parallel 4
+      - run: |
+          dotnet build samples/ChunkStats -c Release
+          dotnet run --project tests/Checks -c Release -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll GeometryDemo.mdx
+          dotnet publish tools/TexturePack -c Release -p:UseAppHost=false -o pack-tool
+          cp docs/packs.md LICENSE pack-tool/
+          python3 tools/TexturePack/smoke.py
+          cp fixture.so tests/Checks/bin/Release/net10.0/libcasc.so
+          MDLVIS_CASC_FIXTURE=empty-storage dotnet tests/Checks/bin/Release/net10.0/Checks.dll
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MdlVisZF-Pack-net10
+          path: pack-tool/

@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../MdlVisZF.Core/MdlVisZF.Core.csproj" />
+    <Compile Include="../../tools/TexturePack/Archive.cs" Link="Archive.cs" />
+  </ItemGroup>
+</Project>

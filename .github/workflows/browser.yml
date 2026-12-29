@@ -1,0 +1,37 @@
+name: Browser preview
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build samples/ChunkStats -c Release
+      - run: dotnet run --project tests/Checks -c Release -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll GeometryDemo.mdx
+      - uses: actions/checkout@v4
+        with:
+          repository: YD359Team/ZeppelinForms-solution
+          ref: 0db78f0fff8ecb3a87d45f722949057a4d0961f1
+          path: .zf
+          persist-credentials: false
+      - run: dotnet workload install wasm-tools --skip-manifest-update
+      - run: |
+          bash tools/browser-assets.sh
+          dotnet publish src/MdlVisZF.Browser -c Release -o preview
+          cp GeometryDemo.mdx LICENSE preview/wwwroot/
+          npm install --no-save playwright
+          npx playwright install chromium
+          echo "$GITHUB_SHA" > preview/wwwroot/version.txt
+          mkdir -p web-test/MdlVisZF
+          cp -a preview/wwwroot/. web-test/MdlVisZF/
+          python3 -m http.server 8164 --directory web-test > /tmp/http.log 2>&1 &
+          node tools/browser-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MdlVisZF-browser
+          path: preview/wwwroot/

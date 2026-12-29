@@ -1,0 +1,195 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build MdlVisZF.slnx -c Release
+      - run: dotnet run --project tests/Checks -c Release -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll GeometryDemo.mdx
+      - uses: ./.github/actions/archive-readers
+      - name: Publish Windows x64 preview
+        run: |
+          dotnet publish src/MdlVisZF.Desktop -c Release -r win-x64 --self-contained true -o preview
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll preview/
+          Copy-Item LICENSE,README.md,GeometryDemo.mdx preview/
+          Copy-Item readers/* preview/
+      - name: Verify inspector window starts
+        run: |
+          $app = Start-Process -FilePath "$PWD/preview/MdlVisZF.Desktop.exe" -ArgumentList GeometryDemo.mdx -WorkingDirectory "$PWD/preview" -PassThru
+          try {
+            for ($i = 0; $i -lt 60; $i++) {
+              Start-Sleep -Milliseconds 500
+              $app.Refresh()
+              if ($app.HasExited) { throw "Startup failed with exit code $($app.ExitCode)" }
+              if ($app.MainWindowTitle -like 'MdlVisZF*GeometryDemo.mdx' -and $app.Responding) {
+                Write-Host $app.MainWindowTitle
+                break
+              }
+            }
+            if ($i -eq 60) { throw "Expected a responsive editor with GeometryDemo.mdx within 30 seconds. Last title was $($app.MainWindowTitle)" }
+          } finally {
+            if (!$app.HasExited) { $app.Kill() }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MdlVisZF-win-x64-preview
+          path: preview/
+          if-no-files-found: error
+          retention-days: 14
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build samples/ChunkStats -c Release
+      - run: dotnet run --project tests/Checks -c Release -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll GeometryDemo.mdx
+      - uses: ./.github/actions/archive-readers
+      - run: dotnet publish src/MdlVisZF.Linux -c Release -r linux-x64 --self-contained true -o preview
+      - run: |
+          cp GeometryDemo.mdx LICENSE README.md samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll preview/
+          cp readers/* preview/
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xdotool libgl1-mesa-dri
+          xvfb-run -a bash -ec '
+            ZF_LINUX_BACKEND=x11 preview/MdlVisZF.Linux GeometryDemo.mdx &
+            pid=$!
+            trap "kill $pid || true" EXIT
+            timeout 40 xdotool search --sync --onlyvisible --name "GeometryDemo.mdx"
+            sleep 2
+            kill -0 $pid'
+          tar -czf MdlVisZF-linux-x64.tar.gz -C preview .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MdlVisZF-linux-x64
+          path: MdlVisZF-linux-x64.tar.gz
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build samples/ChunkStats -c Release
+      - run: dotnet run --project tests/Checks -c Release -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll GeometryDemo.mdx
+      - uses: ./.github/actions/archive-readers
+      - uses: actions/checkout@v4
+        with:
+          repository: YD359Team/ZeppelinForms-solution
+          ref: 0db78f0fff8ecb3a87d45f722949057a4d0961f1
+          path: .zf
+          persist-credentials: false
+      - run: |
+          ls -d /Applications/Xcode*.app
+          if [ -d /Applications/Xcode_26.0.app ]; then
+            sudo xcode-select -s "$(cd /Applications/Xcode_26.0.app/Contents/Developer && pwd -P)"
+          fi
+          xcodebuild -version
+          xcrun --kill-cache
+          dotnet workload install macos ios --skip-manifest-update
+          # Sign once after bundling both universal archive readers.
+          dotnet build src/MdlVisZF.Mac -c Release -p:EnableCodeSigning=false
+          app=""
+          while IFS= read -r candidate; do
+            name=$(plutil -extract CFBundleExecutable raw "$candidate/Contents/Info.plist")
+            exe="$candidate/Contents/MacOS/$name"
+            lipo -archs "$exe"
+            if lipo "$exe" -verify_arch x86_64 arm64; then
+              app=$candidate
+              break
+            fi
+          done < <(find src/MdlVisZF.Mac/bin/Release -type d -name '*.app' -prune)
+          test -n "$app"
+          mkdir -p "$app/Contents/Frameworks"
+          cp readers/*.dylib "$app/Contents/Frameworks/"
+          codesign --force --deep --timestamp=none --sign - "$app"
+          codesign --verify --deep --strict "$app"
+          tmp=$(mktemp -d)
+          TMPDIR="$tmp/" MDLVIS_SMOKE=1 MDLVIS_DEMO="$PWD/GeometryDemo.mdx" "$exe" > smoke.log 2>&1 &
+          pid=$!
+          for i in {1..60}; do
+            if test -f "$tmp/mdlvis-frame"; then break; fi
+            kill -0 "$pid" || break
+            sleep 1
+          done
+          kill "$pid" || true
+          head -100 smoke.log
+          test -f "$tmp/mdlvis-frame"
+          echo "Verified native macOS frame with geometry"
+          mkdir preview
+          ditto "$app" preview/MdlVisZF.app
+          cp readers/*-LICENSE.txt preview/
+          cp GeometryDemo.mdx LICENSE README.md samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll preview/
+          ditto -c -k --keepParent preview MdlVisZF-mac.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MdlVisZF-mac-universal
+          path: MdlVisZF-mac.zip
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release MdlVisZF 0.1.0')
+    needs: [build, linux, mac]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: builds
+      - name: Collect tested browser archive from this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          grep -Fq '<Version>0.1.0</Version>' Directory.Build.props
+          run=$(gh run list --workflow browser.yml --branch main --commit "$GITHUB_SHA" --event push --json databaseId --jq '.[0].databaseId')
+          test -n "$run"
+          for attempt in {1..80}; do
+            status=$(gh run view "$run" --json status,conclusion --jq '.conclusion // .status')
+            [ "$status" != success ] || break
+            case "$status" in failure|cancelled|timed_out) exit 1;; esac
+            sleep 15
+          done
+          test "$status" = success
+          gh run download "$run" -n MdlVisZF-browser -D web
+          test "$(cat web/version.txt)" = "$GITHUB_SHA"
+      - name: Assemble release assets
+        run: |
+          set -euo pipefail
+          mkdir dist
+          test -s builds/MdlVisZF-win-x64-preview/MdlVisZF.Desktop.exe
+          (cd builds/MdlVisZF-win-x64-preview && zip -qr ../../dist/MdlVisZF-0.1.0-win-x64.zip .)
+          (cd web && zip -qr ../dist/MdlVisZF-0.1.0-browser.zip .)
+          cp builds/MdlVisZF-mac-universal/MdlVisZF-mac.zip dist/MdlVisZF-0.1.0-mac-universal.zip
+          cp builds/MdlVisZF-linux-x64/MdlVisZF-linux-x64.tar.gz dist/MdlVisZF-0.1.0-linux-x64.tar.gz
+          cd dist
+          for archive in *.zip; do unzip -tq "$archive"; done
+          tar -tzf *.tar.gz >/dev/null
+          sha256sum MdlVisZF-* > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - name: Publish v0.1.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create v0.1.0 dist/* --target "$GITHUB_SHA" --title "MdlVisZF 0.1.0" --notes-file docs/releases/0.1.0.md
+          gh release view v0.1.0 --json url,isDraft,isPrerelease,assets --jq '[.url,.isDraft,.isPrerelease,(.assets[].name)]'
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.1.0" --jq .object.sha | grep -Fx "$GITHUB_SHA"

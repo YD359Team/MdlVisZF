@@ -2,7 +2,7 @@ name: Demo
 on:
   workflow_run:
     workflows: [Browser preview]
-    branches: [DEV_0.1.0]
+    branches: [main]
     types: [completed]
   workflow_dispatch:
 
@@ -25,8 +25,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/DEV_0.1.0" --jq .sha)
-          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$sha&event=push" --jq '[.workflow_runs[] | select(.name == "Browser preview" and .head_branch == "DEV_0.1.0")][0].id')
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$sha&event=push" --jq '[.workflow_runs[] | select(.name == "Browser preview" and .head_branch == "main")][0].id')
           echo "Checking $sha from $run"
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '.jobs[] | [.name,.conclusion] | @tsv'
           test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '.jobs[] | select(.name=="browser") | .conclusion')" = success
