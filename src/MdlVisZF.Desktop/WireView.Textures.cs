@@ -29,6 +29,8 @@ internal sealed partial class WireView
         InvalidateVisual();
     }
 
+    internal uint? TeamRgb { get; set; } = 0xff0303;
+
     public void Bind(ModelAssets? assets, Dictionary<int, PreviewTexture> textures)
     {
         _frameDirty = true;
@@ -38,13 +40,17 @@ internal sealed partial class WireView
         if (assets != null)
         {
             var entries = assets.Textures;
+            // At least two samples per output pixel, at most 32 MiB of composites per view.
+            int samples=16*1024*1024;
             for (uint material = 0; material < assets.MaterialCount; material++)
             {
                 int id = assets.PreviewTextureId(material);
-                if (textures.TryGetValue(id, out var image))
+                var composite=TeamRgb is uint team ? assets.Composite(material,textures,team,ref samples) : null;
+                var image=composite ?? textures.GetValueOrDefault(id);
+                if (image!=null)
                 {
                     PreviewTexture? Map(int slot) => textures.GetValueOrDefault(assets.MapId(material,slot));
-                    _materials.Add(material,new(image,entries[id].Flags,assets.IsOpaque(material),Map(1),Map(2),Map(3)));
+                    _materials.Add(material,new(image,entries[id].Flags,composite==null && assets.IsOpaque(material),Map(1),Map(2),Map(3)));
                 }
             }
         }

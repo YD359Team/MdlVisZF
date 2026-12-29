@@ -216,7 +216,22 @@ internal sealed partial class SceneEditor
         var (importFbx,exportFbx)=FbxMenus(nativePicker,download);
         var component=new MenuItem { Text="Paste mesh with material" };
         component.Click += async (_,_) => await PasteWithMaterial();
-        List<MenuItem> options = [example, zip, studio, fx, diagnostics, importFbx, exportFbx, component, MenuItem.Separator, plus, minus];
+        var layers=new MenuItem { Text="Layers · Red" };
+        void Preview(string name,uint? rgb)
+        {
+            var option=new MenuItem { Text=name };
+            option.Click+=(_,_)=>{
+                layers.Text="Layers · "+name;
+                _view.TeamRgb=rgb;
+                _view.Bind(_assets,_images);
+            };
+            layers.Items.Add(option);
+        }
+        Preview("Red",0xff0303); Preview("Blue",0x0042ff); Preview("Teal",0x1ce6b9);
+        Preview("Purple",0x540081); Preview("Yellow",0xfffc01); Preview("Orange",0xfe8a0e);
+        Preview("Green",0x20c000); Preview("Pink",0xe55bb0); Preview("Gray",0x959697);
+        Preview("Base only",null);
+        List<MenuItem> options = [example, zip, studio, fx, diagnostics, importFbx, exportFbx, component, layers, MenuItem.Separator, plus, minus];
         if (!OperatingSystem.IsBrowser()) options.Add(analyze);
         else if (initialPath != null)
         {

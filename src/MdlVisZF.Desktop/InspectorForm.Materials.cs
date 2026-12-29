@@ -40,7 +40,7 @@ internal sealed partial class SceneEditor
             $"M{source} · {_meshes.Count(m=>m.MaterialId==source)} linked meshes · Save a copy for G{id} only" });
         var path=new TextBox { AccessibleName="Texture path",Watermark="Textures\\Image.blp" };
         var opacity=new TextBox { AccessibleName="Layer opacity",Watermark="Opacity from 0 to 1" };
-        var status=new Label { Text="Opacity and blend settings are saved in MDX. Preview uses the base texture." };
+        var status=new Label { Text="Layer 1 is the base. More → Layers changes the preview team color." };
         int i=0;
         bool loading=false;
         var filter=new Button();
@@ -48,6 +48,8 @@ internal sealed partial class SceneEditor
         var previous=new Button { Text="‹ Previous" };
         var next=new Button { Text="Next ›" };
         var remove=new Button { Text="Remove layer" };
+        var earlier=new Button { Text="Move down",ToolTip="Move toward the base layer" };
+        var later=new Button { Text="Move up",ToolTip="Move toward the top layer" };
         var number=new Label();
         var flags=new List<(Button Button,uint Flag,string Text,bool Wrap)>();
         void Toggle(uint flag,string text,bool wrap=false)
@@ -78,8 +80,8 @@ internal sealed partial class SceneEditor
             bitmap.Text=l.Texture.ReplaceableId==0 ? "Bitmap" : l.Texture.Name;
             opacity.Text=l.Opacity.ToString("R",CultureInfo.InvariantCulture);
             filter.Text=$"Blend mode · {l.Filter}";
-            previous.IsEnabled=i>0;
-            next.IsEnabled=i+1<layers.Count;
+            previous.IsEnabled=earlier.IsEnabled=i>0;
+            next.IsEnabled=later.IsEnabled=i+1<layers.Count;
             remove.IsEnabled=layers.Count>1;
             RefreshFlags();
             loading=false;
@@ -111,6 +113,14 @@ internal sealed partial class SceneEditor
             layers[i]=layers[i] with { Filter=(LayerFilter)(((int)layers[i].Filter+1)%7) };
             Show(i);
         };
+        void MoveLayer(int to)
+        {
+            if (!Store() || (uint)to>=layers.Count) return;
+            (layers[i],layers[to])=(layers[to],layers[i]);
+            Show(to);
+        }
+        earlier.Click+=(_,_)=>MoveLayer(i-1);
+        later.Click+=(_,_)=>MoveLayer(i+1);
         previous.Click+=(_,_)=>{ if (Store()) Show(i-1); };
         next.Click+=(_,_)=>{ if (Store()) Show(i+1); };
         remove.Click+=(_,_)=>{ layers.RemoveAt(i); Show(Math.Min(i,layers.Count-1)); };
@@ -139,7 +149,7 @@ internal sealed partial class SceneEditor
         Row(previous,next,add,remove);
         panel.Children.Add(number);
         panel.Children.Add(opacity);
-        Row(bitmap,filter);
+        Row(bitmap,filter,earlier,later);
         panel.Children.Add(path);
         Toggle(1,"Unshaded"); Toggle(16,"Two sided"); Toggle(32,"Unfogged"); Toggle(1,"Wrap U",true); Toggle(2,"Wrap V",true);
         Row(flags.Select(f=>f.Button).ToArray());

@@ -16,7 +16,7 @@ public sealed record TextureEntry(uint ReplaceableId, string Path, uint Flags)
 public readonly record struct TextureUse(int Material, int Layer, int Texture, int Slot);
 
 /// <summary>Static references only. Does not resolve paths or open external files.</summary>
-public sealed class ModelAssets
+public sealed partial class ModelAssets
 {
     private readonly List<TextureEntry> _textures = [];
     private readonly List<TextureUse> _uses = [];
@@ -40,8 +40,8 @@ public sealed class ModelAssets
     public void SetParticleTextures(IReadOnlyList<ParticleSource> emitters) =>
         _particleTextures = emitters.Select(p=>p.Texture).Where(t=>(uint)t<_textures.Count).Distinct().ToArray();
 
-    public IEnumerable<int> PreviewIds => _preview.Values.Concat(_maps.Values).Concat(_particleTextures).Distinct();
-    public bool IsPreviewTexture(int texture) => _preview.ContainsValue(texture) || _maps.ContainsValue(texture) || _particleTextures.Contains(texture);
+    public IEnumerable<int> PreviewIds => _preview.Values.Concat(_maps.Values).Concat(_layerIds).Concat(_particleTextures).Distinct();
+    public bool IsPreviewTexture(int texture) => _preview.ContainsValue(texture) || _maps.ContainsValue(texture) || _layerIds.Contains(texture) || _particleTextures.Contains(texture);
 
     public int MaterialCount { get; private set; }
     public string? Warning { get; private set; }
@@ -99,6 +99,9 @@ public sealed class ModelAssets
                 int slot = result.PreviewSlot(use);
                 if (slot is >= 1 and <= 3) result._maps.TryAdd(((uint)use.Material,slot),use.Texture);
             }
+            foreach (var stack in result._stacks.Values)
+                foreach (var pass in stack)
+                    if ((uint)pass.Texture<result._textures.Count) result._layerIds.Add(pass.Texture);
             int broken = result._uses.Count(u => (uint)u.Texture >= result._textures.Count);
             if (broken > 0) result.Warning = $"{broken} invalid texture references";
         }
@@ -143,16 +146,24 @@ public sealed class ModelAssets
                 throw new InvalidDataException("Missing LAYS.");
             uint layers = input.ReadUInt32();
             if (layers > 256) throw new InvalidDataException("Too many layers.");
+            bool composite = layers > 1 && !_legacyHd.Contains(MaterialCount);
+            List<Pass>? passes=composite ? new() : null;
             for (int layer = 0; layer < layers; layer++)
             {
                 long layerEnd = RecordEnd(materialEnd, version >= 1100 ? 60 : 28);
-                _filters[(MaterialCount, layer)] = input.ReadUInt32();
+                long start=file.Position-4;
+                uint filter=_filters[(MaterialCount, layer)] = input.ReadUInt32();
                 file.Position += 4;
                 int primary = input.ReadInt32();
+                int animation=input.ReadInt32(),uv=input.ReadInt32();
+                float opacity=input.ReadSingle();
+                composite &= filter<=6 && animation==-1 && uv==0 && opacity is >=0 and <=1;
+                int before=_uses.Count;
                 if (version < 1100) Add(layer, primary, 0);
                 else
                 {
-                    file.Position += 40;
+                    file.Position += 24;
+                    composite &= input.ReadUInt32()==0;
                     uint slots = input.ReadUInt32();
                     if (slots > 64) throw new InvalidDataException("Too many texture slots.");
                     if (slots == 0) Add(layer, primary, 0);
@@ -186,8 +197,12 @@ public sealed class ModelAssets
                         Add(layer, texture, slot);
                     }
                 }
+                long length=version switch { 800=>28,900=>32,1000=>52,_=>68 };
+                if (layerEnd-start!=length || _uses.Count!=before+1 || _uses[before].Slot!=0) composite=false;
+                if (composite) passes!.Add(new(_uses[before].Texture,(LayerFilter)filter,opacity));
                 file.Position = layerEnd;
             }
+            if (composite) _stacks.Add((uint)MaterialCount,passes!.ToArray());
             file.Position = materialEnd;
             MaterialCount++;
         }

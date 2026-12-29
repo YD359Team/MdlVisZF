@@ -385,6 +385,7 @@ internal static class GeometryChecks
         if (Vector3.Distance(receiver.Position(weapon),hand.Pivot)>.001f ||
             Parse(receiver.ExportGeometry())[weapon].Weight(0,hand.Id)!=1) throw new Exception("Attachment binding");
         FbxChecks.Run();
+        LayerChecks.Run();
         FbxChecks.Skin(Fixture(1100,skin:true),1);
         FbxChecks.Skin(Fixture(1800,skin:true),301);
         TextureChecks();
@@ -405,6 +406,7 @@ internal static class GeometryChecks
         foreach (uint version in new uint[] { 800, 900, 1000, 1100, 1200, 1400, 1800 })
         {
             CheckEdits(version);
+            LayerChecks.Team(new ModelDocument(new MemoryStream(Fixture(version))));
             var draft=new ModelDocument(new MemoryStream(Fixture(version)));
             var beforeLayers=draft.ExportGeometry();
             var newId=draft.CreateMaterial(0,[new(new(0,@"Textures\Weapon.blp",3),LayerFilter.Blend,17,.4f),

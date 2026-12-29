@@ -565,6 +565,7 @@ try {
     await click(/^M0 ›$/);
     await choose(0);
     await click(/^Add layer$/);
+    await click(/^Bitmap$/);
     await click(/^Apply to mesh$/);
     const layeredMdx=await transform();
     if (layeredMdx.readUInt32LE(layeredMdx.lastIndexOf("LAYS")+4)!==2) throw new Error("Missing material layers");
