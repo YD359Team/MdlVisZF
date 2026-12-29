@@ -56,6 +56,7 @@ internal sealed partial class InspectorForm : Form
         _right = new(() => new SceneEditor(this, true, null, nativePicker, download));
         _workspace.Children.Add(_left.Root);
         Content = new DockPanel { Children = { RetargetPanel, _workspace } };
+        if (!OperatingSystem.IsBrowser()) SetupPlugins(new SceneEditor.PluginUi(this,nativePicker));
     }
 
     internal void ToggleSplit()

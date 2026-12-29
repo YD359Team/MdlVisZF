@@ -250,6 +250,7 @@ internal sealed partial class SceneEditor
         };
         EditorIcons.Set(more, EditorIcons.More, "More ›", "More commands");
         actions.Children.Add(more);
+        if (!OperatingSystem.IsBrowser()) AddPluginTools(options,nativePicker);
         _retarget.Click += (_,_) => _owner.BeginRetarget(this);
         var details = new StackPanel
         {

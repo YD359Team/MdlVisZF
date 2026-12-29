@@ -70,6 +70,7 @@ if (args.Length >= 1)
     }
     catch (InvalidDataException) { }
     Console.WriteLine("Analyzer DLL checks passed.");
+    PluginChecks.Run(args[0]).GetAwaiter().GetResult();
 }
 
 var camera = new OrbitCamera();
