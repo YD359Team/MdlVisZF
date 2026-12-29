@@ -10,7 +10,7 @@
     <PublishTrimmed>false</PublishTrimmed>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="ZeppelinForms.Browser" Version="[0.22.0]" />
+    <PackageReference Include="ZeppelinForms.Browser" Version="[0.22.1]" />
     <EmbeddedResource Condition="'$(MdlVisTexturePack)' != ''" Include="$(MdlVisTexturePack)" LogicalName="MdlVisZF.Textures.zip" />
   </ItemGroup>
 </Project>

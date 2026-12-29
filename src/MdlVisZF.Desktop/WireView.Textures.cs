@@ -12,20 +12,26 @@ internal sealed partial class WireView
     public Shading Mode { get; private set; }
     private readonly Dictionary<uint, (PreviewTexture Image, uint Flags, bool Opaque)> _materials = [];
     private readonly HashSet<Geoset> _drawn = new(ReferenceEqualityComparer.Instance);
-    private Image? _surface;
+    // Retain one working set per viewport, including while a pose invalidates the image.
+    private WritableBitmap? _bitmap;
+    private byte[] _rgba = [];
+    private float[] _depth = [];
+    private bool[] _mask = [];
+    private Vector3[] _projection = [];
+    private bool _frameDirty = true;
     private (float Width, float Height, float Scale, float X, float Y, Matrix4x4 Rotation) _frame;
 
     public void SetMode(Shading mode)
     {
         if (mode == Mode) return;
         Mode = mode;
-        _surface = null;
+        _frameDirty = true;
         InvalidateVisual();
     }
 
     public void Bind(ModelAssets? assets, Dictionary<int, PreviewTexture> textures)
     {
-        _surface = null;
+        _frameDirty = true;
         _materials.Clear();
         _drawn.Clear();
         if (assets != null)
@@ -46,22 +52,37 @@ internal sealed partial class WireView
     private void PaintTextures(Graphics g, Rectangle rect, Matrix4x4 rotation, float scale, float cx, float cy)
     {
         var frame = (rect.Width, rect.Height, scale, cx, cy, rotation);
-        if (_surface == null || frame != _frame)
+        if (_frameDirty || _bitmap == null || frame != _frame)
         {
             _drawn.Clear();
-            _frame = frame;
+
             float ratio = Math.Min(1f, 1280f / Math.Max(rect.Width, rect.Height));
             int w = Math.Max(1, (int)(rect.Width * ratio)), h = Math.Max(1, (int)(rect.Height * ratio));
-            var pixels = new byte[w * h * 4];
-            var depth = new float[w * h];
-            var selection = _selection != null && !VertexMode ? new bool[w*h] : null;
+            if (_bitmap == null || _bitmap.Width != w || _bitmap.Height != h)
+            {
+                _bitmap = new WritableBitmap(w,h);
+                _rgba = new byte[w*h*4];
+                _depth = new float[w*h];
+                _mask = [];
+            }
+            else Array.Clear(_rgba);
+            var pixels = _rgba;
+            var depth = _depth;
+            bool[]? selection = null;
+            if (_selection != null && !VertexMode)
+            {
+                if (_mask.Length != w*h) _mask = new bool[w*h];
+                else Array.Clear(_mask);
+                selection = _mask;
+            }
             Array.Fill(depth, float.PositiveInfinity);
             int budget = 16_000_000;
             foreach (var (mesh, points, _, indices) in _meshes)
             {
                 _materials.TryGetValue(mesh.MaterialId, out var material);
                 var texture = Mode == Shading.Textured && !mesh.UV.IsEmpty ? material.Image : null;
-                var projected = new Vector3[points.Length];
+                if (_projection.Length < points.Length) _projection = new Vector3[points.Length];
+                var projected = _projection;
                 for (int i = 0; i < points.Length; i++)
                 {
                     var p = Vector3.Transform(points[i], rotation);
@@ -99,9 +120,11 @@ internal sealed partial class WireView
                 _drawn.Add(mesh);
             }
             if (selection != null && budget >= 0) Outline(pixels,selection,w,h);
-            _surface = new Image(w, h, pixels);
+            _bitmap.UpdatePixels(pixels);
+            _frame = frame;
+            _frameDirty = false;
         }
-        g.DrawImage(rect, _surface);
+        g.DrawImage(rect, _bitmap.Image);
     }
 
     // Use the nearest visible fragment, including texture cutouts. No back edges

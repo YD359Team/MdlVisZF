@@ -182,7 +182,7 @@ internal sealed partial class WireView
                 points[i] = NormalizePosition(_pose == null ? p : mesh.Deform(i, p, _pose));
             }
         }
-        _surface = null;
+        _frameDirty = true;
         InvalidateVisual();
     }
 

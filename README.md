@@ -1,7 +1,7 @@
 # MdlVisZF
 
 An independent Warcraft III model editor in development, written in C# on .NET 10.
-The editor shares one ZeppelinForms 0.22.0 UI across Windows, Linux, macOS and WebAssembly.
+The editor shares one ZeppelinForms 0.22.1 UI across Windows, Linux, macOS and WebAssembly.
 
 ## [Try MdlVisZF in your browser](https://yd359team.github.io/MdlVisZF/)
 

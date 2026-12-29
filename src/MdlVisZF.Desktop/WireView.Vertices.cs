@@ -18,7 +18,7 @@ internal sealed partial class WireView
     public void SetVertexMode(bool enabled)
     {
         EndRigTool();
-        if (VertexMode != enabled) _surface = null;
+        if (VertexMode != enabled) _frameDirty = true;
         VertexMode = enabled;
         ClearElements();
         Mode3D = Element.Vertex;
@@ -99,15 +99,31 @@ internal sealed partial class WireView
     private void DrawVertices(Graphics g, Point[] screen)
     {
         if (Mode3D != Element.Vertex) DrawElements(g, screen);
-        else for (int i = 0; i < screen.Length; i++)
+        else
         {
-            var p = screen[i];
-            if (p.X < -5 || p.Y < -5 || p.X > LocalBounds.Width + 5 || p.Y > LocalBounds.Height + 5) continue;
-            bool active = Vertices.Contains(i);
-            float r = active ? 4 : 2.5f;
-            var square = new Rectangle(p.X-r, p.Y-r, r*2, r*2);
-            g.FillRectangle(square, active ? new Color(255, 186, 55) : new Color(187, 237, 241));
-            g.DrawRectangle(square, new Color(15, 23, 32), 1);
+            Span<Rectangle> markers = stackalloc Rectangle[128];
+            // Selected seams are drawn last, even if an unselected duplicate follows.
+            for (int layer = 0; layer < 4; layer++)
+            {
+                bool active = layer >= 2, border = layer % 2 == 0;
+                if (active && Vertices.Count == 0) break;
+                Color color = border ? new(15,23,32) : active ? new(255,186,55) : new(187,237,241);
+                float r = (active ? 4 : 2.5f) + (border ? .5f : -.5f);
+                int count = 0;
+                for (int i = 0; i < screen.Length; i++)
+                {
+                    var p = screen[i];
+                    if (p.X < -5 || p.Y < -5 || p.X > LocalBounds.Width + 5 || p.Y > LocalBounds.Height + 5 ||
+                        Vertices.Contains(i) != active) continue;
+                    markers[count++] = new Rectangle(p.X-r,p.Y-r,2*r,2*r);
+                    if (count == markers.Length)
+                    {
+                        g.FillRectangles(markers,color);
+                        count = 0;
+                    }
+                }
+                if (count > 0) g.FillRectangles(markers[..count],color);
+            }
         }
         if (_anchor is Point a)
         {

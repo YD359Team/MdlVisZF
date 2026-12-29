@@ -18,12 +18,12 @@ Set ZF_LINUX_BACKEND=x11 to force X11. CI exercises X11 with Xvfb.
 
 ## Apple and browser build inputs
 
-Use the pinned ZeppelinForms 0.22 source for the experimental Apple project, browser
+Use the pinned ZeppelinForms 0.22.1 source for the experimental Apple project, browser
 interop module and Inter font. The clone is a local build dependency.
 
 ```sh
 git clone https://github.com/YD359Team/ZeppelinForms-solution.git .zf
-git -C .zf checkout --detach e07bdf2ab096da1d2442e7df5b97df956a347c22
+git -C .zf checkout --detach 0db78f0fff8ecb3a87d45f722949057a4d0961f1
 ```
 
 ## Browser

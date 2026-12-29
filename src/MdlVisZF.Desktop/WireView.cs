@@ -23,7 +23,7 @@ internal sealed partial class WireView : InteractiveControl
     {
         EndRigTool();
         FinishTransform(false);
-        if (!ReferenceEquals(_selection, mesh)) _surface = null;
+        if (!ReferenceEquals(_selection, mesh)) _frameDirty = true;
         _selection = mesh;
         InvalidateVisual();
     }
@@ -54,9 +54,17 @@ internal sealed partial class WireView : InteractiveControl
         EndRigTool();
         FinishTransform(false);
         _meshes.Clear();
+        if (reset || meshes.Length == 0)
+        {
+            _projection = [];
+            _bitmap = null;
+            _rgba = [];
+            _depth = [];
+            _mask = [];
+        }
         _edits = null;
         (_x, _y, _z, _radius, _baseZ) = (0, 0, 0, 1, 0);
-        _surface = null;
+        _frameDirty = true;
         if (reset) ResetCamera();
         else InvalidateVisual();
         if (meshes.Length == 0) return;
@@ -110,6 +118,7 @@ internal sealed partial class WireView : InteractiveControl
         }
         DrawGrid(g, Project, scale);
         if (Mode != Shading.Wire) PaintTextures(g, rect, rotation, scale, cx, cy);
+        Span<Point> lines = stackalloc Point[384];
         int group = 0;
         foreach (var (mesh, points, screen, indices) in _meshes)
         {
@@ -120,16 +129,26 @@ internal sealed partial class WireView : InteractiveControl
             if (selected && (VertexMode || _paint != null)) color = new Color(75, 186, 206);
             float width = selected && !VertexMode ? 2 : 1;
             for (int i = 0; i < points.Length; i++) screen[i] = Project(points[i]);
+            int count = 0;
             var faces = indices.Span;
             for (int i = 0; i < faces.Length; i += 3)
             {
                 var a = screen[faces[i]];
                 var b = screen[faces[i + 1]];
                 var c = screen[faces[i + 2]];
-                g.DrawLine(a, b, color, width);
-                g.DrawLine(b, c, color, width);
-                g.DrawLine(c, a, color, width);
+                lines[count++] = a;
+                lines[count++] = b;
+                lines[count++] = b;
+                lines[count++] = c;
+                lines[count++] = c;
+                lines[count++] = a;
+                if (count == lines.Length)
+                {
+                    g.DrawLines(lines,color,width);
+                    count = 0;
+                }
             }
+            if (count > 0) g.DrawLines(lines[..count],color,width);
         }
         DrawBones(g, Project);
         if (VertexMode && _selection != null)
