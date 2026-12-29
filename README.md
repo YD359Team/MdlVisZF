@@ -250,6 +250,11 @@ triangle centers. Transform tools operate on the selected vertex records.
 - **F** builds one triangle from three distinct corners in vertex mode.
 - **M** merges selected rows at their bounding center. The lowest index supplies
   UV, normal and skin attributes. This can collapse seams. Undo restores them.
+- **Weld** or **W** joins selected rows within the distance beside the button.
+  Zero matches exact positions. UV sets, normals, tangents, groups and skin weights must match.
+  The nearest retained row wins, with ties resolved by the lowest index.
+- **Individual** extrudes each triangle along its own normal. The signed distance beside
+  the button applies to all selected triangles. Zero uses 25% of each shortest edge.
 - **E** extrudes selected faces by the Properties X/Y/Z vector. With all three
   zero, the default is 25% of the shortest selected edge along the area-weighted
   normal. New cap vertices stay selected. Indexed seams act as boundaries.
@@ -370,7 +375,10 @@ The three rows beneath the time ruler show keys for the selected bone.
 Click a diamond to visit its channel and time, or drag it to retime it.
 Use the numeric Move key field for millisecond precision. Occupied destinations
 are protected. Shift-click diamonds to toggle a group across the three rows of one bone.
-Drag a selected key to move the group, or press Delete with the rows focused.
+Drag a box from empty space to select a range across rows. Shift adds to the selection.
+With the rows focused, **A** selects all editable keys on this bone in the current clip.
+Drag a selected key to move the group or hold **Ctrl** when starting the drag to copy it.
+Delete removes the selected keys.
 One Undo restores the group. No partial move is made if a destination is
 occupied or outside the clip.
 

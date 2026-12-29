@@ -529,3 +529,22 @@ Clip onto current rig uses the same mapping and preview controls as split view.
 It leaves both scenes open. Pick an action from the FBX button. Switching actions
 stops preview and keeps the bone assignments. Cancel restores the current frame.
 Import clip appends a sequence to the destination and records one undo step.
+
+### Welding and individual extrusion
+
+Duplicate a face, select all vertices and press W with distance zero.
+The coincident copy should disappear while the original cube keeps its hard edges.
+Undo, move the copy a small amount and try distances just below and above that offset.
+Weld compares all UV sets, normals, tangents and bindings. Merge remains available
+for an intentional collapse across a seam. The distance is measured in model units.
+
+Select two adjacent triangles. Individual creates two independent caps with six walls.
+Region extrusion creates a shared cap with four walls. A negative individual distance
+pushes caps inward. Check for intersections and stretched wall UVs after either command.
+
+### Copy a range of pose keys
+
+Start a rectangle in empty space across Move and Rotate. Hold Ctrl while starting
+a drag on a highlighted key. The originals stay visible during the drag.
+Undo should remove only the copies. A collision in either channel cancels the whole copy.
+Shift adds a second rectangle and A selects editable keys in all three rows.

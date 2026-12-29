@@ -188,11 +188,12 @@ internal sealed partial class SceneEditor
             channelNow = (PoseChannel)tool;
             RefreshFrame();
         };
-        _view.Retime = (keys, delta, to) =>
+        _view.Retime = (keys, delta, to, duplicate) =>
         {
             try
             {
-                if (delta.HasValue) doc.ShiftKeys(bone, _view.ClipIndex, keys, delta.Value);
+                if (duplicate && delta.HasValue) doc.DuplicateKeys(bone,_view.ClipIndex,keys,delta.Value);
+                else if (delta.HasValue) doc.ShiftKeys(bone, _view.ClipIndex, keys, delta.Value);
                 else doc.DeleteKeys(bone, _view.ClipIndex, keys);
                 _view.UpdateKeys(doc.Motion, to);
                 UpdateEditBar();

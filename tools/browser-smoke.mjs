@@ -864,6 +864,23 @@ try {
     await click(/^Undo$/);
     if (!(await transform()).equals(posePaste)) throw new Error("Group drag not atomic");
     console.log("Verified grouped key drag and undo");
+    await page.mouse.move(poseX+20,keyY-7);
+    await page.mouse.down();
+    await page.mouse.move(poseX-15,keyY+28,{steps:5});
+    await page.mouse.up();
+    await page.keyboard.down("Control");
+    await page.mouse.move(poseX,keyY);
+    await page.mouse.down();
+    await page.mouse.move(poseX+(poseRail.width-14)/4,keyY,{steps:5});
+    await page.mouse.up();
+    await page.keyboard.up("Control");
+    const copiedKeys=await transform();
+    const copiesAt=tag=>copiedKeys.readUInt32LE(copiedKeys.indexOf(tag,poseBone)+4);
+    if (copiesAt("KGTR")!==2 || copiesAt("KGRT")!==2 || copiesAt("KGSC")!==1)
+        throw new Error("Box selection or Ctrl-drag copy changed wrong tracks");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(posePaste)) throw new Error("Group copy not atomic");
+    console.log("Verified key box selection, Ctrl-drag copy and undo");
     await click(/^Undo$/);
     if (!(await transform()).equals(unkeyed)) throw new Error("Pose paste not atomic");
     await click(/^Undo$/);
