@@ -4,7 +4,11 @@ using ZeppelinForms.Browser;
 
 BrowserFilePicker.Register();
 const string demo = "GeometryDemo.mdx";
+#if ZF_WEBGL
+await BrowserApp.RunWithPlatformAsync(ZF_Wasm.WebGl.CreatePlatform,() =>
+#else
 await BrowserApp.RunAsync(() =>
+#endif
 {
     // BrowserApp 0.22 accepts a theme argument but does not apply it.
     ZeppelinForms.App.Theme = InspectorForm.EditorTheme;

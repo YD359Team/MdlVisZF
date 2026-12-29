@@ -166,7 +166,7 @@ internal sealed partial class WireView
                 if (!float.IsFinite(n.Z)) continue;
                 if (n.Z > 0) n = -n;
                 byte shade = (byte)(75 + 148 * Math.Clamp(-.45f*n.X - .62f*n.Y - .64f*n.Z, 0, 1));
-                Raster(a, b, c, default, default, default, null, 0, shade, size, size, pixels, depth, ref budget);
+                Raster(default, a, b, c, default, default, default, null, 0, shade, size, size, pixels, depth, ref budget);
                 if (budget < 0) return pixels;
             }
         }

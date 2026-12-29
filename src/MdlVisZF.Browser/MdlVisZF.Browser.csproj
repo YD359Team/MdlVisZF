@@ -6,11 +6,22 @@
     <OutputType>Exe</OutputType>
     <WasmMainJSPath>wwwroot/main.js</WasmMainJSPath>
     <WasmBuildNative>true</WasmBuildNative>
+    <UseZfWebGl Condition="Exists('../../.zf/src/ZeppelinForms.Gles/ZeppelinForms.Gles.csproj') and '$(UseZfWebGl)' == ''">true</UseZfWebGl>
     <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
     <PublishTrimmed>false</PublishTrimmed>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(UseZfWebGl)' == 'true'">
+    <DefineConstants>$(DefineConstants);ZF_WEBGL</DefineConstants>
+    <EmccExtraLDFlags>$(EmccExtraLDFlags) -sMAX_WEBGL_VERSION=2</EmccExtraLDFlags>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(UseZfWebGl)' == 'true'">
+    <ProjectReference Include="../../.zf/src/ZeppelinForms.Browser/ZeppelinForms.Browser.csproj" />
+    <ProjectReference Include="../../.zf/src/ZeppelinForms.Gles/ZeppelinForms.Gles.csproj" />
+    <Compile Include="../../.zf/examples/ZF Wasm/WebGl.cs" Link="WebGl.cs" />
+    <NativeFileReference Include="zf_webgl.cpp" />
+  </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="ZeppelinForms.Browser" Version="[0.22.1]" />
+    <PackageReference Condition="'$(UseZfWebGl)' != 'true'" Include="ZeppelinForms.Browser" Version="[0.22.1]" />
     <EmbeddedResource Condition="'$(MdlVisTexturePack)' != ''" Include="$(MdlVisTexturePack)" LogicalName="MdlVisZF.Textures.zip" />
   </ItemGroup>
 </Project>
