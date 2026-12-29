@@ -426,3 +426,6 @@ receiver to the original lower bound. Play Stand on the animated cube and
 check the shadow weakens as it rises. Check overlapping meshes and alpha
 holes in both Canvas and WebGL2. Verify legacy HD shaders and animated
 Reforged units on real game assets manually. GPU speed is hardware-dependent.
+
+### Effects
+Select a bone, mesh or texture and choose More → Add particle emitter. The selected bone becomes the parent. A mesh supplies its centre and preview texture. The fallback is origin and T0. Effects in Outline exposes PRE2 base fields. Apply FX commits one undoable edit. Play FX previews approximate trajectories for the selected emitter without starting the animation clip. Gold dots deliberately show paths even with missing textures. Sprites, blend modes, animated emitter fields, ribbons and popcorn playback are pending. Existing tracks stay in the file. Creation requires a texture slot and no populated bind table.

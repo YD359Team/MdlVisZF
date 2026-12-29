@@ -69,7 +69,7 @@ public sealed partial class ModelDocument
         if (_index.Chunks.Any(c => c.Tag == "BPOS" && c.Size != 0))
             throw new InvalidOperationException("Adding bones requires updating this model’s bind pose (BPOS).");
         long count = _index.Chunks.Where(c => c.Tag == "PIVT").Sum(c => (long)c.Size) / 12;
-        long next = Math.Max(count, Motion.Nodes.Select(n => (long)n.Id + 1).DefaultIfEmpty().Max());
+        long next = Math.Max(count, NextNodeId);
         if (next >= 65536 || Motion.Nodes.Count >= 8192) throw new InvalidOperationException("Skeleton limit reached.");
         int id = (int)next;
         ValidateJoint(id, name, parent, pivot);
@@ -92,13 +92,15 @@ public sealed partial class ModelDocument
     private byte[] RewriteRig(byte[] input, bool motionOnly = false)
     {
         if (_sequences != null) input = RewriteSequences(input, motionOnly);
-        if (_rig.Count == 0 && _keys.Count == 0) return input;
+        if (_rig.Count == 0 && _keys.Count == 0 && AddedParticles == 0) return input;
         using var stream = new MemoryStream(input, false);
         var chunks = MdxIndex.Read(stream).Chunks;
         var pending = new Dictionary<int,RigNode>(_rig);
         int Int(int p) => BinaryPrimitives.ReadInt32LittleEndian(input.AsSpan(p));
         int pivotCount = checked((int)chunks.Where(c => c.Tag == "PIVT").Sum(c => (long)c.Size) / 12);
         int extra = Math.Max(0, _rig.Keys.DefaultIfEmpty(-1).Max() + 1 - pivotCount);
+        var added = _particles.Skip(_originalParticles.Count).ToDictionary(n=>n.Id,n=>n.Pivot);
+        if (added.Count>0) extra = Math.Max(extra,added.Keys.Max()+1-pivotCount);
         var bones = chunks.Where(c => c.Tag == "BONE").ToArray();
         var pivots = chunks.Where(c => c.Tag == "PIVT").ToArray();
         using var output = new MemoryStream(input.Length);
@@ -168,7 +170,7 @@ public sealed partial class ModelDocument
         }
         void AppendPivots()
         {
-            for (int i = pivotCount; i < pivotCount + extra; i++) Point(_rig.GetValueOrDefault(i)?.Pivot ?? default);
+            for (int i = pivotCount; i < pivotCount + extra; i++) Point(_rig.GetValueOrDefault(i)?.Pivot ?? added.GetValueOrDefault(i));
         }
     }
 }

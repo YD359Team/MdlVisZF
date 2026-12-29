@@ -788,6 +788,14 @@ try {
     if (!(await rightScene()).equals(previousB)) throw new Error("Retarget undo failed");
     await click(/^Single$/);
     if (!(await transform()).equals(clipBase)) throw new Error("Source changed during retargeting");
+    await more(3);
+    await click(/^Play FX$/);
+    await click(/^Stop FX$/);
+    const particle = await transform();
+    if (particle.indexOf("PRE2") < 0 || particle.readUInt32LE(particle.indexOf("PRE2")+4)!==271) throw new Error("Missing PRE2");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(clipBase)) throw new Error("Particle undo failed");
+    console.log("Verified particle creation, playback and undo");
     console.log("Verified retarget preview, cancel, import and undo across scenes");
     console.log("Verified pose preview, Auto Key rotation and scale");
     console.log("Verified pose key insertion, deletion and undo");

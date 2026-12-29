@@ -23,7 +23,7 @@ public sealed partial class ModelDocument
     public bool LastHistoryWasKey { get; private set; }
     public bool CanRedo => _redo.Count > 0;
     private readonly Dictionary<Geoset, Vector3> _offsets = new(ReferenceEqualityComparer.Instance);
-    public bool HasEdits => _bindEdits.Count != 0 || _sequences != null || _keys.Count != 0 || _rig.Count != 0 || _current.Count != _sourceOffsets.Length || _original.Any(m => m.PositionOffset == 0) || _offsets.Count > 0 || _current.Where((mesh,i) => !ReferenceEquals(mesh, Original[i])).Any();
+    public bool HasEdits => AddedParticles>0 || _changedParticles.Count>0 || _bindEdits.Count != 0 || _sequences != null || _keys.Count != 0 || _rig.Count != 0 || _current.Count != _sourceOffsets.Length || _original.Any(m => m.PositionOffset == 0) || _offsets.Count > 0 || _current.Where((mesh,i) => !ReferenceEquals(mesh, Original[i])).Any();
 
     public ModelDocument(Stream stream)
     {
@@ -33,6 +33,7 @@ public sealed partial class ModelDocument
         stream.ReadExactly(_source);
         using var snapshot = new MemoryStream(_source, false);
         _index = MdxIndex.Read(snapshot);
+        ReadParticles();
         _original = MdxGeometry.Read(snapshot, _index).ToList();
         _sourceOffsets = _original.Select(m => m.PositionOffset).ToArray();
         Original = _original.AsReadOnly();
@@ -117,6 +118,12 @@ public sealed partial class ModelDocument
         if (_undo.Last?.Value is not { } entry) return null;
         LastHistoryWasKey = entry is KeyChange or BatchChange { ClipsChanged: false };
         LastClipChange = null;
+        if (entry is ParticleEdit fx)
+        {
+            RestoreParticle(fx.Index,fx.Before);
+            _undo.RemoveLast(); _cost -= fx.Cost; _redo.Push(fx);
+            return fx.Id;
+        }
         if (entry is BindEdit bind)
         {
             RestoreBind(bind.Index,bind.Before);
@@ -168,6 +175,12 @@ public sealed partial class ModelDocument
         if (!_redo.TryPop(out var entry)) return null;
         LastHistoryWasKey = entry is KeyChange or BatchChange { ClipsChanged: false };
         LastClipChange = null;
+        if (entry is ParticleEdit fx)
+        {
+            RestoreParticle(fx.Index,fx.After);
+            _undo.AddLast(fx); _cost += fx.Cost;
+            return fx.Id;
+        }
         if (entry is BindEdit bind)
         {
             RestoreBind(bind.Index,bind.After);

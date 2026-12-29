@@ -209,7 +209,9 @@ internal sealed partial class SceneEditor
             _view.ToggleStudio();
             studio.Text = _view.StudioEnabled ? "Disable studio lighting" : "Enable studio lighting";
         };
-        List<MenuItem> options = [example, zip, studio, MenuItem.Separator, plus, minus];
+        var fx = new MenuItem { Text = "Add particle emitter" };
+        fx.Click += (_,_) => AddEmitter();
+        List<MenuItem> options = [example, zip, studio, fx, MenuItem.Separator, plus, minus];
         if (!OperatingSystem.IsBrowser()) options.Add(analyze);
         else if (initialPath != null)
         {
@@ -322,6 +324,7 @@ internal sealed partial class SceneEditor
         if (!_second) _owner.Title = "MdlVisZF  •  Model editor";
         CancelLookup();
         _document = null;
+        _view.PreviewParticle(null);
         _images.Clear();
         _fixedImages.Clear();
         if (_pack != null) _packButton.Text = "ZIP active…";

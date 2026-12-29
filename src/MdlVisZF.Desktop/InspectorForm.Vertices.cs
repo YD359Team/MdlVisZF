@@ -188,6 +188,7 @@ internal sealed partial class SceneEditor
     {
         int? id = redo ? _document?.Redo() : _document?.Undo();
         if (id == null) return;
+        if (id == int.MinValue) { RefreshEmitter(_document!.LastParticle); return; }
         if (id.Value < 0)
         {
             if (_document!.LastClipChange is int index) RefreshClips(index);

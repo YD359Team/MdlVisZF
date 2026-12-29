@@ -8,7 +8,7 @@ namespace MdlVisZF.Desktop;
 
 internal sealed partial class SceneEditor
 {
-    private enum Kind { Mesh, Material, Texture, Clip, Joint }
+    private enum Kind { Mesh, Material, Texture, Clip, Joint, Particle }
     private sealed record Entry(Kind Kind, int Id, string Caption)
     {
         public override string ToString() => Caption;
@@ -35,6 +35,7 @@ internal sealed partial class SceneEditor
     {
         if (_assets == null) return;
         _joints.Clear();
+        _fxNodes.Clear();
         _clipNodes.Clear();
         _tree.BeginUpdate();
         try
@@ -68,6 +69,18 @@ internal sealed partial class SceneEditor
                 }
                 if (rig.Nodes.Count > 0) _tree.Nodes.Add(bones);
             }
+            if (_document is { Particles.Count: > 0 } model)
+            {
+                var group = new TreeNode($"Effects ({model.Particles.Count})");
+                foreach (var fx in model.Particles)
+                {
+                    var leaf = new TreeNode(new Entry(Kind.Particle,_fxNodes.Count,$"PRE2 · {Clean(fx.Name)}"));
+                    group.Children.Add(leaf);
+                    _fxNodes.Add(leaf);
+                }
+                _tree.Nodes.Add(group);
+            }
+            if (_document?.ParticleWarning is string warning) _tree.Nodes.Add(new TreeNode(warning));
             var materials = new TreeNode($"Materials ({_assets.MaterialCount})");
             for (int i = 0; i < _assets.MaterialCount; i++)
                 materials.Children.Add(new TreeNode(new Entry(Kind.Material, i, $"Material M{i}")));
@@ -102,6 +115,7 @@ internal sealed partial class SceneEditor
         _view.SetPoseTarget(null);
         _insertPoseKey = null;
         _properties.Children.Clear();
+        _view.PreviewParticle(null);
         int target = TextureTarget(entry);
         _loadTexture.IsVisible = _loadTexture.IsEnabled = target >= 0;
         _resource.IsVisible = entry?.Kind == Kind.Texture || _assets?.Warning != null;
@@ -126,6 +140,7 @@ internal sealed partial class SceneEditor
         }
 
         Row(entry.Caption);
+        if (entry.Kind == Kind.Particle) { ParticleProperties(entry.Id); return; }
         if (entry.Kind is Kind.Clip or Kind.Joint && _view.Motion is { } motion)
         {
             if (entry.Kind == Kind.Clip)

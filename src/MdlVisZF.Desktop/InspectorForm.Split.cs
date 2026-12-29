@@ -81,6 +81,7 @@ internal sealed partial class SceneEditor
 
     internal void SuspendScene()
     {
+        _view.PreviewParticle(null);
         _view.Pause();
         ReturnToEditor();
     }

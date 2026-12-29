@@ -156,6 +156,7 @@ internal sealed partial class WireView : InteractiveControl
             if (count > 0) g.DrawLines(lines[..count],color,width);
         }
         DrawBones(g, Project);
+        DrawParticles(g, Project);
         if (VertexMode && _selection != null && _paint == null)
             foreach (var m in _meshes)
                 if (ReferenceEquals(m.Mesh, _selection)) DrawVertices(g, m.Screen);
