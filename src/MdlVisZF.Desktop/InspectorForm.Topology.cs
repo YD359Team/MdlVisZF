@@ -1,4 +1,6 @@
 using System.Numerics;
+using System.Globalization;
+using ZeppelinForms.Forms.Controls.Text;
 using MdlVisZF.Core;
 using ZeppelinForms.Forms.Controls;
 using ZeppelinForms.Forms.Enums;
@@ -18,6 +20,10 @@ internal sealed partial class SceneEditor
     private readonly Button _merge = new() { Text = "Merge M" };
     private readonly Button _fill = new() { Text = "Face F" };
     private readonly Button _extrude = new() { Text = "Extrude E" };
+    private readonly Button _weld=new() { Text="Weld",ToolTip="W · Merge matching rows within distance, preserving seams and weights" };
+    private readonly Button _individual=new() { Text="Individual",ToolTip="Extrude each triangle along its own normal" };
+    private readonly TextBox _weldDistance=new() { Width=76,Text="0",AccessibleName="Weld distance",ToolTip="Maximum distance · 0 matches identical positions" };
+    private readonly TextBox _faceDistance=new() { Width=76,Text="0",AccessibleName="Individual extrusion distance",ToolTip="Signed normal distance · 0 uses ¼ of each shortest edge" };
     private readonly Dictionary<Element,Button> _modes = [];
     private Func<Vector3> _readDelta = () => default;
 
@@ -59,6 +65,12 @@ internal sealed partial class SceneEditor
             button.Click += (_,_) => VertexCommand(key);
             _topology.Children.Add(button);
         }
+        _weld.Click+=(_,_)=>VertexCommand(Key.W);
+        _individual.Click+=(_,_)=>VertexCommand(Key.E,true);
+        _topology.Children.Add(_weld);
+        _topology.Children.Add(_weldDistance);
+        _topology.Children.Add(_individual);
+        _topology.Children.Add(_faceDistance);
     }
 
     private void SwitchMode(Element mode)
@@ -88,7 +100,10 @@ internal sealed partial class SceneEditor
         _extrude.IsVisible = mode == Element.Face;
         _duplicate.IsVisible = mode != Element.Edge;
         _duplicate.IsEnabled = _extrude.IsEnabled = n > 0;
-        _merge.IsEnabled = n >= 2;
+        _merge.IsEnabled = _weld.IsEnabled = n >= 2;
+        _weld.IsVisible=_weldDistance.IsVisible=mode==Element.Vertex;
+        _individual.IsVisible=_faceDistance.IsVisible=mode==Element.Face;
+        _individual.IsEnabled=_view.Faces.Count>0;
         _fill.IsEnabled = n >= 3;
         if (mode == Element.Edge)
         {
@@ -111,11 +126,17 @@ internal sealed partial class SceneEditor
         RevealMove(_activeMesh);
     }
 
-    private bool TopologyCommand(Key key, ModelDocument doc, int id)
+    private bool TopologyCommand(Key key, ModelDocument doc, int id,bool individual)
     {
         var mode = _view.Mode3D;
         var vertices = _view.Vertices;
         var faces = _view.Faces;
+        static float Distance(TextBox field)
+        {
+            if (float.TryParse(field.Text?.Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture,out float value) &&
+                float.IsFinite(value)) return value;
+            throw new InvalidOperationException("Enter a finite distance.");
+        }
         switch (key)
         {
             case Key.D when mode != Element.Edge:
@@ -123,6 +144,13 @@ internal sealed partial class SceneEditor
                 break;
             case Key.D:
                 throw new InvalidOperationException("Choose vertices or faces to duplicate.");
+            case Key.W when mode==Element.Vertex:
+                var rows=doc.WeldVertices(id,vertices,Distance(_weldDistance));
+                if (rows.Length!=vertices.Count) SelectResult(rows);
+                break;
+            case Key.E when mode==Element.Face && individual:
+                SelectResult(doc.ExtrudeIndividual(id,faces,Distance(_faceDistance)));
+                break;
             case Key.M when mode == Element.Vertex:
                 SelectResult([doc.MergeVertices(id,vertices)]);
                 break;

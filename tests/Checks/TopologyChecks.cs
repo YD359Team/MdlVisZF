@@ -33,6 +33,32 @@ internal static class TopologyChecks
         doc.MergeVertices(0, first.Take(2));
         if (Reopen().Positions.Length != mesh.Positions.Length - 1) throw new Exception("Merge failed.");
         Undo();
+        var copies=doc.DuplicateVertices(0,first);
+        var duplicate=doc.ExportGeometry();
+        var both=first.Concat(copies).ToArray();
+        var welded=doc.WeldVertices(0,both);
+        if (welded.Length!=3 || !doc.ExportGeometry().SequenceEqual(bytes))
+            throw new Exception("Weld did not restore the original triangle.");
+        doc.Undo();
+        if (!doc.ExportGeometry().SequenceEqual(duplicate)) throw new Exception("Weld undo failed.");
+        doc.Redo();
+        if (!doc.ExportGeometry().SequenceEqual(bytes)) throw new Exception("Weld redo failed.");
+        doc.Undo();
+        doc.TransformUV(0,copies,Matrix3x2.CreateTranslation(1,0));
+        if (doc.WeldVertices(0,both).Length!=6) throw new Exception("Weld erased a UV seam.");
+        doc.Undo();
+        doc.MoveVertices(0,copies,new(.003f,0,0));
+        if (doc.WeldVertices(0,both,.001f).Length!=6 || doc.WeldVertices(0,both,.004f).Length!=3)
+            throw new Exception("Weld distance mismatch.");
+        doc.Undo();
+        doc.Undo();
+        Undo();
+        var tops=doc.ExtrudeIndividual(0,[0,1],.25f);
+        var separate=Reopen();
+        if (tops.Length!=6 || separate.Indices.Length!=mesh.Indices.Length+36 ||
+            Math.Abs(Vector3.Distance(separate.Positions.Span[tops[0]],mesh.Positions.Span[first[0]])-.25f)>.0001f)
+            throw new Exception("Individual extrusion failed.");
+        Undo();
         var cap = doc.ExtrudeFaces(0,[0,1], default);
         var result = Reopen();
         if (cap.Length != 4 || result.Indices.Length != mesh.Indices.Length+24 ||

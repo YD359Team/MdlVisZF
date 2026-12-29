@@ -138,7 +138,7 @@ internal sealed partial class SceneEditor
                 e.Handled = true;
                 History(e.Key == Key.Y || e.Modifiers.HasFlag(KeyModifiers.Shift));
             }
-            else if (_view.VertexMode && (e.Key is Key.Escape or Key.A or Key.F or Key.M or Key.E ||
+            else if (_view.VertexMode && ((e.Key==Key.W && _view.Mode3D==WireView.Element.Vertex && e.Modifiers==KeyModifiers.None) || e.Key is Key.Escape or Key.A or Key.F or Key.M or Key.E ||
                 (e.Key == Key.D && e.Modifiers.HasFlag(KeyModifiers.Shift)) ||
                 (ctrl && e.Key is Key.C or Key.X or Key.V)))
             {
@@ -219,17 +219,18 @@ internal sealed partial class SceneEditor
         else RevealMove(id);
     }
 
-    private void VertexCommand(Key key)
+    private void VertexCommand(Key key,bool individual=false)
     {
         if (key == Key.V && ForeignCopy) { PasteGeometry(); return; }
         if (_document == null || _activeMesh < 0) return;
         int id = _activeMesh;
         var selected = _view.Vertices;
+        int before=_meshes[id].Positions.Length;
         try
         {
             var transfer = key is Key.C or Key.X && _view.Mode3D != WireView.Element.Edge
                 ? Snapshot() : null;
-            if (!TopologyCommand(key, _document, id)) switch (key)
+            if (!TopologyCommand(key, _document, id,individual)) switch (key)
             {
                 case Key.A:
                     _view.SelectEverything(_meshes[id]);
@@ -254,6 +255,9 @@ internal sealed partial class SceneEditor
             _view.RefreshVertices();
             UpdateEditBar();
             if (key == Key.C) _editStatus.Text = $"Copied {selected.Count} vertices from G{id}";
+            if (key==Key.W) _editStatus.Text=before==_meshes[id].Positions.Length ?
+                "No compatible vertices · Check distance, UVs, normals and weights" :
+                $"Welded {before-_meshes[id].Positions.Length} vertices · {selected.Count} selected";
             if (key == Key.D) _editStatus.Text = "Duplicated in place · G to move";
             if (key == Key.V) _editStatus.Text = "Pasted in place · use Move to separate";
         }

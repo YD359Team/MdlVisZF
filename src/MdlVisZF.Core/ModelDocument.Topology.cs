@@ -115,6 +115,48 @@ public sealed partial class ModelDocument
         return keys[0];
     }
 
+    public int[] ExtrudeIndividual(int id,IEnumerable<int> selection,float distance=0)
+    {
+        var mesh=Meshes[id];
+        var selected=FaceSet(id,selection);
+        int n=mesh.Positions.Length,extra=selected.Count*3;
+        if (n+extra>65536 || Meshes.Sum(m=>m.Positions.Length)+extra>1_000_000)
+            throw new InvalidOperationException("Vertex limit reached.");
+        if (!float.IsFinite(distance)) throw new InvalidOperationException("Enter a finite extrusion distance.");
+        var positions=new Vector3[n+extra];
+        mesh.Positions.Span.CopyTo(positions);
+        var kept=Enumerable.Range(0,n+extra).ToArray();
+        int next=n;
+        var (counts,faces)=Rewrite(mesh,(f,a,b,c,list)=>{
+            if (!selected.Contains(f)) { Triangle(list,a,b,c); return; }
+            var ab=positions[b]-positions[a];
+            var ac=positions[c]-positions[a];
+            var normal=Vector3.Normalize(Vector3.Cross(ab,ac));
+            float length=distance!=0 ? distance :
+                Math.Min(ab.Length(),Math.Min(ac.Length(),(ac-ab).Length()))*.25f;
+            var delta=normal*length;
+            if (!Finite(delta) || delta==default) throw new InvalidOperationException("Degenerate face in selection.");
+            int Copy(int source)
+            {
+                kept[next]=source;
+                positions[next]=positions[source]+delta;
+                if (positions[next]==positions[source]) throw new InvalidOperationException("Extrusion is too small.");
+                return next++;
+            }
+            int x=Copy(a),y=Copy(b),z=Copy(c);
+            Triangle(list,x,y,z);
+            void Wall(int r,int s,int u,int v)
+            {
+                Triangle(list,r,s,v);
+                Triangle(list,r,v,u);
+            }
+            Wall(a,b,x,y); Wall(b,c,y,z); Wall(c,a,z,x);
+        });
+        StoreTopology(id,kept.Select(i=>mesh.Rows?[i] ?? i).ToArray(),positions,counts,faces,
+            mesh.UV.IsEmpty ? [] : kept.Select(i=>mesh.UV.Span[i]).ToArray(),kept);
+        return Enumerable.Range(n,extra).ToArray();
+    }
+
     public int[] ExtrudeFaces(int id, IEnumerable<int> selection, Vector3 delta)
     {
         var mesh = Meshes[id];
