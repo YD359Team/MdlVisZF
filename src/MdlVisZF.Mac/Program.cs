@@ -21,6 +21,12 @@ public sealed class EditorDelegate : NSApplicationDelegate
 
     private static string? Pick(string extension)
     {
+        if (extension.StartsWith("plugin-save:",StringComparison.Ordinal))
+        {
+            using var target=NSSavePanel.SavePanel;
+            target.NameFieldStringValue=extension["plugin-save:".Length..];
+            return target.RunModal()==1 ? target.Url?.Path : null;
+        }
         if (extension is "export" or "png" or "tga" or "blp" or "fbx")
         {
             using var save = NSSavePanel.SavePanel;
@@ -32,7 +38,7 @@ public sealed class EditorDelegate : NSApplicationDelegate
         panel.AllowsMultipleSelection = false;
         panel.CanChooseDirectories = extension is "Classic" or "Reforged";
         panel.CanChooseFiles = !panel.CanChooseDirectories;
-        panel.Title = panel.CanChooseDirectories ? $"Choose {extension} folder" : extension == "dll" ? "Run a trusted analyzer DLL" : extension == "zip" ? "Choose texture ZIP" : extension == "texture" ? "Preview BLP, DDS, PNG or TGA" : extension=="open-fbx" ? "Import binary FBX · static meshes" : "Open MDX";
+        panel.Title = panel.CanChooseDirectories ? $"Choose {extension} folder" : extension == "dll" ? "Load a trusted DLL" : extension == "zip" ? "Choose texture ZIP" : extension == "texture" ? "Preview BLP, DDS, PNG or TGA" : extension=="open-actions" ? "Import FBX rig and clips" : extension=="open-rig" ? "Import FBX skeleton and weights" : extension=="open-fbx" ? "Import binary FBX · static meshes" : "Open MDX";
         return panel.RunModal() == 1 ? panel.Url?.Path : null;
     }
 
@@ -42,7 +48,7 @@ public sealed class EditorDelegate : NSApplicationDelegate
         var path = Environment.GetCommandLineArgs().Skip(1).FirstOrDefault(p => p.EndsWith(".mdx", StringComparison.OrdinalIgnoreCase));
         bool smoke = Environment.GetEnvironmentVariable("MDLVIS_SMOKE") == "1";
         if (smoke) path = Environment.GetEnvironmentVariable("MDLVIS_DEMO");
-        _app = new App(_platform) { StartupTheme = InspectorForm.EditorTheme, MainForm = new InspectorForm(path, Pick) };
+        _app = new App(_platform) { Icon = InspectorForm.EditorIcon, StartupTheme = InspectorForm.EditorTheme, MainForm = new InspectorForm(path, Pick) };
         var inspector = _app.MainForm;
         _window = new NSWindow(new CGRect(100, 100, 1140, 760),
             NSWindowStyle.Titled | NSWindowStyle.Closable | NSWindowStyle.Resizable | NSWindowStyle.Miniaturizable,

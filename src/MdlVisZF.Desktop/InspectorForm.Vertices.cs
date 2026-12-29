@@ -100,6 +100,18 @@ internal sealed partial class SceneEditor
                 if (e.Key == Key.Escape) { e.Handled = true; return; }
             }
             if (_view.AddShortcut(e) || _view.TransformKey(e)) { e.Handled = true; return; }
+            if (_view.VertexMode && _view.Mode3D==WireView.Element.Edge && e.Key==Key.R && e.Modifiers==KeyModifiers.Control)
+            {
+                VertexCommand(Key.R);
+                e.Handled=true;
+                return;
+            }
+            if (_view.VertexMode && _view.Mode3D==WireView.Element.Face && e.Key==Key.I && e.Modifiers==KeyModifiers.None)
+            {
+                VertexCommand(Key.I);
+                e.Handled=true;
+                return;
+            }
             if (e.Key == Key.I && e.Modifiers == KeyModifiers.None && _insertPoseKey != null)
             {
                 _insertPoseKey();
@@ -138,7 +150,7 @@ internal sealed partial class SceneEditor
                 e.Handled = true;
                 History(e.Key == Key.Y || e.Modifiers.HasFlag(KeyModifiers.Shift));
             }
-            else if (_view.VertexMode && (e.Key is Key.Escape or Key.A or Key.F or Key.M or Key.E ||
+            else if (_view.VertexMode && ((e.Key==Key.W && _view.Mode3D==WireView.Element.Vertex && e.Modifiers==KeyModifiers.None) || e.Key is Key.Escape or Key.A or Key.F or Key.M or Key.E ||
                 (e.Key == Key.D && e.Modifiers.HasFlag(KeyModifiers.Shift)) ||
                 (ctrl && e.Key is Key.C or Key.X or Key.V)))
             {
@@ -193,7 +205,7 @@ internal sealed partial class SceneEditor
         if (_document!=null && _document.ImportedMaterials!=materials)
         {
             if (redo && _redoImages.TryGetValue(_document.ImportedMaterials,out var images) &&
-                _fixedImages.Values.Sum(t=>(long)t.Pixels.Length)+images.Sum(t=>(long)t.Image.Pixels.Length)>64*1024*1024)
+                _fixedImages.Values.Concat(images.Select(t=>t.Image)).Distinct().Sum(t=>(long)t.Pixels.Length)>64*1024*1024)
             {
                 _document.Undo();
                 _editStatus.Text="Cannot restore images · 64 MiB texture limit";
@@ -201,6 +213,7 @@ internal sealed partial class SceneEditor
             }
             RefreshMaterials(redo);
         }
+        if (id==ModelDocument.RibbonHistory) { RefreshRibbon(_document!.LastRibbon); return; }
         if (id == ModelDocument.DiagnosticsHistory) { ShowDiagnostics(); return; }
         if (id == int.MinValue) { RefreshEmitter(_document!.LastParticle); return; }
         if (id.Value < 0)
@@ -215,21 +228,22 @@ internal sealed partial class SceneEditor
             return;
         }
         _view.ClearElements();
-        if (_nodesById.Count != _meshes.Count) RebuildScene(_nodesById.Count > _meshes.Count ? -1 : id.Value);
+        if (_nodesById.Count != _meshes.Count || _document?.ImportedMaterials!=materials) RebuildScene(_nodesById.Count > _meshes.Count ? -1 : id.Value);
         else RevealMove(id);
     }
 
-    private void VertexCommand(Key key)
+    private void VertexCommand(Key key,bool individual=false)
     {
         if (key == Key.V && ForeignCopy) { PasteGeometry(); return; }
         if (_document == null || _activeMesh < 0) return;
         int id = _activeMesh;
         var selected = _view.Vertices;
+        int before=_meshes[id].Positions.Length;
         try
         {
             var transfer = key is Key.C or Key.X && _view.Mode3D != WireView.Element.Edge
                 ? Snapshot() : null;
-            if (!TopologyCommand(key, _document, id)) switch (key)
+            if (!TopologyCommand(key, _document, id,individual)) switch (key)
             {
                 case Key.A:
                     _view.SelectEverything(_meshes[id]);
@@ -254,6 +268,9 @@ internal sealed partial class SceneEditor
             _view.RefreshVertices();
             UpdateEditBar();
             if (key == Key.C) _editStatus.Text = $"Copied {selected.Count} vertices from G{id}";
+            if (key==Key.W) _editStatus.Text=before==_meshes[id].Positions.Length ?
+                "No compatible vertices · Check distance, UVs, normals and weights" :
+                $"Welded {before-_meshes[id].Positions.Length} vertices · {selected.Count} selected";
             if (key == Key.D) _editStatus.Text = "Duplicated in place · G to move";
             if (key == Key.V) _editStatus.Text = "Pasted in place · use Move to separate";
         }

@@ -26,6 +26,13 @@ internal static class ClipChecks
         SelectedKey[] group = [new(PoseChannel.Move,0),new(PoseChannel.Move,200)];
         Reject(() => doc.ShiftKeys(0,copy,group,200));
         Reject(() => doc.ShiftKeys(0,copy,group,-1));
+        Reject(() => doc.DuplicateKeys(0,copy,group,200));
+        Reject(() => doc.DuplicateKeys(0,copy,group,201));
+        doc.DuplicateKeys(0,copy,group,50);
+        if (!doc.Motion.KeyTimes(copy).SequenceEqual(new[]{0,50,200,250,400}) ||
+            doc.Motion.Pose(copy,250)[0].M43!=8) throw new Exception("Key copy failed.");
+        doc.Undo();
+        if (!doc.ExportGeometry().SequenceEqual(safe)) throw new Exception("Key copy undo failed.");
         doc.ShiftKeys(0,copy,group,50);
         if (!doc.Motion.KeyTimes(copy).SequenceEqual(new[]{50,250,400})) throw new Exception("Group shift failed.");
         doc.Undo();

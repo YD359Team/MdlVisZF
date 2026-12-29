@@ -11,7 +11,7 @@ The demo opens a synthetic crystal model.
 Click a crystal to inspect its material, try **Next LOD**, or choose **Open MDX** for a local file.
 **More → Reload demo** brings back the example. Browser files stay local and the browser host does not load DLLs.
 
-## [Download 0.1.0](https://github.com/YD359Team/MdlVisZF/releases/tag/v0.1.0)
+## [Download 0.2.0](https://github.com/YD359Team/MdlVisZF/releases/tag/v0.2.0)
 
 For development snapshots see [desktop CI](https://github.com/YD359Team/MdlVisZF/actions/workflows/ci.yml) or [Browser preview](https://github.com/YD359Team/MdlVisZF/actions/workflows/browser.yml).
 Each build includes GeometryDemo.mdx. See [Build and run](docs/platforms.md) for dependencies and limitations.
@@ -22,6 +22,8 @@ Each build includes GeometryDemo.mdx. See [Build and run](docs/platforms.md) for
 | Linux x64 | Extract the tar.gz and run `./MdlVisZF.Linux` |
 | macOS 15+ (Intel and Apple Silicon, experimental) | Unpack the ZIP and open MdlVisZF.app |
 | Browser (WebAssembly) | Serve the extracted files over HTTP and open index.html |
+
+See [0.2.0 changes](docs/releases/0.2.0.md) and [Loop Cut, Graph and animated materials](docs/interaction.md#loop-cut-graph-and-animated-materials).
 
 ## Start a model
 
@@ -75,13 +77,84 @@ It contains synthetic materials and no skeleton or image files.
 
 ### Exchange meshes with Blender
 
-Use **More → Import FBX · static meshes…** to create an editable model from a binary FBX 7.x file (64 MiB maximum).
+Use **More → Import FBX → Static meshes…** to create an editable model from a binary FBX 7.x file (64 MiB maximum).
 For Blender, use the default -Z forward / Y up axes. One Blender unit maps to one editor unit with standard metric settings.
 Apply complex transforms and triangulate concave polygons first. Import handles XYZ transforms, parent transforms, triangle fans,
 split normals and the first UV set. Split large objects before export (65,536 vertices per mesh including UV and normal seams).
 
-**More → Export FBX · static meshes…** writes binary FBX 7.4 with one object per nonempty geoset in rest pose, including all LODs.
-Keep the original MDX for materials, textures, skeletons, animation, collisions and effects. Those data are outside this FBX workflow.
+**More → Export FBX → Static meshes…** writes binary FBX 7.4 with one object per nonempty geoset in rest pose, including all LODs.
+Keep the original MDX for material layers, collision shapes and effects.
+
+### Embedded textures in FBX
+
+In **More → Export FBX**, turn on **Embed diffuse PNG** and reopen the menu to choose a mode.
+All three export modes can include the loaded base image at preview resolution, including paint edits.
+The option starts off. Check which images you can redistribute before sharing an FBX.
+UV0 is used. Layer blending, shader settings, normal maps and team-color semantics stay in the MDX.
+
+In Blender, use one material per mesh, connect an image directly to Base Color, choose **Path Mode → Copy**
+and enable **Embed Textures**. Import reads embedded PNG, TGA, BLP1 or DDS images linked to DiffuseColor or Diffuse.
+External paths are ignored. Unsupported images and multi-material meshes use the placeholder.
+The limits are 256 decoded maps and 64 MiB total decoded image data.
+To keep images after reopening the MDX, export each imported texture as BLP into the **Textures** folder
+beside your model. T1 uses `Textures\Texture-T1.blp` and so on. MDX stores references only.
+
+### FBX skeleton exchange
+
+Choose **More → Export FBX → Skeleton and weights…** to send the rest meshes, UV0, normals,
+bone hierarchy and skin weights to Blender. Classic matrix groups use equal weights.
+Reforged SKIN uses normalized influences including wide bone IDs. Helpers become bones.
+The exporter builds a neutral bind pose from MDX pivots. Custom BPOS orientations,
+animation clips, effects and materials remain in the MDX.
+For incomplete bindings use the static export or repair the affected vertices first.
+
+For the return trip, export the armature and its skinned meshes from Blender using binary FBX,
+-Z forward and Y up. Use **More → Import FBX → Skeleton and weights…**.
+This creates an editable MDX 1100 model with rest pivots, parent links, UV0 and SKIN.
+Save as a new MDX and keep the original FBX. Unmapped meshes use a placeholder. Animation, bone roll
+and custom bind orientations are excluded. You can create new clips on the imported skeleton.
+
+Use 1–256 uniquely named bones (79 UTF-8 bytes per name), one skin per mesh and
+1–4 influences per used vertex. In Blender, use **Weights → Limit Total** and
+**Normalize All** before export. The importer splits UV and normal seams, copies
+weights to each split vertex and quantizes each set to a total of 255.
+For a mix of skinned and static objects, export them separately.
+
+To reproduce the Blender deformation check from the repository root, set
+`MDLVIS_RIG_FIXTURE` to a new absolute .fbx path for one run of
+`dotnet run --project tests/Checks -c Release`. Then use
+`blender -b --factory-startup --python-exit-code 1 --python tools/check-fbx-rig.py -- /path/to/Rig.fbx`.
+The script checks the two rest pivots and compares every vertex after rotating the child bone.
+
+### FBX animation exchange
+
+To add one action to an open rig, use **More → Import FBX → Clip onto current rig…**.
+Pick an action in the FBX dropdown, check bone matches, preview it and choose **Import clip**.
+An existing clip with the same name is kept and the new name gets a numeric suffix.
+Undo removes the imported clip. This mode skips meshes, skin weights and embedded images.
+Armature-only exports without a bind pose use the default local transforms as the rest frame.
+Check the preview if your exporter uses a posed frame as its default.
+
+Use **More → Import FBX → Rig and clips…** with an armature and its skinned meshes.
+In Blender enable Bake Animation and All Actions, with sampling step 1 and Simplify 0.
+Each FBX stack becomes a separate editable MDX sequence. The importer reads one baked layer per
+stack, linear samples of XYZ local translation, rotation and scale, and converts times to milliseconds.
+It preserves movement of the root, offsets relative to the bind pose and weights on UV seams.
+Use the separate rest-pose command for a file without animation.
+
+To animate an existing character, import the FBX in A, open the destination MDX in B and choose
+a source clip. In B open **Retarget…**, review bone mappings, preview and use **Import clip**.
+Undo removes the transfer. Keep the original file for materials, custom bind frames and effects.
+
+**More → Export FBX → Rig and clips…** writes all sequences as actions with baked samples at
+30 fps plus local key times. Check the actions in Blender's Action Editor. The two directions
+exchange sampled poses. Curve handles, constraints, IK controls and independent global clocks
+are outside this workflow. Use a single compatible XYZ rig, with no pre/post rotations or shear.
+Animation-only files without mesh bindings are unsupported.
+
+To reproduce the two-action test, set `MDLVIS_ACTION_FIXTURE` to an unused absolute .fbx path
+for one run of `dotnet run --project tests/Checks -c Release`. Then run
+`blender -b --factory-startup --python-exit-code 1 --python tools/check-fbx-actions.py -- /path/to/Actions.fbx`.
 
 ### Inspect the model
 
@@ -181,6 +254,15 @@ triangle centers. Transform tools operate on the selected vertex records.
 - **F** builds one triangle from three distinct corners in vertex mode.
 - **M** merges selected rows at their bounding center. The lowest index supplies
   UV, normal and skin attributes. This can collapse seams. Undo restores them.
+- **Weld** or **W** joins selected rows within the distance beside the button.
+  Zero matches exact positions. UV sets, normals, tangents, groups and skin weights must match.
+  The nearest retained row wins, with ties resolved by the lowest index.
+- **Inset** adds a border to a flat convex polygon. Select its triangles together, choose
+  a percentage or press **I** to repeat the last amount (initially 20%). The inner faces
+  remain selected for **E**. The percentage scales toward the vertex centroid, so the
+  border width can vary. Interior vertices, holes and disconnected regions are unsupported.
+- **Individual** extrudes each triangle along its own normal. The signed distance beside
+  the button applies to all selected triangles. Zero uses 25% of each shortest edge.
 - **E** extrudes selected faces by the Properties X/Y/Z vector. With all three
   zero, the default is 25% of the shortest selected edge along the area-weighted
   normal. New cap vertices stay selected. Indexed seams act as boundaries.
@@ -301,7 +383,10 @@ The three rows beneath the time ruler show keys for the selected bone.
 Click a diamond to visit its channel and time, or drag it to retime it.
 Use the numeric Move key field for millisecond precision. Occupied destinations
 are protected. Shift-click diamonds to toggle a group across the three rows of one bone.
-Drag a selected key to move the group, or press Delete with the rows focused.
+Drag a box from empty space to select a range across rows. Shift adds to the selection.
+With the rows focused, **A** selects all editable keys on this bone in the current clip.
+Drag a selected key to move the group or hold **Ctrl** when starting the drag to copy it.
+Delete removes the selected keys.
 One Undo restores the group. No partial move is made if a destination is
 occupied or outside the clip.
 
@@ -349,6 +434,21 @@ Select an existing PRE2 under **Effects** to edit base parameters. **Play FX**
 isolates the base emitter. Play a clip to see textured PRE2 particles and animated
 parameters. Creation needs a texture slot and an empty or absent BPOS table.
 
+Choose **Style…** for birth, middle and end colors, alpha (0–255) and size.
+Middle time is a fraction of lifetime. Try **Embers**, **Frost** or **Smoke**, then adjust
+the colors with the pickers. **Original** resets the draft. **Apply style** records one
+undo step and keeps the atlas intervals and animated tracks. Speed and emission fields
+have their own **Apply FX** command.
+
+For a weapon trail, select a moving bone in **Skeleton**, then choose **More → Add ribbon to bone**.
+Open **Effects → RIBB** to change the material ID, upper and lower heights, tint, alpha,
+lifetime, gravity, emission rate and atlas grid or tile. **Apply ribbon** commits one undo step.
+Creation requires a material and no populated BPOS table. Play or scrub a clip with motion
+across the ribbon width. A stationary pivot or movement parallel to the width can produce no visible area.
+The editor approximates trails from parent transforms and the diffuse map in the software renderer.
+It preserves emitter-local tracks without evaluating them. Sampling is bounded and resets at clip start.
+Verify timing, orientation, color and blend behavior in game.
+
 Open **UV → Paint** on a textured mesh for a dedicated painting window.
 Choose a swatch, click the color chip for the spectrum or type a HEX value.
 Right-click the texture to sample RGB, or use **Eyedropper**. Alpha stays locked.
@@ -363,6 +463,12 @@ Select a geoset and open **M0 ›** in **Properties** (the number is its current
 material). Pick another existing material by ID and preview texture name.
 This changes the whole geoset at its own LOD. Other users of the old material
 keep their assignment. A material without a preview may render solid.
+
+Open **M0 › → Material layers…** for a static UV0 copy. Use **Add layer** to duplicate the current
+layer above it with Blend mode. Choose a bitmap path, team color or glow, set opacity and filter,
+and toggle wrapping or shading flags. **Apply to mesh** creates a material for the selected geoset.
+Undo restores the old binding and removes the added records. An unsupported shader or animated
+material starts a fresh draft and leaves the original intact. Move up brings a layer toward the top, Move down toward the base.
 
 Open **UV** to see UV0 over the preview image or grid. In object mode, drag
 to move the whole layout. In vertex mode, select points in the 3D view first.
@@ -386,9 +492,13 @@ PNG, true-color TGA (24/32 bit, raw or RLE), BLP1 (paletted or single-scan four-
 to 32 MiB, 4096 per side and 4 megapixels, with 64 MiB decoded per document.
 **Save texture…** exports the decoded RGBA pixels as PNG, 32-bit TGA or paletted BLP1 with eight-bit alpha and mipmaps.
 BLP1 quantizes images with more than 256 colors. Use PNG or TGA to preserve decoded colors.
-This preview uses UV0, the first valid slot-zero reference, nearest filtering and alpha
-cutout on non-opaque layers. For Classic team-color bases the next layer's ordinary bitmap takes
-priority. Team-color blending is still pending. Animated materials and full physically based shading are pending.
+Use **More → Layers** to switch team colors or compare against **Base only**.
+Both preview renderers combine static UV0 layers in file order with nearest sampling,
+layer opacity and seven blend modes. The final image uses alpha cutout. Lighting is applied
+after compositing. Blending against other meshes, team glow and animated layers remain approximate.
+Missing images, different wrap modes on nonconstant images, HD shader layouts and stacks
+above the preview budget use the original single-map path. Each view allows 16 million
+layer samples per texture bind. Changing preview team color leaves MDX and FBX data untouched.
 The demo includes synthetic BLPs in private ZFTX chunks for offline testing.
 Use [WebGL2 preview](https://yd359team.github.io/MdlVisZF/?webgl2) to try
 indexed GPU triangle rendering in the browser. The standard demo and desktop
@@ -427,6 +537,12 @@ dotnet run --project tests/Checks -c Release
 The checks use synthetic containers. Game files and the Delphi sources are excluded.
 
 [Interaction design](docs/interaction.md) · [Design notes and roadmap](docs/roadmap.md) · [MIT](LICENSE)
+
+## Desktop C# plugins
+
+Choose **More → Load plugin DLL…** and open the bundled **ChunkStats.dll**.
+Select a mesh and click **Lift** to move it or selected vertices. Try **Mesh tools → Export vertices CSV…**.
+Only enable startup for trusted code. See the [plugin guide](docs/plugins.md) and [C# sample](samples/ChunkStats/MeshTools.cs).
 
 ## Try the sample C# analyzer
 

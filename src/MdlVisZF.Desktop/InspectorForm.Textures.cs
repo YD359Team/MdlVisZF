@@ -15,6 +15,8 @@ internal sealed partial class SceneEditor
     private int TextureTarget(Entry? entry)
     {
         if (_assets == null || entry == null || entry.Kind is Kind.Joint or Kind.Clip) return -1;
+        if (entry.Kind==Kind.Ribbon && _document!=null)
+            return _assets.PreviewTextureId((uint)_document.Ribbons[entry.Id].Material);
         if (entry.Kind == Kind.Particle && _document != null)
         {
             int texture = _document.Particles[entry.Id].Texture;
@@ -136,7 +138,7 @@ internal sealed partial class SceneEditor
                     texture = PreviewTexture.Read(file);
                 }
                 if (model != _assets) return;
-                if (_images.Where(p => p.Key != id).Sum(p => (long)p.Value.Pixels.Length) +
+                if (_images.Where(p => p.Key != id).Select(p => p.Value).Distinct().Sum(t => (long)t.Pixels.Length) +
                     texture.Pixels.Length > 64 * 1024 * 1024)
                     throw new InvalidDataException("Texture preview budget exceeded (64 MiB).");
                 _strokes.RemoveAll(s=>s.Id==id);

@@ -1,4 +1,6 @@
 using System.Numerics;
+using System.Globalization;
+using ZeppelinForms.Forms.Controls.Text;
 using MdlVisZF.Core;
 using ZeppelinForms.Forms.Controls;
 using ZeppelinForms.Forms.Enums;
@@ -18,6 +20,14 @@ internal sealed partial class SceneEditor
     private readonly Button _merge = new() { Text = "Merge M" };
     private readonly Button _fill = new() { Text = "Face F" };
     private readonly Button _extrude = new() { Text = "Extrude E" };
+    private readonly Button _loopCut=new() { Text="Loop Cut", ToolTip="Ctrl+R · Cut perpendicular to one edge" };
+    private float _cutFraction=.5f;
+    private readonly Button _inset=new();
+    private float _insetFraction=.2f;
+    private readonly Button _weld=new() { Text="Weld",ToolTip="W · Merge matching rows within distance, preserving seams and weights" };
+    private readonly Button _individual=new() { Text="Individual",ToolTip="Extrude each triangle along its own normal" };
+    private readonly TextBox _weldDistance=new() { Width=76,Text="0",AccessibleName="Weld distance",ToolTip="Maximum distance · 0 matches identical positions" };
+    private readonly TextBox _faceDistance=new() { Width=76,Text="0",AccessibleName="Individual extrusion distance",ToolTip="Signed normal distance · 0 uses ¼ of each shortest edge" };
     private readonly Dictionary<Element,Button> _modes = [];
     private Func<Vector3> _readDelta = () => default;
 
@@ -46,7 +56,7 @@ internal sealed partial class SceneEditor
             }
             Popup(mirror,options);
         };
-        _topology.Children.Add(mirror);
+        // Keep the primary operations in reach on narrow inspectors.
         foreach (var mode in Enum.GetValues<Element>())
         {
             var button = new Button();
@@ -59,6 +69,40 @@ internal sealed partial class SceneEditor
             button.Click += (_,_) => VertexCommand(key);
             _topology.Children.Add(button);
         }
+        EditorIcons.Set(_inset,"M2 2H22V22H2Z M7 7H17V17H7Z M2 2L7 7 M22 2L17 7 M22 22L17 17 M2 22L7 17",
+            "Inset I","Inset polygon · I repeats the last percentage");
+        _inset.Click+=(_,_)=>{
+            List<MenuItem> items=[];
+            foreach (int percent in new[]{10,20,33,50,75})
+            {
+                var option=new MenuItem { Text=$"Inset {percent}%" };
+                option.Click+=(_,_)=>{
+                    _insetFraction=percent/100f;
+                    VertexCommand(Key.I);
+                };
+                items.Add(option);
+            }
+            Popup(_inset,items);
+        };
+        _topology.Children.Add(_inset);
+        _loopCut.Click+=(_,_)=>{
+            List<MenuItem> options=[];
+            foreach (int percent in new[]{25,50,75})
+            {
+                var option=new MenuItem { Text=$"Cut {percent}%" };
+                option.Click+=(_,_)=>{ _cutFraction=percent/100f; VertexCommand(Key.R); };
+                options.Add(option);
+            }
+            Popup(_loopCut,options);
+        };
+        _topology.Children.Add(_loopCut);
+        _weld.Click+=(_,_)=>VertexCommand(Key.W);
+        _individual.Click+=(_,_)=>VertexCommand(Key.E,true);
+        _topology.Children.Add(_weld);
+        _topology.Children.Add(_weldDistance);
+        _topology.Children.Add(_individual);
+        _topology.Children.Add(_faceDistance);
+        _topology.Children.Add(mirror);
     }
 
     private void SwitchMode(Element mode)
@@ -85,10 +129,15 @@ internal sealed partial class SceneEditor
         }
         int n = _view.Vertices.Count;
         _merge.IsVisible = _fill.IsVisible = mode == Element.Vertex;
-        _extrude.IsVisible = mode == Element.Face;
+        _inset.IsVisible = _extrude.IsVisible = mode == Element.Face;
+        _loopCut.IsVisible=mode==Element.Edge;
+        _loopCut.IsEnabled=_view.Edges.Count==1;
         _duplicate.IsVisible = mode != Element.Edge;
         _duplicate.IsEnabled = _extrude.IsEnabled = n > 0;
-        _merge.IsEnabled = n >= 2;
+        _merge.IsEnabled = _weld.IsEnabled = n >= 2;
+        _weld.IsVisible=_weldDistance.IsVisible=mode==Element.Vertex;
+        _individual.IsVisible=_faceDistance.IsVisible=mode==Element.Face;
+        _inset.IsEnabled=_individual.IsEnabled=_view.Faces.Count>0;
         _fill.IsEnabled = n >= 3;
         if (mode == Element.Edge)
         {
@@ -99,7 +148,7 @@ internal sealed partial class SceneEditor
         if (mode == Element.Face)
         {
             _selectedCount.Text = $"G{_activeMesh} · {_view.Faces.Count} faces";
-            _editStatus.Text = "E extrudes along X/Y/Z · zero uses the region normal";
+            _editStatus.Text = "I insets · E extrudes along X/Y/Z or normal";
         }
         if (_activeMesh < 0) _selectedCount.Text = "Pick a mesh";
     }
@@ -111,11 +160,17 @@ internal sealed partial class SceneEditor
         RevealMove(_activeMesh);
     }
 
-    private bool TopologyCommand(Key key, ModelDocument doc, int id)
+    private bool TopologyCommand(Key key, ModelDocument doc, int id,bool individual)
     {
         var mode = _view.Mode3D;
         var vertices = _view.Vertices;
         var faces = _view.Faces;
+        static float Distance(TextBox field)
+        {
+            if (float.TryParse(field.Text?.Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture,out float value) &&
+                float.IsFinite(value)) return value;
+            throw new InvalidOperationException("Enter a finite distance.");
+        }
         switch (key)
         {
             case Key.D when mode != Element.Edge:
@@ -123,6 +178,25 @@ internal sealed partial class SceneEditor
                 break;
             case Key.D:
                 throw new InvalidOperationException("Choose vertices or faces to duplicate.");
+            case Key.R when mode==Element.Edge:
+                if (_view.Edges.Count!=1) throw new InvalidOperationException("Select a single edge.");
+                SelectResult(doc.LoopCut(id,_view.Edges.Single(),_cutFraction));
+                break;
+            case Key.I when mode==Element.Face:
+                var caps=doc.InsetFaces(id,faces,_insetFraction);
+                _view.SelectMode(Element.Face);
+                faces.UnionWith(caps);
+                foreach (int face in caps)
+                    for (int j=0;j<3;j++) vertices.Add(doc.Meshes[id].Indices.Span[3*face+j]);
+                RevealMove(id);
+                break;
+            case Key.W when mode==Element.Vertex:
+                var rows=doc.WeldVertices(id,vertices,Distance(_weldDistance));
+                if (rows.Length!=vertices.Count) SelectResult(rows);
+                break;
+            case Key.E when mode==Element.Face && individual:
+                SelectResult(doc.ExtrudeIndividual(id,faces,Distance(_faceDistance)));
+                break;
             case Key.M when mode == Element.Vertex:
                 SelectResult([doc.MergeVertices(id,vertices)]);
                 break;

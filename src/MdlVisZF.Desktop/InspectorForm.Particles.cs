@@ -55,6 +55,21 @@ internal sealed partial class SceneEditor
         var apply = new Button { Text = "Apply FX" };
         var play = new Button { Text = "Play FX" };
         bool running = false;
+        var style=new Button { Text="Style…",ToolTip="Lifetime colors, alpha, size and blending" };
+        style.Click+=async (_,_)=>{
+            var ramp=await EditRamp(fx.Ramp);
+            if (ramp==null || _document!=doc || doc.Particles[index]!=fx) return;
+            try
+            {
+                doc.EditParticle(index,fx with { Ramp=ramp });
+                fx=doc.Particles[index];
+                _view.PreviewParticle(index,running);
+                UpdateEditBar();
+                _editStatus.Text="Particle style updated";
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException)
+            { _editStatus.Text=ex.Message; }
+        };
         play.Click += (_,_) =>
         {
             running = !running;
@@ -62,7 +77,7 @@ internal sealed partial class SceneEditor
             _view.PreviewParticle(index,running);
         };
         _properties.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4,
-            Children = { apply, play } });
+            Children = { apply, play, style } });
         _properties.Children.Add(new Label { Text = fx.Animated ? "Play clip for animated fields" :
             $"Emitter · parent {fx.Parent}" });
         TextBox Field(string title,float v)

@@ -10,6 +10,8 @@ internal sealed partial class WireView
 {
     public enum Shading { Textured, Solid, Wire }
     public Shading Mode { get; private set; }
+    private ModelAssets? _animatedLayers;
+    private Vector2[] _animatedUv=[];
     private readonly Dictionary<uint, Maps> _materials = [];
     private readonly HashSet<Geoset> _drawn = new(ReferenceEqualityComparer.Instance);
     // Retain one working set per viewport, including while a pose invalidates the image.
@@ -29,22 +31,29 @@ internal sealed partial class WireView
         InvalidateVisual();
     }
 
+    internal uint? TeamRgb { get; set; } = 0xff0303;
+
     public void Bind(ModelAssets? assets, Dictionary<int, PreviewTexture> textures)
     {
         _frameDirty = true;
         _materials.Clear();
+        _animatedLayers=assets?.HasAnimatedLayers==true ? assets : null;
         BindParticles(assets,textures);
         _drawn.Clear();
         if (assets != null)
         {
             var entries = assets.Textures;
+            // At least two samples per output pixel, at most 32 MiB of composites per view.
+            int samples=16*1024*1024;
             for (uint material = 0; material < assets.MaterialCount; material++)
             {
                 int id = assets.PreviewTextureId(material);
-                if (textures.TryGetValue(id, out var image))
+                var composite=TeamRgb is uint team ? assets.Composite(material,textures,team,ref samples) : null;
+                var image=composite ?? textures.GetValueOrDefault(id);
+                if (image!=null)
                 {
                     PreviewTexture? Map(int slot) => textures.GetValueOrDefault(assets.MapId(material,slot));
-                    _materials.Add(material,new(image,entries[id].Flags,assets.IsOpaque(material),Map(1),Map(2),Map(3)));
+                    _materials.Add(material,new(image,entries[id].Flags,composite==null && assets.IsOpaque(material),Map(1),Map(2),Map(3)));
                 }
             }
         }
@@ -84,7 +93,7 @@ internal sealed partial class WireView
             int budget = 16_000_000;
             bool gpu = false;
 #if ZF_WEBGL
-            if (_paint == null && !HasParticles) gpu = DrawGpu(rotation,rect,scale,cx,cy,w,h,selection);
+            if ((_animatedLayers==null || _position<0) && _paint == null && !HasParticles && !HasRibbons) gpu = DrawGpu(rotation,rect,scale,cx,cy,w,h,selection);
 #endif
             if (!gpu) foreach (var (mesh, points, _, indices) in _meshes)
             {
@@ -99,6 +108,18 @@ internal sealed partial class WireView
                         (cy - scale * p.Z) * h / rect.Height, p.Y);
                 }
                 var uv = mesh.UV.Span;
+                float opacity=1;
+                if (texture!=null && _animatedLayers!=null && _position>=0 && Motion!=null && _sequence<Motion.Clips.Count)
+                {
+                    var layerFrame=_animatedLayers.SampleMaterial(mesh.MaterialId,Motion.Clips[_sequence],_position);
+                    opacity=layerFrame.Alpha;
+                    if (!layerFrame.UV.IsIdentity)
+                    {
+                        if (_animatedUv.Length<uv.Length) _animatedUv=new Vector2[uv.Length];
+                        for (int j=0;j<uv.Length;j++) _animatedUv[j]=Vector2.Transform(uv[j],layerFrame.UV);
+                        uv=_animatedUv.AsSpan(0,uv.Length);
+                    }
+                }
                 var faces = indices.Span;
                 for (int i = 0; i < faces.Length; i += 3)
                 {
@@ -119,7 +140,7 @@ internal sealed partial class WireView
                     }
                     Raster(lens,projected[a], projected[b], projected[c],
                         uv.IsEmpty ? default : uv[a], uv.IsEmpty ? default : uv[b], uv.IsEmpty ? default : uv[c],
-                        texture, material.Flags, shade, w, h, pixels, depth, ref budget, material.Opaque, selection, ReferenceEquals(mesh, _selection),material,lighting,StudioEnabled);
+                        texture, material.Flags, shade, w, h, pixels, depth, ref budget, material.Opaque, selection, ReferenceEquals(mesh, _selection),material,lighting,StudioEnabled,opacity:opacity);
                     if (budget < 0) break;
                 }
                 if (budget < 0)
@@ -133,6 +154,7 @@ internal sealed partial class WireView
             if (selection != null && budget >= 0) Outline(pixels,selection,w,h);
             if (StudioEnabled && budget >= 0 && _grid != GridPlane.Off && _camera.Pitch < -.04f)
                 ContactShadow(rotation,scale,cx,cy,rect,w,h);
+            if (budget>=0) PaintRibbons(rotation,scale,cx,cy,rect,w,h);
             if (budget>=0) PaintParticles(rotation,scale,cx,cy,rect,w,h);
             _bitmap.UpdatePixels(pixels);
             _frame = frame;
@@ -168,8 +190,9 @@ internal sealed partial class WireView
 
     private static void Raster(ViewProjection lens, Vector3 a, Vector3 b, Vector3 c, Vector2 ta, Vector2 tb, Vector2 tc,
         PreviewTexture? texture, uint flags, byte shade, int w, int h, byte[] pixels, float[] depth, ref int budget, bool opaque = false,
-        bool[]? selection = null, bool selected = false, Maps maps = default, Lighting lighting = default, bool studio = false)
+        bool[]? selection = null, bool selected = false, Maps maps = default, Lighting lighting = default, bool studio = false,Vector4? ribbon=null,float opacity=1)
     {
+        if (opacity<=0) return;
         Vector3 ab = b - a, ac = c - a;
         float det = ab.X * ac.Y - ab.Y * ac.X;
         if (!float.IsFinite(det) || MathF.Abs(det) < 1e-6f) return;
@@ -196,6 +219,26 @@ internal sealed partial class WireView
                 int p = y * w + x;
                 float z = a.Z + u * ab.Z + v * ac.Z;
                 if (z >= depth[p]) continue;
+                if (ribbon is Vector4 tint)
+                {
+                    if (texture!=null)
+                    {
+                        var st=ta*(1-u-v)+tb*u+tc*v;
+                        if (lens.Strength!=0) st/=lens.ReciprocalW(z);
+                        if (!float.IsFinite(st.LengthSquared())) continue;
+                        int t=4*(Texel(st.Y,texture.Height,false)*texture.Width+Texel(st.X,texture.Width,false));
+                        tint*=new Vector4(source[t],source[t+1],source[t+2],source[t+3])/255f;
+                    }
+                    if (tint.W<=0) continue;
+                    int j=p*4;
+                    float under=pixels[j+3]/255f*(1-tint.W);
+                    float alpha=tint.W+under;
+                    for (int channel=0;channel<3;channel++)
+                        pixels[j+channel]=(byte)Math.Clamp((255*tint[channel]*tint.W+pixels[j+channel]*under)/alpha+.5f,0,255);
+                    pixels[j+3]=(byte)Math.Clamp(alpha*255+.5f,0,255);
+                    depth[p]=z;
+                    continue;
+                }
                 if (texture == null)
                 {
                     if (selection != null) selection[p] = selected;
@@ -217,7 +260,8 @@ internal sealed partial class WireView
                 if (selection != null) selection[p] = selected;
                 if (studio) lighting.Shade(maps,uv,source.Slice(index,3),pixels.AsSpan(p*4));
                 else source.Slice(index,3).CopyTo(pixels.AsSpan(p*4));
-                pixels[p * 4 + 3] = 255;
+                if (opacity<1) for (int k=p*4;k<p*4+3;k++) pixels[k]=(byte)(pixels[k]*opacity+.5f);
+                pixels[p * 4 + 3] = (byte)(255*opacity+.5f);
             }
     }
 }

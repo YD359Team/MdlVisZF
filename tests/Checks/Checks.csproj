@@ -3,7 +3,7 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Fixtures/BlenderCube.base64" />
+    <EmbeddedResource Include="Fixtures/*.base64" />
     <ProjectReference Include="../../src/MdlVisZF.GameFiles/MdlVisZF.GameFiles.csproj" />
     <ProjectReference Include="../../src/MdlVisZF.Core/MdlVisZF.Core.csproj" />
   </ItemGroup>

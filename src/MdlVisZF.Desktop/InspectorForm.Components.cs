@@ -26,7 +26,7 @@ internal sealed partial class SceneEditor
             for (int i=0;i<copy.TextureIds.Count;i++)
                 if (_owner.ClipboardImages.TryGetValue(copy.TextureIds[i],out var image))
                     images.Add(new(first+i,image,false));
-            if (_images.Values.Sum(t=>(long)t.Pixels.Length)+images.Sum(t=>(long)t.Image.Pixels.Length)>64*1024*1024)
+            if (_images.Values.Concat(images.Select(t=>t.Image)).Distinct().Sum(t=>(long)t.Pixels.Length)>64*1024*1024)
                 throw new InvalidOperationException("Texture preview budget exceeded (64 MiB).");
             int id=_document.PasteComponent(copy,bone);
             _redoImages.Clear();

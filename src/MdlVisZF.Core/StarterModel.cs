@@ -9,7 +9,9 @@ public static class StarterModel
     public static byte[] Cube() => Build(true);
     public static byte[] Empty() => Build(false);
 
-    private static byte[] Build(bool sample)
+    internal static byte[] Rig(List<RigNode> joints,FbxReader.Animation? animation) => Build(false,joints,animation);
+
+    private static byte[] Build(bool sample,List<RigNode>? joints=null,FbxReader.Animation? animation=null)
     {
         using var buffer = new MemoryStream();
         using var w = new BinaryWriter(buffer, Encoding.ASCII, true);
@@ -27,8 +29,8 @@ public static class StarterModel
         }
         void Name(string value)
         {
-            w.Write(Encoding.ASCII.GetBytes(value));
-            w.Write(new byte[80 - value.Length]);
+            w.Write(Encoding.UTF8.GetBytes(value));
+            w.Write(new byte[80 - Encoding.UTF8.GetByteCount(value)]);
         }
         void Point(Vector3 v) { w.Write(v.X); w.Write(v.Y); w.Write(v.Z); }
         void Bounds()
@@ -38,8 +40,15 @@ public static class StarterModel
             Point(new(24, 24, 24));
         }
         w.Write("MDLX"u8);
-        Header("VERS", 4); w.Write(800);
+        Header("VERS", 4); w.Write(joints==null ? 800 : 1100);
         Block("MODL", () => { Name(sample ? "Cube" : "Untitled"); w.Write(new byte[260]); Bounds(); w.Write(150); });
+        if (animation!=null) Block("SEQS",()=>{
+            foreach (var clip in animation.Clips)
+            {
+                Name(clip.Name); w.Write(clip.Start); w.Write(clip.End);
+                w.Write(0f); w.Write(clip.Loop ? 0 : 1); w.Write(0f); w.Write(0); Bounds();
+            }
+        });
         if (sample) Block("SEQS", () =>
         {
             foreach (var (name, start) in new[] { ("Stand", 0), ("Stand Spin", 2000) })
@@ -50,7 +59,11 @@ public static class StarterModel
         Block("MTLS", () => Block(null, () =>
         {
             w.Write(0); w.Write(0); Header("LAYS", 1);
-            w.Write(28); w.Write(0); w.Write(0); w.Write(0); w.Write(-1); w.Write(0); w.Write(1f);
+            w.Write(joints==null ? 28 : 68); w.Write(0); w.Write(0); w.Write(joints==null ? 0 : -1); w.Write(-1); w.Write(0); w.Write(1f);
+            if (joints!=null)
+            {
+                w.Write(1f); w.Write(new byte[20]); w.Write(0); w.Write(1); w.Write(0); w.Write(0);
+            }
         }));
         Header("TEXS", 268); w.Write(1); w.Write(new byte[264]);
         if (!sample) Header("GEOS", 0);
@@ -80,12 +93,13 @@ public static class StarterModel
         }));
         Block("BONE", () =>
         {
-            for (int id = 0; id < (sample ? 2 : 1); id++)
+            for (int id = 0; id < (joints?.Count ?? (sample ? 2 : 1)); id++)
             {
                 Block(null, () =>
                 {
-                    Name(id == 0 ? "Root" : "Cube");
-                    w.Write(id); w.Write(id - 1); w.Write(256);
+                    Name(joints?[id].Name ?? (id == 0 ? "Root" : "Cube"));
+                    w.Write(id); w.Write(joints?[id].Parent ?? (id - 1)); w.Write(256);
+                    animation?.Write(w,id);
                     if (!sample) return;
                     if (id == 0)
                     {
@@ -105,12 +119,16 @@ public static class StarterModel
                         }
                     }
                 });
-                w.Write(id == 0 ? -1 : 0); w.Write(-1);
+                w.Write(!sample || id == 0 ? -1 : 0); w.Write(-1);
             }
         });
-        Header("PIVT", sample ? 24 : 12);
-        if (sample) Point(new(0,0,-16));
-        Point(default);
+        Header("PIVT", joints!=null ? joints.Count*12 : sample ? 24 : 12);
+        if (joints!=null) foreach (var joint in joints) Point(joint.Pivot);
+        else
+        {
+            if (sample) Point(new(0,0,-16));
+            Point(default);
+        }
         return buffer.ToArray();
     }
 }

@@ -28,7 +28,11 @@ internal sealed partial class SceneEditor
             var document = _document;
             int id = _activeMesh;
             var textures = _assets.Textures;
-            List<MenuItem> items = [];
+            var edit=new MenuItem { Text="Material layers…" };
+            edit.Click+=async (_,_)=>{
+                if (document==_document && id==_activeMesh) await EditLayers(id);
+            };
+            List<MenuItem> items = [edit];
             for (uint i = 0; i < _assets.MaterialCount; i++)
             {
                 uint material = i;
@@ -90,10 +94,9 @@ internal sealed partial class SceneEditor
     {
         var mesh = (uint)_activeMesh < _meshes.Count ? _meshes[_activeMesh] : null;
         _material.IsVisible = mesh != null;
-        _material.IsEnabled = _document != null && mesh != null && _assets is { MaterialCount: > 0 } assets &&
-            (assets.MaterialCount > 1 || mesh.MaterialId != 0);
+        _material.IsEnabled = _document != null && mesh != null && _assets is { Warning: null };
         _material.Text = $"M{mesh?.MaterialId} ›";
-        _material.ToolTip = "Assign an existing material to this geoset";
+        _material.ToolTip = "Edit layers or assign a material to this geoset";
         _openUV.IsVisible = mesh != null && !mesh.UV.IsEmpty;
         var selection = _view.VertexMode ? _view.Vertices : null;
         _canEditUV = _document != null && _openUV.IsVisible && selection?.Count != 0;

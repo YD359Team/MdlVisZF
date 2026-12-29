@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
+  <key>CFBundleIconFile</key><string>MdlVisZF.icns</string>
   <key>CFBundleName</key><string>MdlVisZF</string>
   <key>CFBundleIdentifier</key><string>dev.yd359team.mdlviszf</string>
   <key>NSHighResolutionCapable</key><true/>

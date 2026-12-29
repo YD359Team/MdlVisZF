@@ -7,13 +7,16 @@ public sealed partial class ModelDocument
     public void ShiftKeys(int bone, int clip, IEnumerable<SelectedKey> selection, int deltaMs) =>
         ChangeKeys(bone,Motion.ChangeSelection(bone,clip,selection,deltaMs));
 
+    public void DuplicateKeys(int bone,int clip,IEnumerable<SelectedKey> selection,int deltaMs) =>
+        ChangeKeys(bone,Motion.ChangeSelection(bone,clip,selection,deltaMs,true));
+
     public void DeleteKeys(int bone, int clip, IEnumerable<SelectedKey> selection) =>
         ChangeKeys(bone,Motion.ChangeSelection(bone,clip,selection,null));
 }
 
 public sealed partial class MdxMotion
 {
-    internal byte[] ChangeSelection(int bone, int clip, IEnumerable<SelectedKey> selection, int? delta)
+    internal byte[] ChangeSelection(int bone, int clip, IEnumerable<SelectedKey> selection, int? delta,bool duplicate=false)
     {
         int start = KeyTime(clip,0);
         if (Clips.Where((_,i) => i != clip).Any(c => c.Start <= Clips[clip].End && c.End >= Clips[clip].Start))
@@ -32,6 +35,7 @@ public sealed partial class MdxMotion
             {
                 if (!times.Contains(key.Time)) { keys.Add(key); continue; }
                 found++;
+                if (duplicate) keys.Add(key);
                 if (delta.HasValue)
                     keys.Add(key with { Time = KeyTime(clip,key.Time-(long)start+delta.Value) });
             }

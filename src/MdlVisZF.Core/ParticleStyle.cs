@@ -58,8 +58,11 @@ public sealed class ParticleStyle
         return style;
     }
 
-    public (Vector4 Tint,float Size,int Tile) Frame(float age)
+    public ParticleRamp Ramp => new(Filter,_middle,_tints[0],_tints[1],_tints[2],_sizes);
+    public (Vector4 Tint,float Size,int Tile) Frame(float age) => Frame(age,Ramp);
+    public (Vector4 Tint,float Size,int Tile) Frame(float age,ParticleRamp ramp)
     {
+        float _middle=ramp.Middle;
         int i = age<_middle ? 0 : 1;
         float t = i==0 ? age/_middle : _middle==1 ? 1 : (age-_middle)/(1-_middle);
         var (first,last,repeat) = _tiles[i];
@@ -68,7 +71,8 @@ public sealed class ParticleStyle
         last = Math.Clamp(last,first,max);
         float phase = t*Math.Clamp(repeat,1,1024);
         int tile = t>=1 ? last : first+(int)((phase-MathF.Floor(phase))*(last-first+1));
-        return (Vector4.Lerp(_tints[i],_tints[i+1],t),float.Lerp(_sizes[i],_sizes[i+1],t),Math.Min(tile,last));
+        var tint=i==0 ? Vector4.Lerp(ramp.Birth,ramp.Peak,t) : Vector4.Lerp(ramp.Peak,ramp.End,t);
+        return (tint,float.Lerp(ramp.Sizes[i],ramp.Sizes[i+1],t),Math.Min(tile,last));
     }
 }
 

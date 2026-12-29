@@ -6,7 +6,10 @@ namespace MdlVisZF.Core;
 
 public sealed record ParticleSource(string Name,int Id,int Parent,Vector3 Pivot,int Texture,
     float Speed,float Variation,float Latitude,float Gravity,float Life,float Rate,float Length,float Width,
-    bool Animated);
+    bool Animated)
+{
+    public ParticleRamp Ramp { get; init; } = ParticleStyle.Sparks.Ramp;
+}
 
 public sealed partial class ModelDocument
 {
@@ -20,7 +23,7 @@ public sealed partial class ModelDocument
     public string? ParticleWarning { get; private set; }
     public int LastParticle { get; private set; }
     private int AddedParticles => _particles.Count-_originalParticles.Count;
-    private int NextNodeId => Math.Max(_particles.Select(n=>n.Id+1).Concat(_volumes.Select(v=>v.Id+1)).DefaultIfEmpty().Max(),
+    private int NextNodeId => Math.Max(_particles.Select(n=>n.Id+1).Concat(_ribbons.Select(n=>n.Id+1)).Concat(_volumes.Select(v=>v.Id+1)).DefaultIfEmpty().Max(),
         Motion.Nodes.Select(n=>n.Id+1).DefaultIfEmpty().Max());
 
     private void ReadParticles()
@@ -69,8 +72,9 @@ public sealed partial class ModelDocument
                         r.ReadSingle(),r.ReadSingle(),r.ReadSingle(),r.ReadSingle(),r.ReadSingle(),r.ReadSingle(),
                         r.ReadSingle(),r.ReadSingle(),data+171<limit || data>node+96);
                     locations?.Add((chunk,(int)(data-c.DataOffset)));
-                    items.Add(item);
-                    styles?.Add(ParticleStyle.Read(r,limit,ref budget));
+                    var style=ParticleStyle.Read(r,styles==null ? data+171 : limit,ref budget);
+                    items.Add(item with { Ramp=style.Ramp });
+                    styles?.Add(style);
                     input.Position = limit;
                 }
                 chunk++;
@@ -123,7 +127,8 @@ public sealed partial class ModelDocument
     public void EditParticle(int index,ParticleSource value)
     {
         var old = _particles[index];
-        var changed = old with { Speed=value.Speed,Variation=value.Variation,Latitude=value.Latitude,
+        if (value.Ramp!=old.Ramp) value.Ramp.Validate();
+        var changed = old with { Ramp=value.Ramp,Speed=value.Speed,Variation=value.Variation,Latitude=value.Latitude,
             Gravity=value.Gravity,Life=value.Life,Rate=value.Rate,Length=value.Length,Width=value.Width,Texture=value.Texture };
         if (changed!=value || !Finite(new(value.Speed,value.Variation,value.Latitude)) ||
             !Finite(new(value.Gravity,value.Life,value.Rate)) || !float.IsFinite(value.Length) || !float.IsFinite(value.Width) ||
@@ -152,6 +157,14 @@ public sealed partial class ModelDocument
             output.Position = 0;
             Values(_particles[i]);
             output.GetBuffer().AsSpan(0,32).CopyTo(data.AsSpan(p));
+            if (_particles[i].Ramp!=_originalParticles[i].Ramp)
+            {
+                var ramp=_particles[i].Ramp;
+                BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(p+32),ramp.Filter);
+                output.Position=0;
+                ramp.Write(writer);
+                output.GetBuffer().AsSpan(0,55).CopyTo(data.AsSpan(p+52));
+            }
             BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(p+155),_particles[i].Texture);
         }
         if (AddedParticles==0) return data;
@@ -176,11 +189,9 @@ public sealed partial class ModelDocument
             writer.Write(name); writer.Write(new byte[80-name.Length]);
             writer.Write(e.Id); writer.Write(e.Parent); writer.Write(0x1000);
             Values(e);
-            writer.Write(1); writer.Write(1); writer.Write(1); writer.Write(0);
-            writer.Write(0f); writer.Write(.4f);
-            foreach (float f in new float[] { .6f,1,1,.1f,.6f,1,0,.1f,1 }) writer.Write(f);
-            writer.Write(new byte[]{255,195,0});
-            writer.Write(3f); writer.Write(2f); writer.Write(.2f);
+            writer.Write(e.Ramp.Filter); writer.Write(1); writer.Write(1); writer.Write(0);
+            writer.Write(0f);
+            e.Ramp.Write(writer);
             for (int i=0;i<4;i++) { writer.Write(0); writer.Write(0); writer.Write(1); }
             writer.Write(e.Texture); writer.Write(0); writer.Write(0); writer.Write(0);
         }

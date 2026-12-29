@@ -8,12 +8,13 @@
     <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
     <ApplicationId>dev.yd359team.mdlviszf</ApplicationId>
     <ApplicationTitle>MdlVisZF</ApplicationTitle>
-    <ApplicationVersion>1</ApplicationVersion>
-    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>2</ApplicationVersion>
+    <ApplicationDisplayVersion>0.2.0</ApplicationDisplayVersion>
     <PublishTrimmed>true</PublishTrimmed>
     <TrimMode>copy</TrimMode>
   </PropertyGroup>
   <ItemGroup>
+    <BundleResource Include="../../assets/MdlVisZF.icns" LogicalName="MdlVisZF.icns" />
     <ProjectReference Include="../MdlVisZF.GameFiles/MdlVisZF.GameFiles.csproj" />
     <ProjectReference Include="../../.zf/src/ZeppelinForms.Apple/ZeppelinForms.Apple.csproj" />
   </ItemGroup>

@@ -51,6 +51,7 @@ Reject(data);
 Console.WriteLine("MDX index checks passed.");
 
 MotionChecks.Run();
+AnimatedLayerChecks.Run();
 GeometryChecks.Run(args.ElementAtOrDefault(1));
 
 if (args.Length >= 1)
@@ -70,6 +71,7 @@ if (args.Length >= 1)
     }
     catch (InvalidDataException) { }
     Console.WriteLine("Analyzer DLL checks passed.");
+    PluginChecks.Run(args[0]).GetAwaiter().GetResult();
 }
 
 var camera = new OrbitCamera();

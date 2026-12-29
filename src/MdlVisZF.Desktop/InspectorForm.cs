@@ -213,22 +213,27 @@ internal sealed partial class SceneEditor
         fx.Click += (_,_) => AddEmitter();
         var diagnostics = new MenuItem { Text = "Model diagnostics" };
         diagnostics.Click += (_,_) => ShowDiagnostics();
-        var importFbx=new MenuItem { Text="Import FBX · static meshes…" };
-        importFbx.Click += async (_,_) => await ImportFbxAsync(nativePicker);
-        var exportFbx=new MenuItem { Text="Export FBX · static meshes…" };
-        exportFbx.Click += async (_,_) =>
-        {
-            if (_document is not { } doc) return;
-            try
-            {
-                if (await SaveCopy(_owner,"Geometry","fbx",doc.ExportFbx,nativePicker,download))
-                    _editStatus.Text="FBX · rest meshes and UV only";
-            }
-            catch (Exception ex) { await MessageBox.ShowAsync(_owner,ex.Message); }
-        };
+        var (importFbx,exportFbx)=FbxMenus(nativePicker,download);
         var component=new MenuItem { Text="Paste mesh with material" };
         component.Click += async (_,_) => await PasteWithMaterial();
-        List<MenuItem> options = [example, zip, studio, fx, diagnostics, importFbx, exportFbx, component, MenuItem.Separator, plus, minus];
+        var layers=new MenuItem { Text="Layers · Red" };
+        void Preview(string name,uint? rgb)
+        {
+            var option=new MenuItem { Text=name };
+            option.Click+=(_,_)=>{
+                layers.Text="Layers · "+name;
+                _view.TeamRgb=rgb;
+                _view.Bind(_assets,_images);
+            };
+            layers.Items.Add(option);
+        }
+        Preview("Red",0xff0303); Preview("Blue",0x0042ff); Preview("Teal",0x1ce6b9);
+        Preview("Purple",0x540081); Preview("Yellow",0xfffc01); Preview("Orange",0xfe8a0e);
+        Preview("Green",0x20c000); Preview("Pink",0xe55bb0); Preview("Gray",0x959697);
+        Preview("Base only",null);
+        var ribbon=new MenuItem { Text="Add ribbon to bone" };
+        ribbon.Click+=(_,_)=>AddRibbon();
+        List<MenuItem> options = [example, zip, studio, fx, diagnostics, importFbx, exportFbx, ribbon, component, layers, MenuItem.Separator, plus, minus];
         if (!OperatingSystem.IsBrowser()) options.Add(analyze);
         else if (initialPath != null)
         {
@@ -245,6 +250,7 @@ internal sealed partial class SceneEditor
         };
         EditorIcons.Set(more, EditorIcons.More, "More ›", "More commands");
         actions.Children.Add(more);
+        if (!OperatingSystem.IsBrowser()) AddPluginTools(options,nativePicker);
         _retarget.Click += (_,_) => _owner.BeginRetarget(this);
         var details = new StackPanel
         {
@@ -297,6 +303,8 @@ internal sealed partial class SceneEditor
             node.ExpandAncestors();
             _tree.SelectedNode = node;
         };
+        _logo = new PictureBox { Docking = Dock.Left, Size = new Size(28,28), AccessibleName = "MdlVisZF logo" };
+        _logo.SetImage(InspectorForm.EditorIcon.ToImage(64,64));
         var brand = _brand = new Label
         {
             Text = "MdlVisZF", TextColor = new(103, 226, 206), Docking = Dock.Left,
@@ -310,7 +318,7 @@ internal sealed partial class SceneEditor
         var header = _header = new DockPanel
         {
             Docking = Dock.Top, Padding = new(8, 6), Background = new(13,19,29),
-            Children = { brand, _splitButton, create, open, actions, _summary }
+            Children = { _logo, brand, _splitButton, create, open, actions, _summary }
         };
         var footer = new DockPanel
         {

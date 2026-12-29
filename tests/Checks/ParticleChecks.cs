@@ -58,5 +58,19 @@ internal static class ParticleChecks
         doc.EditParticle(0,doc.Particles[0] with { Speed=15 });
         if (!doc.ExportGeometry().AsSpan(exported.Length).SequenceEqual(buffer.ToArray().AsSpan(exported.Length)))
             throw new Exception("Lost emitter animation");
+        var baseline=doc.ExportGeometry();
+        var ramp=new ParticleRamp(3,.25f,new(0,1,0,1),new(1,0,0,128/255f),new(0,0,1,0),new(2,5,1));
+        doc.EditParticle(0,doc.Particles[0] with { Ramp=ramp });
+        var changed=doc.ExportGeometry();
+        using var stream=new MemoryStream(changed);
+        var updated=ModelAssets.Read(stream,MdxIndex.Read(stream));
+        var frame=updated.Style(0).Frame(.25f);
+        if (updated.Emitters.Single().Ramp!=ramp || frame.Size!=5 || frame.Tint!=ramp.Peak ||
+            !changed.AsSpan(start+207).SequenceEqual(baseline.AsSpan(start+207)))
+            throw new Exception("Particle style, atlas or animation damaged");
+        doc.Undo();
+        if (!doc.ExportGeometry().SequenceEqual(baseline)) throw new Exception("Particle style undo");
+        doc.Redo();
+        if (!doc.ExportGeometry().SequenceEqual(changed)) throw new Exception("Particle style redo");
     }
 }

@@ -23,6 +23,13 @@ internal sealed partial class InspectorForm
         _workspace.IsEnabled = CloseRetarget == null;
     }
 
+    internal void BeginFbxRetarget(SceneEditor target,MdxMotion clips)
+    {
+        CloseRetarget?.Invoke();
+        target.MapClip(clips,0,null);
+        _workspace.IsEnabled=CloseRetarget==null;
+    }
+
     internal void EndRetarget()
     {
         CloseRetarget = null;
@@ -41,24 +48,32 @@ internal sealed partial class SceneEditor
 
     internal void MapFrom(SceneEditor source)
     {
-        if (_document is not { } target || _view.Motion == null || source._document is not { } origin ||
+        if (_document == null || _view.Motion == null || source._document is not { } origin ||
             source._view.Motion == null || origin.Motion.Clips.Count == 0)
         {
             _editStatus.Text = "Open two editable rigs and select a clip in the other scene.";
             return;
         }
-        var map = new RetargetMap(origin.Motion,target.Motion);
+        MapClip(origin.Motion,source._view.ClipIndex,source);
+    }
+
+    internal void MapClip(MdxMotion origin,int index,SceneEditor? source)
+    {
+        if (_document is not { } target || (uint)index>=origin.Clips.Count) return;
+        var map = new RetargetMap(origin,target.Motion);
         var bones = map.Source.Nodes.Where(n => !n.Helper).ToArray();
         var choices = map.Target.Nodes.Where(n => !n.Helper).OrderBy(n => n.Name,StringComparer.OrdinalIgnoreCase).ToArray();
-        int index = source._view.ClipIndex;
-        var clip = map.Source.Clips[index];
-        string basis = Clean(clip.Name);
-        if (string.IsNullOrWhiteSpace(basis) || System.Text.Encoding.UTF8.GetByteCount(basis) > 70) basis = "Animation";
-        string name = basis;
         var names = map.Target.Clips.Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        for (int i = 2; names.Contains(name); i++) name = $"{basis} {i}";
-
-        source._view.Pause();
+        string ClipName(int id)
+        {
+            string basis=Clean(map.Source.Clips[id].Name);
+            if (string.IsNullOrWhiteSpace(basis) || System.Text.Encoding.UTF8.GetByteCount(basis)>70) basis="Animation";
+            string title=basis;
+            for (int i=2;names.Contains(title);i++) title=$"{basis} {i}";
+            return title;
+        }
+        string name=ClipName(index);
+        source?._view.Pause();
         _view.Pause();
         var panel = _owner.RetargetPanel;
         static StackPanel Row() => new()
@@ -83,7 +98,37 @@ internal sealed partial class SceneEditor
         var prev = new Button { Text = "‹", ToolTip = "Previous bones" };
         var next = new Button { Text = "›", ToolTip = "Next bones" };
         var pages = new Label();
-        bar.Children.Add(Caption($"{(_second ? "A → B" : "B → A")}   {name}",165));
+        int start = 0, generation = 0;
+        const int size = 4;
+        bool playing = false;
+        if (source==null)
+        {
+            var picker=new Button { Text=$"FBX · {name} ›",Width=165,ToolTip="Choose an animation from the FBX" };
+            picker.Click+=(_,_)=>{
+                Stop();
+                List<MenuItem> options=[];
+                for (int i=0;i<origin.Clips.Count;i++)
+                {
+                    int selected=i;
+                    var item=new MenuItem { Text=ClipName(i) };
+                    item.Click+=(_,_)=>{
+                        index=selected;
+                        name=ClipName(index);
+                        picker.Text=$"FBX · {name} ›";
+                        Refresh();
+                    };
+                    if (origin.Clips.Count<=16) options.Add(item);
+                    else
+                    {
+                        if (i%16==0) options.Add(new MenuItem { Text=$"{i+1}–{Math.Min(i+16,origin.Clips.Count)}" });
+                        options[^1].Items.Add(item);
+                    }
+                }
+                Popup(picker,options);
+            };
+            bar.Children.Add(picker);
+        }
+        else bar.Children.Add(Caption($"{(_second ? "A → B" : "B → A")}   {name}",165));
         foreach (var b in new Button[] { preview,apply,close,reset,scale }) bar.Children.Add(b);
         bar.Children.Add(new Label { Text = "Find" });
         bar.Children.Add(search);
@@ -96,16 +141,13 @@ internal sealed partial class SceneEditor
         panel.Children.Add(status);
         panel.IsVisible = true;
 
-        int start = 0, generation = 0;
-        const int size = 4;
-        bool playing = false;
         void Stop()
         {
             generation++;
             if (!playing) return;
             playing = false;
             preview.Text = "Preview";
-            source._view.RestoreFrame();
+            source?._view.RestoreFrame();
             _view.RestoreFrame();
         }
         void Close()
@@ -184,6 +226,7 @@ internal sealed partial class SceneEditor
             if (playing) { Stop(); return; }
             try
             {
+                var clip=map.Source.Clips[index];
                 var sample = target.PreviewBoneClip(map,index,name);
                 int run = ++generation;
                 playing = true;
@@ -192,7 +235,7 @@ internal sealed partial class SceneEditor
                 while (generation == run)
                 {
                     long ms = clock.ElapsedMilliseconds % Math.Max(1L,clip.End-clip.Start);
-                    source._view.SampleFrame(map.Source,index,ms);
+                    source?._view.SampleFrame(map.Source,index,ms);
                     _view.SampleFrame(sample,sample.Clips.Count-1,ms);
                     await Task.Delay(33);
                 }

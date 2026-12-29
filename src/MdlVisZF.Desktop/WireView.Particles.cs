@@ -78,12 +78,12 @@ internal sealed partial class WireView
                     float divisor = lens.W(camera.Y);
                     if (divisor<=.05f || !float.IsFinite(camera.LengthSquared())) continue;
                     var point = lens.Project(camera);
-                    var (tint,size,tile) = style.Frame(age/fx.Life);
+                    var (tint,size,tile) = style.Frame(age/fx.Life,fx.Ramp);
                     if (!(size>0 && tint.W>0)) continue;
                     float radius = Math.Clamp(size*(float)(scale/_radius)/divisor*w/rect.Width,1,384);
                     float x = (cx+point.X*scale)*w/rect.Width, y = (cy-point.Z*scale)*h/rect.Height;
                     if (!(x>=-radius && y>=-radius && x<w+radius && y<h+radius)) continue;
-                    Sprite(x,y,radius,point.Y,tint,image,style,tile,w,h,ref budget);
+                    Sprite(x,y,radius,point.Y,tint,image,style,fx.Ramp.Filter,tile,w,h,ref budget);
                     if (budget<=0) return;
                 }
             }
@@ -92,7 +92,7 @@ internal sealed partial class WireView
     }
 
     private void Sprite(float cx,float cy,float radius,float depth,Vector4 tint,PreviewTexture? image,
-        ParticleStyle style,int tile,int w,int h,ref int budget)
+        ParticleStyle style,int filter,int tile,int w,int h,ref int budget)
     {
         int left=Math.Max(0,(int)(cx-radius)),right=Math.Min(w-1,(int)(cx+radius));
         int top=Math.Max(0,(int)(cy-radius)),bottom=Math.Min(h-1,(int)(cy+radius));
@@ -116,17 +116,17 @@ internal sealed partial class WireView
                 color*=new Vector4(src[k],src[k+1],src[k+2],src[k+3])*unit;
             }
             else color.W*=Math.Max(0,1-u*u-v*v);
-            if (color.W<=0 || style.Filter==4 && color.W<.75f) continue;
+            if (color.W<=0 || filter==4 && color.W<.75f) continue;
             int j=pixel*4;
-            float alpha=style.Filter==4 ? 1 : color.W;
+            float alpha=filter==4 ? 1 : color.W;
             float background=_rgba[j+3]*unit;
-            bool additive=style.Filter==1;
+            bool additive=filter==1;
             float coverage=additive ? Math.Min(1,alpha+background) : alpha+(1-alpha)*background;
             for (int c=0;c<3;c++)
             {
                 float dest=_rgba[j+c]*unit;
-                float source=style.Filter is 2 or 3 && background>0
-                    ? dest*color[c]*(style.Filter==3?2:1) : color[c];
+                float source=filter is 2 or 3 && background>0
+                    ? dest*color[c]*(filter==3?2:1) : color[c];
                 float mixed=(source*alpha+dest*background*(additive?1:1-alpha))/coverage;
                 _rgba[j+c]=(byte)Math.Clamp(mixed*255+.5f,0,255);
             }

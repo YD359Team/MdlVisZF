@@ -1,5 +1,6 @@
 <Project>
   <ItemGroup>
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../assets/MdlVisZF.ico" LogicalName="MdlVisZF.ico" />
     <Compile Include="$(MSBuildThisFileDirectory)MdlVisZF.Desktop/InspectorForm*.cs;$(MSBuildThisFileDirectory)MdlVisZF.Desktop/WireView*.cs" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)MdlVisZF.Core/MdlVisZF.Core.csproj" />
   </ItemGroup>

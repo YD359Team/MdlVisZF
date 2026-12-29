@@ -8,7 +8,7 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
-        App app = new(new WindowsPlatform()) { StartupTheme = InspectorForm.EditorTheme, MainForm = new InspectorForm(args.FirstOrDefault()) };
+        App app = new(new WindowsPlatform()) { Icon = InspectorForm.EditorIcon, StartupTheme = InspectorForm.EditorTheme, MainForm = new InspectorForm(args.FirstOrDefault()) };
         app.Run();
     }
 }

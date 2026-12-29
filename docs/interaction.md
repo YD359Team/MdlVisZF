@@ -477,3 +477,111 @@ shapes, and creation on complex node tables are pending. Test selection in game.
 The game browser opens a read-only viewport with amber framing. **Open in scene** commits the choice. **Back to scene** keeps the current document. Right-click a mesh for selection-specific tools, or empty space to insert a primitive. Shift+A always opens Add, including over dense meshes.
 
 Load PNG or true-color TGA (24/32 bit, raw or RLE) alongside BLP1 and DDS. Save texture and the painting window export the loaded resolution, which can be a reduced mip. PNG and TGA preserve RGBA. BLP1 uses a shared palette (up to 256 colors), eight-bit alpha and mipmaps. Save the texture separately and check the texture path in the model.
+
+### FBX rest rig
+
+Use More → Export FBX → Skeleton and weights to preserve the pivot hierarchy for posing in Blender.
+The separate static command still works when rig data is missing. The rigged command stops at the first
+unresolved weight and identifies its geoset. It exports rest coordinates regardless of the current clip.
+
+Use More → Import FBX → Skeleton and weights for a skinned model. This separate command
+keeps static FBX import available for props and documents without valid bindings.
+It verifies the skeleton and weights before replacing the scene. The resulting MDX 1100
+has an editable rest skeleton. Choose a bone and create a clip to test a pose.
+Manual check with Blender 4.3.2 and a translated two-bone armature should place the
+pivots in model space and preserve weights across split normals. Check in-game separately.
+
+### Animated FBX
+
+Use More → Import FBX → Rig and clips to open a baked action set in a new MDX 1100 document.
+Review clips in the Animations list. Use Split View with the destination model in the other
+pane to preview bone mappings before importing one clip. Undo affects the destination only.
+For export, choose rig and clips to write all actions, or skeleton and weights for the rest
+pose independent of playback. Verify Walk and Strike in Blender using the README test.
+
+### Material copies and FBX images
+
+Choose a mesh and open the M-number menu in Properties and choose Material layers. Previous and Next keep the draft local
+until Apply to mesh. Cancel discards it. Applying always creates a copy because a single
+material can dress different parts and LODs. This avoids changing hidden meshes by accident.
+The existing material selector is the way to share the result with another mesh.
+
+Enable Embed diffuse PNG in Export FBX when sending a textured model to Blender.
+The switch defaults off to keep locally resolved game files out of shared exports by default.
+Import loads embedded base maps without accessing arbitrary file paths. Save BLP copies
+in the Textures folder before closing the MDX. Only the references are stored in the model.
+
+### Checking team masks and effects
+
+Change the preview team in More → Layers. Compare with Base only to isolate the mask.
+The selection belongs to the current view, so split views can show different teams.
+Move up and Move down change blend order in the material draft. UV painting still targets
+the source bitmap to keep the mask and the other layers independent.
+
+Open Style on a PRE2 emitter for a three-stage lifetime ramp. Pick colors and set alpha
+and size at birth, middle and end. Set the middle time as a fraction to keep the curve
+when the lifetime changes. Apply style commits the ramp together with its blend mode.
+Cancel keeps the previous style. Play FX shows the result in isolation.
+
+### Import one action from an FBX
+
+Clip onto current rig uses the same mapping and preview controls as split view.
+It leaves both scenes open. Pick an action from the FBX button. Switching actions
+stops preview and keeps the bone assignments. Cancel restores the current frame.
+Import clip appends a sequence to the destination and records one undo step.
+
+### Welding and individual extrusion
+
+Duplicate a face, select all vertices and press W with distance zero.
+The coincident copy should disappear while the original cube keeps its hard edges.
+Undo, move the copy a small amount and try distances just below and above that offset.
+Weld compares all UV sets, normals, tangents and bindings. Merge remains available
+for an intentional collapse across a seam. The distance is measured in model units.
+
+Select two adjacent triangles. Individual creates two independent caps with six walls.
+Region extrusion creates a shared cap with four walls. A negative individual distance
+pushes caps inward. Check for intersections and stretched wall UVs after either command.
+
+### Copy a range of pose keys
+
+Start a rectangle in empty space across Move and Rotate. Hold Ctrl while starting
+a drag on a highlighted key. The originals stay visible during the drag.
+Undo should remove only the copies. A collision in either channel cancels the whole copy.
+Shift adds a second rectangle and A selects editable keys in all three rows.
+
+### Ribbon emitters
+
+Select a bone near the weapon tip and choose More → Add ribbon to bone.
+The emitter starts at the bone pivot. The strip spans local Z. Choose a clip
+that moves the pivot across the blade path. Scrub forward and back to compare
+the same frame. The trail is reconstructed from earlier poses in the current clip.
+Apply ribbon saves the static fields together. Reset fields discards the current draft.
+Ribbon creation and field changes are separate undo steps.
+
+### Inset and extrude
+
+Select both triangles on one side of the sample cube. Choose Inset 20%.
+One perimeter should surround the two inner triangles. Check for 28 vertices and
+20 triangles. Press E for a raised panel or use a negative displacement for a recess.
+The inner faces stay selected so the next tool can operate without another pick.
+Undo twice to recover the original model. UV0 follows the inset. Additional UV sets
+and bone weights are inherited from the original corners.
+
+### Loop Cut, Graph and animated materials
+
+- On the animated cube select one outer edge in edge mode. Choose **Loop Cut → Cut 50%**
+  or press **Ctrl+R** to repeat the last fraction. A plane perpendicular to the edge
+  walks the connected triangle strip. MDX has no stored quads. The result includes
+  diagonal intersections and separate UV seam rows. The sample should have 36 rows,
+  28 triangles and 12 selected rows. Move those rows, then undo twice. Percentages
+  count from the lower row index. Crossings through vertices, branching edges and
+  mismatched normals, weights, tangents or extra UVs are rejected.
+- Pause in Pose mode. Choose Move or Scale, open **Graph**, pick X, Y or Z and drag
+  the amber marker. The original curve stays visible. The time snaps near existing
+  keys. **Apply key** sets one value and samples the other two axes at that time.
+  Changing axis resets the draft. Cancel leaves the model unchanged. Use the key
+  sheet to move keys in time. Rotation stays in the axis-angle inspector.
+- Scrub a textured clip with TXAN or a leading KMTA track. The selected diffuse
+  layer previews translation, Z rotation, scale and opacity. Rest restores UV0.
+  The browser uses software rendering for these animated frames. Blending between
+  translucent surfaces, arbitrary layer stacks and keyed bitmap swaps remain limited.
