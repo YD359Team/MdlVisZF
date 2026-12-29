@@ -29,7 +29,7 @@ public sealed partial class ModelDocument
         if (joints!=null && doc.Motion.Nodes.Count!=joints.Count) throw new InvalidDataException("Invalid rig.");
         // Starter MDX reserves M0/T0 for meshes without an embedded diffuse map.
         for (int i=1;i<=embedded?.Count;i++)
-            doc._surfaces.Add(doc.BuildSurface([new(new(0,$"Textures\\FBX-{i}.blp",0))],i));
+            doc._surfaces.Add(doc.BuildSurface([new(new(0,$"Textures\\Texture-T{i}.blp",0))],i));
         foreach (var mesh in meshes)
         {
             doc._original.Add(mesh);

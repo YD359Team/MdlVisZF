@@ -86,11 +86,11 @@ internal sealed partial class SceneEditor
         }
         bool Store()
         {
-            if (!float.TryParse(opacity.Text.Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture,out float alpha)
+            if (!float.TryParse(opacity.Text?.Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture,out float alpha)
                 || !float.IsFinite(alpha) || alpha is <0 or >1)
             { status.Text="Enter opacity between 0 and 1."; return false; }
             var l=layers[i];
-            layers[i]=l with { Opacity=alpha,Texture=l.Texture with {Path=path.Text.Trim()} };
+            layers[i]=l with { Opacity=alpha,Texture=l.Texture with {Path=path.Text?.Trim() ?? ""} };
             return true;
         }
         path.TextChanged+=(_,_)=>{

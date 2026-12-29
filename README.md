@@ -79,7 +79,21 @@ Apply complex transforms and triangulate concave polygons first. Import handles 
 split normals and the first UV set. Split large objects before export (65,536 vertices per mesh including UV and normal seams).
 
 **More → Export FBX → Static meshes…** writes binary FBX 7.4 with one object per nonempty geoset in rest pose, including all LODs.
-Keep the original MDX for materials, textures, skeletons, animation, collisions and effects. Those data are outside this FBX workflow.
+Keep the original MDX for material layers, collision shapes and effects.
+
+### Embedded textures in FBX
+
+In **More → Export FBX**, turn on **Embed diffuse PNG** and reopen the menu to choose a mode.
+All three export modes can include the loaded base image at preview resolution, including paint edits.
+The option starts off. Check which images you can redistribute before sharing an FBX.
+UV0 is used. Layer blending, shader settings, normal maps and team-color semantics stay in the MDX.
+
+In Blender, use one material per mesh, connect an image directly to Base Color, choose **Path Mode → Copy**
+and enable **Embed Textures**. Import reads embedded PNG, TGA, BLP1 or DDS images linked to DiffuseColor or Diffuse.
+External paths are ignored. Unsupported images and multi-material meshes use the placeholder.
+The limits are 256 decoded maps and 64 MiB total decoded image data.
+To keep images after reopening the MDX, export each imported texture as BLP into the **Textures** folder
+beside your model. T1 uses `Textures\Texture-T1.blp` and so on. MDX stores references only.
 
 ### 0.2.0 development · FBX skeleton exchange
 
@@ -93,7 +107,7 @@ For incomplete bindings use the static export or repair the affected vertices fi
 For the return trip, export the armature and its skinned meshes from Blender using binary FBX,
 -Z forward and Y up. Use **More → Import FBX → Skeleton and weights…**.
 This creates an editable MDX 1100 model with rest pivots, parent links, UV0 and SKIN.
-Save as a new MDX and keep the original FBX. Materials use a placeholder. Animation, bone roll
+Save as a new MDX and keep the original FBX. Unmapped meshes use a placeholder. Animation, bone roll
 and custom bind orientations are excluded. You can create new clips on the imported skeleton.
 
 Use 1–256 uniquely named bones (79 UTF-8 bytes per name), one skin per mesh and
@@ -411,6 +425,12 @@ Select a geoset and open **M0 ›** in **Properties** (the number is its current
 material). Pick another existing material by ID and preview texture name.
 This changes the whole geoset at its own LOD. Other users of the old material
 keep their assignment. A material without a preview may render solid.
+
+Open **M0 › → Material layers…** for a static UV0 copy. Use **Add layer** to duplicate the current
+layer above it with Blend mode. Choose a bitmap path, team color or glow, set opacity and filter,
+and toggle wrapping or shading flags. **Apply to mesh** creates a material for the selected geoset.
+Undo restores the old binding and removes the added records. An unsupported shader or animated
+material starts a fresh draft and leaves the original intact. The viewport previews one base map.
 
 Open **UV** to see UV0 over the preview image or grid. In object mode, drag
 to move the whole layout. In vertex mode, select points in the 3D view first.

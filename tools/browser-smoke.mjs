@@ -562,7 +562,8 @@ try {
     await choose(3);
     await click(/^Object$/);
     console.log("Verified mesh context menu");
-    await click(/^Material layers…$/);
+    await click(/^M0 ›$/);
+    await choose(0);
     await click(/^Add layer$/);
     await click(/^Apply to mesh$/);
     const layeredMdx=await transform();

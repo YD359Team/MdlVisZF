@@ -132,9 +132,20 @@ internal static class FbxChecks
         var seen=new Dictionary<int,PreviewTexture>();
         var mappedDoc=new ModelDocument(new MemoryStream(ModelDocument.FromFbx(new MemoryStream(textured),seen)));
         if (seen.Count!=1 || !seen[1].Pixels.Span.SequenceEqual(pixel.Pixels.Span) ||
-            mappedDoc.Meshes[0].MaterialId!=1 || mappedDoc.ReadLayers(1).Single().Texture.Path!=@"Textures\FBX-1.blp")
+            mappedDoc.Meshes[0].MaterialId!=1 || mappedDoc.ReadLayers(1).Single().Texture.Path!=@"Textures\Texture-T1.blp")
             throw new Exception("FBX embedded PNG binding failed");
-        Console.WriteLine("FBX_IMG "+Convert.ToBase64String(textured));
+        // Blender 4.3.2 plane, one Principled BSDF and a 1x1 red PNG, Path Mode Copy + Embed.
+        using (var fixture=new StreamReader(typeof(FbxChecks).Assembly.GetManifestResourceStream("Checks.Fixtures.BlenderDiffuse.base64")!))
+        using (var compressed=new GZipStream(new MemoryStream(Convert.FromBase64String(fixture.ReadToEnd())),CompressionMode.Decompress))
+        using (var plane=new MemoryStream())
+        {
+            compressed.CopyTo(plane);
+            plane.Position=0;
+            var imported=new ModelDocument(new MemoryStream(ModelDocument.FromFbx(plane,seen)));
+            if (seen.Count!=1 || !seen[1].Pixels.Span.SequenceEqual(new byte[]{255,0,0,255}) ||
+                imported.Meshes.Single().MaterialId!=1)
+                throw new Exception("Blender embedded diffuse map missing");
+        }
         BlenderRig();
         BlenderActions();
         // Blender 4.3.2 factory cube at (2,3,4), mesh only, default axes/units, no baking.

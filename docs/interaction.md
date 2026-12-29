@@ -498,3 +498,15 @@ Review clips in the Animations list. Use Split View with the destination model i
 pane to preview bone mappings before importing one clip. Undo affects the destination only.
 For export, choose rig and clips to write all actions, or skeleton and weights for the rest
 pose independent of playback. Verify Walk and Strike in Blender using the README test.
+
+### Material copies and FBX images
+
+Choose a mesh and open the M-number menu in Properties and choose Material layers. Previous and Next keep the draft local
+until Apply to mesh. Cancel discards it. Applying always creates a copy because a single
+material can dress different parts and LODs. This avoids changing hidden meshes by accident.
+The existing material selector is the way to share the result with another mesh.
+
+Enable Embed diffuse PNG in Export FBX when sending a textured model to Blender.
+The switch defaults off to keep locally resolved game files out of shared exports by default.
+Import loads embedded base maps without accessing arbitrary file paths. Save BLP copies
+in the Textures folder before closing the MDX. Only the references are stored in the model.
