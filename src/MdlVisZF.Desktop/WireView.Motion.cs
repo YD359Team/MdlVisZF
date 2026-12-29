@@ -170,6 +170,7 @@ internal sealed partial class WireView
 
     private void ApplyPose()
     {
+        float maxSquared = _edit == null ? 1 : _extent*_extent;
         foreach (var (mesh, points, _, _) in _meshes)
         {
             if (_edit != null && !ReferenceEquals(mesh, _selection)) continue;
@@ -180,8 +181,10 @@ internal sealed partial class WireView
             {
                 var p = source[i] + offset;
                 points[i] = NormalizePosition(_pose == null ? p : mesh.Deform(i, p, _pose));
+                maxSquared = Math.Max(maxSquared,points[i].LengthSquared());
             }
         }
+        _extent = MathF.Sqrt(maxSquared);
         _frameDirty = true;
         InvalidateVisual();
     }

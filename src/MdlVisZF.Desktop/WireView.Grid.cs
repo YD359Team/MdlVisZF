@@ -36,7 +36,7 @@ internal sealed partial class WireView
         return button;
     }
 
-    private void DrawGrid(Graphics g, Func<Vector3, Point> project, float scale)
+    private void DrawGrid(Graphics g, Matrix4x4 rotation, float scale, float cx, float cy)
     {
         if (_grid == GridPlane.Off || scale <= 0) return;
         // The viewport normalizes around its bounds. Transform the original
@@ -50,7 +50,17 @@ internal sealed partial class WireView
         double step = Math.Pow(2, Math.Ceiling(Math.Log2(cell * _radius / scale)));
         float spacing = (float)(step / _radius);
         int half = Math.Clamp((int)(Math.Max(LocalBounds.Width, LocalBounds.Height) / 22), 16, 100);
+        var lens = Lens;
+        if (_perspective) half = Math.Min(112,half*2);
         float extent = (half + 1) * spacing;
+        Point PixelAt(Vector3 p)
+        {
+            var v = lens.Project(p);
+            return new Point(cx+scale*v.X,cy-scale*v.Z);
+        }
+        // Depth bands reduce contrast towards the horizon without changing world spacing.
+        static ReadOnlySpan<float> Bands() => [0,.45f,.85f,1.3f,1.9f,2.7f,3.8f,5];
+        static ReadOnlySpan<float> Opacity() => [1,1,.95f,.72f,.45f,.22f,.08f];
         for (int i = -half; i <= half; i++)
         {
             Line(_x, true);
@@ -67,7 +77,29 @@ internal sealed partial class WireView
                     major ? new(124, 108, 132, 159) : new(67, 90, 115, 145);
                 var a = alongY ? new Vector3(t, -extent, z) : new Vector3(-extent, t, z);
                 var b = alongY ? new Vector3(t, extent, z) : new Vector3(extent, t, z);
-                g.DrawLine(project(a), project(b), color, axis ? 1.8f : 1);
+                a = Vector3.Transform(a,rotation);
+                b = Vector3.Transform(b,rotation);
+                if (!lens.ClipGrid(ref a,ref b)) return;
+                float width = axis ? 1.8f : 1;
+                if (!_perspective)
+                {
+                    g.DrawLine(PixelAt(a),PixelAt(b),color,width);
+                    return;
+                }
+                float start = lens.W(a.Y), end = lens.W(b.Y);
+                var bands = Bands();
+                var opacity = Opacity();
+                var from = PixelAt(a);
+                for (int j = 0; j < opacity.Length; j++)
+                {
+                    if (bands[j+1] <= start) continue;
+                    bool last = bands[j+1] >= end;
+                    var to = PixelAt(last ? b : Vector3.Lerp(a,b,(bands[j+1]-start)/(end-start)));
+                    var tint = new Color((byte)(color.A*opacity[j]),color.R,color.G,color.B);
+                    g.DrawLine(from,to,tint,width);
+                    if (last) break;
+                    from = to;
+                }
             }
         }
     }

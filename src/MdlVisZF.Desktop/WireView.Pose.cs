@@ -38,12 +38,10 @@ internal sealed partial class WireView
         }
     }
 
-    private Vector2 JointCenter()
+    private Vector3 JointWorld()
     {
         var joint = _poseTarget!;
-        var p = Vector3.Transform(joint.Pivot, _pose![joint.Id]);
-        return new Vector2(LocalBounds.Width, LocalBounds.Height)*.5f + _camera.Offset +
-            ScreenVector(NormalizePosition(p))*Pixels;
+        return Vector3.Transform(joint.Pivot, _pose![joint.Id]);
     }
 
     // Translation and incremental rotation use the parent's coordinate system.
@@ -66,7 +64,7 @@ internal sealed partial class WireView
             var channel = (PoseChannel)_operation;
             _originalPose = _preview;
             _initial = _preview?.Value ?? Motion!.LocalValue(_poseTarget!.Id, channel, _sequence, _position);
-            _center = JointCenter();
+            SetTransformCenter(JointWorld());
             _posing = true;
             return true;
         }

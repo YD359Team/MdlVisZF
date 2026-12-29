@@ -184,7 +184,7 @@ internal sealed partial class SceneEditor
         minus.Click += (_, _) => _view.Zoom(-1);
         SetupTextures(nativePicker);
         SetupPacks(nativePicker);
-        Button[] navigation = [tool, reset, _lod, _clear, _mode, _view.GridButton(), _view.ViewButton()];
+        Button[] navigation = [tool, reset, _lod, _clear, _mode, _view.GridButton(), _view.ProjectionButton(), _view.ViewButton()];
         var viewTools = ToolGroup();
         foreach (var button in navigation) viewTools.Children.Add(button);
         var viewportTools = new WrapPanel

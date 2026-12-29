@@ -47,7 +47,7 @@ internal sealed partial class WireView
         InvalidateVisual();
     }
 
-    // Orthographic projection permits affine UV interpolation. Bound both the
+    // Interpolate depth after projection and UVs using reciprocal W. Bound the
     // framebuffer and overdraw so very large files can fall back to the wire view.
     private void PaintTextures(Graphics g, Rectangle rect, Matrix4x4 rotation, float scale, float cx, float cy)
     {
@@ -76,6 +76,7 @@ internal sealed partial class WireView
                 selection = _mask;
             }
             Array.Fill(depth, float.PositiveInfinity);
+            var lens = Lens;
             int budget = 16_000_000;
             foreach (var (mesh, points, _, indices) in _meshes)
             {
@@ -85,7 +86,7 @@ internal sealed partial class WireView
                 var projected = _projection;
                 for (int i = 0; i < points.Length; i++)
                 {
-                    var p = Vector3.Transform(points[i], rotation);
+                    var p = lens.Project(Vector3.Transform(points[i], rotation));
                     projected[i] = new((cx + scale * p.X) * w / rect.Width,
                         (cy - scale * p.Z) * h / rect.Height, p.Y);
                 }
@@ -106,7 +107,7 @@ internal sealed partial class WireView
                         float rim = MathF.Pow(1 - Math.Clamp(-normal.Y,0,1), 3);
                         shade = (byte)Math.Clamp(72 + 145*Math.Max(light,0) + 18*normal.Z + 38*rim, 59, 232);
                     }
-                    Raster(projected[a], projected[b], projected[c],
+                    Raster(lens,projected[a], projected[b], projected[c],
                         uv.IsEmpty ? default : uv[a], uv.IsEmpty ? default : uv[b], uv.IsEmpty ? default : uv[c],
                         texture, material.Flags, shade, w, h, pixels, depth, ref budget, material.Opaque, selection, ReferenceEquals(mesh, _selection));
                     if (budget < 0) break;
@@ -152,7 +153,7 @@ internal sealed partial class WireView
         return Math.Min(size - 1, (int)(Math.Clamp(t, 0, 1) * size));
     }
 
-    private static void Raster(Vector3 a, Vector3 b, Vector3 c, Vector2 ta, Vector2 tb, Vector2 tc,
+    private static void Raster(ViewProjection lens, Vector3 a, Vector3 b, Vector3 c, Vector2 ta, Vector2 tb, Vector2 tc,
         PreviewTexture? texture, uint flags, byte shade, int w, int h, byte[] pixels, float[] depth, ref int budget, bool opaque = false,
         bool[]? selection = null, bool selected = false)
     {
@@ -165,6 +166,12 @@ internal sealed partial class WireView
         int bottom = (int)Math.Clamp(Math.Max(a.Y, Math.Max(b.Y, c.Y)), 0, h - 1);
         budget -= (right - left + 1) * (bottom - top + 1);
         if (budget < 0) return;
+        if (texture != null && lens.Strength != 0)
+        {
+            ta *= lens.ReciprocalW(a.Z);
+            tb *= lens.ReciprocalW(b.Z);
+            tc *= lens.ReciprocalW(c.Z);
+        }
         var source = texture == null ? ReadOnlySpan<byte>.Empty : texture.Pixels.Span;
         for (int y = top; y <= bottom; y++)
             for (int x = left; x <= right; x++)
@@ -187,6 +194,7 @@ internal sealed partial class WireView
                     continue;
                 }
                 var uv = ta * (1 - u - v) + tb * u + tc * v;
+                if (lens.Strength != 0) uv /= lens.ReciprocalW(z);
                 if (!float.IsFinite(uv.X) || !float.IsFinite(uv.Y)) continue;
                 int tx = Texel(uv.X, texture.Width, (flags & 1) != 0);
                 int ty = Texel(uv.Y, texture.Height, (flags & 2) != 0);

@@ -134,7 +134,10 @@ that side. Each camera keeps its own pan and zoom. **Fit view** resets framing.
 
 ### Components and topology
 
-**Ortho ›** cycles Front, Right, Top and the default oblique view. Numpad 1/3/7
+Free orbit starts above the grid in perspective. Toggle projection using
+the icon beside the view name or Numpad 5. **Persp ›** or **Ortho ›**
+cycles Front, Right, Top and the default oblique view. Axis views snap to
+orthographic. Orbit again to restore the preferred free projection. Numpad 1/3/7
 jump to the three standard views without resetting zoom or pan.
 In **Vertices**, use the digit row or buttons to switch selection type.
 

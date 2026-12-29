@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace MdlVisZF.Core;
 
-/// <summary>Orthographic viewport state. All offsets are measured from the viewport center.</summary>
+/// <summary>Orbit viewport state. All offsets are measured from the viewport center.</summary>
 public sealed class OrbitCamera
 {
     public float Yaw { get; private set; }
@@ -15,7 +15,7 @@ public sealed class OrbitCamera
     public void Reset()
     {
         Yaw = -0.6f;
-        Pitch = 0.35f;
+        Pitch = -0.42f;
         Zoom = 1;
         Offset = Vector2.Zero;
     }
@@ -30,7 +30,7 @@ public sealed class OrbitCamera
             4 => (MathF.PI,0f),
             5 => (MathF.PI/2,0f),
             6 => (0f,MathF.PI/2),
-            _ => (-.6f,.35f)
+            _ => (-.6f,-.42f)
         };
     }
 

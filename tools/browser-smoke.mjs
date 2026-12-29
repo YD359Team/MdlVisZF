@@ -307,7 +307,12 @@ try {
     await click(/^Undo$/);
     if (!(await transform()).equals(cube)) throw new Error("Weight undo changed the mesh");
     console.log("Verified vertex weight assignment, export and undo");
-    await click(/^Ortho ›$/);
+    await click(/^Use orthographic$/);
+    await page.getByRole("button",{name:/^Ortho ›$/}).waitFor({state:"attached",timeout:5000});
+    await click(/^Use perspective$/);
+    await click(/^Persp ›$/);
+    await page.getByRole("button",{name:/^Use perspective$/}).waitFor({state:"attached",timeout:5000});
+    console.log("Verified perspective switch and orthographic axis snapping");
     await click(/^Front ›$/);
     await click(/^Right ›$/);
     await click(/2 Edge/);

@@ -201,7 +201,13 @@ bounds independently in game before using an edited model.
 
 ## Components and standard views
 
-Ortho cycles through front, right, top and the initial oblique angle without
+Free orbit starts in perspective above the floor. Distant grid cells shrink
+and fade. Keep the same projection for picking, depth painting, UVs and joints.
+Numpad 5 or the projection icon switches without resetting yaw, pan or zoom.
+Compass snaps start orthographic. Orbit restores the free-view preference.
+Verify independent projections in Split View and check that grid segments
+do not flip at the eye plane. The view button cycles through front, right,
+top and the initial oblique angle without
 resetting zoom or pan. Numpad 1, 3 and 7 jump directly. The top view looks
 down the Z axis. Fit view still resets the camera.
 

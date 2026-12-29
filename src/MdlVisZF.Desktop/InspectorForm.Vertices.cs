@@ -121,6 +121,7 @@ internal sealed partial class SceneEditor
                 e.Handled = true;
                 CopyGeometry();
             }
+            else if (e.Key == Key.NumPad5) { _view.ToggleProjection(); e.Handled = true; }
             else if (e.Key is Key.NumPad1 or Key.NumPad3 or Key.NumPad7)
             {
                 _view.AlignView(e.Key == Key.NumPad1 ? 1 : e.Key == Key.NumPad3 ? 2 : 3);

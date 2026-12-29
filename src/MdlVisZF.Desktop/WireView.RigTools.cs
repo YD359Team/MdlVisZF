@@ -60,9 +60,13 @@ internal sealed partial class WireView
         _painted = commit;
     }
 
-    private Vector2 PivotPixel(Vector3 pivot) =>
-        new Vector2(LocalBounds.Width,LocalBounds.Height)*.5f + _camera.Offset +
-        ScreenVector(NormalizePosition(pivot))*Pixels;
+    private Vector3 CameraPoint(Vector3 pivot) => Vector3.Transform(NormalizePosition(pivot),CameraRotation);
+
+    private Vector2 PivotPixel(Vector3 pivot)
+    {
+        var p = Lens.Project(CameraPoint(pivot));
+        return ScreenOrigin + new Vector2(p.X,-p.Z)*Pixels;
+    }
 
     private bool RigDown(MouseButton button)
     {
@@ -77,11 +81,11 @@ internal sealed partial class WireView
         if (button != MouseButton.Left) return false;
         if (_place != null && Pixels > 0)
         {
-            // Orthographic projection: retain the pivot's camera-space depth.
+            // Retain the pivot's camera-space depth.
             Vector2 d = _cursor - PivotPixel(_place.Pivot);
             if (d.LengthSquared() >= 4)
             {
-                var delta = new Vector3(d.X,0,-d.Y) * (float)(_radius/Pixels);
+                var delta = new Vector3(d.X,0,-d.Y) * (float)(_radius*Lens.W(CameraPoint(_place.Pivot).Y)/Pixels);
                 var pivot = _place.Pivot + Vector3.TransformNormal(delta,Matrix4x4.Transpose(CameraRotation));
                 if (float.IsFinite(pivot.LengthSquared())) _placed?.Invoke(pivot);
             }
@@ -102,7 +106,7 @@ internal sealed partial class WireView
         if (_bitmap == null || _frameDirty || Mode == Shading.Wire || _drawn.Count == 0) return false;
         int w = _bitmap.Width, h = _bitmap.Height;
         int x = (int)(point.X*w/_frame.Width), y = (int)(point.Y*h/_frame.Height);
-        float z = Vector3.Transform(position,_frame.Rotation).Y;
+        float z = Lens.Project(Vector3.Transform(position,_frame.Rotation)).Y;
         float tolerance = 2*_frame.Width/(w*_frame.Scale);
         for (int j = Math.Max(0,y-1); j <= Math.Min(h-1,y+1); j++)
             for (int i = Math.Max(0,x-1); i <= Math.Min(w-1,x+1); i++)

@@ -54,6 +54,7 @@ internal sealed partial class WireView : InteractiveControl
         EndRigTool();
         FinishTransform(false);
         _meshes.Clear();
+        _extent = 1;
         if (reset || meshes.Length == 0)
         {
             _projection = [];
@@ -111,12 +112,13 @@ internal sealed partial class WireView : InteractiveControl
         cx += _camera.Offset.X;
         cy += _camera.Offset.Y;
         var rotation = Matrix4x4.CreateRotationZ(_camera.Yaw) * Matrix4x4.CreateRotationX(-_camera.Pitch);
+        var lens = Lens;
         Point Project(Vector3 p)
         {
-            var v = Vector3.Transform(p, rotation);
+            var v = lens.Project(Vector3.Transform(p, rotation));
             return new(cx + v.X * scale, cy - v.Z * scale);
         }
-        DrawGrid(g, Project, scale);
+        DrawGrid(g, rotation, scale, cx, cy);
         if (Mode != Shading.Wire) PaintTextures(g, rect, rotation, scale, cx, cy);
         Span<Point> lines = stackalloc Point[384];
         int group = 0;
@@ -168,10 +170,10 @@ internal sealed partial class WireView : InteractiveControl
         float scale = Math.Min(x, y) * 0.93f * _camera.Zoom;
         if (scale <= 0) return null;
         var inverse = Matrix4x4.CreateRotationX(_camera.Pitch) * Matrix4x4.CreateRotationZ(-_camera.Yaw);
-        var start = Vector3.Transform(new Vector3(
-            (location.X - origin.X - x - _camera.Offset.X) / scale, -2,
-            (y + _camera.Offset.Y - location.Y + origin.Y) / scale), inverse);
-        var direction = Vector3.TransformNormal(Vector3.UnitY, inverse);
+        var ray = Lens.Ray(new Vector2((location.X-origin.X-x-_camera.Offset.X)/scale,
+            (y+_camera.Offset.Y-location.Y+origin.Y)/scale));
+        var start = Vector3.Transform(ray.Start,inverse);
+        var direction = Vector3.TransformNormal(ray.Direction,inverse);
         Geoset? hit = null;
         float best = float.PositiveInfinity;
         foreach (var (mesh, points, _, indices) in _meshes)

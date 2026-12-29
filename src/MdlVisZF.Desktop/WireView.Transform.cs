@@ -24,10 +24,18 @@ internal sealed partial class WireView
         Matrix4x4.CreateRotationZ(_camera.Yaw) * Matrix4x4.CreateRotationX(-_camera.Pitch);
     private float Pixels => Math.Min(LocalBounds.Width, LocalBounds.Height) * .465f * _camera.Zoom;
     private static Vector3 Axis(int index) => index switch { 0 => Vector3.UnitX, 1 => Vector3.UnitY, _ => Vector3.UnitZ };
-    private Vector2 ScreenVector(Vector3 v)
+    private float _pivotW;
+    private Vector2 ScreenOrigin => new Vector2(LocalBounds.Width, LocalBounds.Height)*.5f + _camera.Offset;
+    private void SetTransformCenter(Vector3 world)
+    {
+        _center = PivotPixel(world);
+        _pivotW = Lens.W(CameraPoint(world).Y);
+    }
+
+    private Vector2 ScreenVector(Vector3 v, Vector2 center)
     {
         var p = Vector3.TransformNormal(v, CameraRotation);
-        return new(p.X, -p.Z);
+        return new Vector2(p.X,-p.Z) - (center-ScreenOrigin)*(Lens.Strength*p.Y/Pixels);
     }
 
     private Vector2 At(Point absolute)
@@ -35,10 +43,6 @@ internal sealed partial class WireView
         var p = Local(absolute);
         return new(p.X, p.Y);
     }
-
-    private Vector2 CenterOf(Vector3 local) =>
-        new Vector2(LocalBounds.Width, LocalBounds.Height) * .5f + _camera.Offset +
-        ScreenVector(NormalizePosition(local + _edits!.Offset(_selection!))) * Pixels;
 
     public void ChooseOperation(Operation operation)
     {
@@ -78,7 +82,7 @@ internal sealed partial class WireView
             while (id < document.Meshes.Count && !ReferenceEquals(document.Meshes[id], _selection)) id++;
             if (id == document.Meshes.Count) return;
             _edit = document.BeginTransform(id, VertexMode ? Vertices : null);
-            _center = CenterOf(_edit.Pivot);
+            SetTransformCenter(_edit.Pivot + _edits!.Offset(_selection!));
         }
         _start = _cursor;
         _number = "";
@@ -106,9 +110,10 @@ internal sealed partial class WireView
         var delta = _cursor - _start;
         var a = _start - _center;
         var b = _cursor - _center;
-        var direction = ScreenVector(_axis < 0 ? axis : WorldAxis(_axis));
+        var worldAxis = _axis < 0 ? axis : WorldAxis(_axis);
         if (_posing && _operation == Operation.Move && _axis >= 0)
-            direction = ScreenVector(Vector3.TransformNormal(axis, ParentBasis));
+            worldAxis = Vector3.TransformNormal(axis, ParentBasis);
+        var direction = ScreenVector(worldAxis,_center);
         float along = direction.LengthSquared() < .01f ? -delta.Y :
             Vector2.Dot(delta, direction) / direction.LengthSquared();
         Vector3 move = default, scale = Vector3.One;
@@ -117,7 +122,11 @@ internal sealed partial class WireView
         if (_operation == Operation.Move)
         {
             if (_axis >= 0)
-                move = axis * (typed ? value : (float)(along * _radius / Pixels));
+            {
+                float depth = Vector3.TransformNormal(worldAxis, CameraRotation).Y;
+                float denominator = Pixels - along*Lens.Strength*depth;
+                move = axis * (typed ? value : (float)(along * _radius * _pivotW / Math.Max(.1f*Pixels,denominator)));
+            }
             else
             {
                 var world = Vector3.TransformNormal(new Vector3(delta.X, 0, -delta.Y), inverse);
@@ -131,7 +140,7 @@ internal sealed partial class WireView
                     world = Vector3.TransformNormal(world, local);
                 }
                 move = typed ? (world.LengthSquared() > 0 ? Vector3.Normalize(world) : Vector3.UnitX) * value
-                    : world * (float)(_radius / Pixels);
+                    : world * (float)(_radius * _pivotW / Pixels);
             }
             label = $"{move.X:G4}, {move.Y:G4}, {move.Z:G4}";
         }
@@ -178,8 +187,8 @@ internal sealed partial class WireView
         {
             // Recover the polar angles in the ring plane, even when it projects
             // as a narrow ellipse. Edge-on rings have no invertible projection.
-            var u = ScreenVector(WorldAxis((_axis+1)%3));
-            var v = ScreenVector(WorldAxis((_axis+2)%3));
+            var u = ScreenVector(WorldAxis((_axis+1)%3),_center);
+            var v = ScreenVector(WorldAxis((_axis+2)%3),_center);
             if (Math.Abs(Cross(u,v)) < .05f) return delta.X - delta.Y;
             a = new(Cross(a,v), Cross(u,a));
             b = new(Cross(b,v), Cross(u,b));

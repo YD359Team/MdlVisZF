@@ -95,8 +95,31 @@ for (int i = 0; i < axes.Length; i++)
 camera.Orbit(new(30, 900));
 if (camera.Pitch != MathF.PI / 2) throw new Exception("Orbit flipped.");
 camera.Reset();
-if (camera.Offset != Vector2.Zero || camera.Zoom != 1 || camera.Yaw != -0.6f || camera.Pitch != 0.35f)
+if (camera.Offset != Vector2.Zero || camera.Zoom != 1 || camera.Yaw != -0.6f || camera.Pitch != -0.42f)
     throw new Exception("Camera reset failed.");
+foreach (bool perspective in new[] { true,false })
+{
+    var lens = new ViewProjection(perspective,1);
+    var near = lens.Project(new Vector3(1,-.7f,0));
+    var far = lens.Project(new Vector3(1,.7f,0));
+    if ((near.X > far.X) != perspective) throw new Exception("Projection depth cue failed.");
+    foreach (float y in new[] { -.95f,0,.8f })
+    {
+        var worldPoint = new Vector3(.35f,y,-.4f);
+        var projected = lens.Project(worldPoint);
+        var ray = lens.Ray(new Vector2(projected.X,projected.Z));
+        if (Vector3.Distance(ray.Start+ray.Direction*(y-ray.Start.Y),worldPoint) > 1e-5f ||
+            Math.Abs(lens.ReciprocalW(projected.Y)*lens.W(y)-1) > 1e-5f)
+            throw new Exception("Projection, UV and pick ray disagree.");
+        if (!float.IsFinite(MeshPicker.Nearest([worldPoint-Vector3.UnitX-Vector3.UnitZ,worldPoint+Vector3.UnitX-Vector3.UnitZ,
+            worldPoint+Vector3.UnitZ],[0,1,2],ray.Start,ray.Direction)))
+            throw new Exception("Projected face was not picked.");
+    }
+    var aGrid = new Vector3(1,-30,0);
+    var bGrid = new Vector3(1,30,0);
+    if (!lens.ClipGrid(ref aGrid,ref bGrid) || lens.W(aGrid.Y) < .149f || lens.W(bGrid.Y) > 5.001f)
+        throw new Exception("Grid crossed camera plane.");
+}
 Console.WriteLine("Camera checks passed.");
 
 Vector3[] vertices = [new(-1,1,-1), new(1,1,-1), new(0,1,1),

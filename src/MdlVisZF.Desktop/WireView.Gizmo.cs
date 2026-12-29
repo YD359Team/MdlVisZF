@@ -19,7 +19,7 @@ internal sealed partial class WireView
         if (!CanEdit || Tool != PointerTool.Select || (_pose != null && !CanPose)) return -1;
         var pivot = CanPose ? default : _edit != null ? _edit.Pivot + (_valid ? _edit.Shift : default) :
             GeometryTransform.Center(_selection!, VertexMode ? Vertices : null);
-        var center = CanPose ? JointCenter() : CenterOf(pivot);
+        var center = PivotPixel(CanPose ? JointWorld() : pivot + _edits!.Offset(_selection!));
         if (!float.IsFinite(center.LengthSquared())) return -1;
         float best = 7;
         int hit = -1;
@@ -43,8 +43,8 @@ internal sealed partial class WireView
             Vector2 label;
             if (_operation == Operation.Rotate)
             {
-                Vector2 u = ScreenVector(WorldAxis((i+1)%3));
-                Vector2 v = ScreenVector(WorldAxis((i+2)%3));
+                Vector2 u = ScreenVector(WorldAxis((i+1)%3),center);
+                Vector2 v = ScreenVector(WorldAxis((i+2)%3),center);
                 var last = center + u * HandleSize;
                 for (int j = 1; j <= 64; j++)
                 {
@@ -57,7 +57,7 @@ internal sealed partial class WireView
             }
             else
             {
-                var dir = ScreenVector(WorldAxis(i));
+                var dir = ScreenVector(WorldAxis(i),center);
                 if (dir.LengthSquared() < .01f) continue;
                 var unit = Vector2.Normalize(dir);
                 var end = center + HandleSize * dir;

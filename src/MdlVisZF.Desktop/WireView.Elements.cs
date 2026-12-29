@@ -70,7 +70,8 @@ internal sealed partial class WireView
             && p.Y >= Math.Min(start.Y,end.Y) && p.Y <= Math.Max(start.Y,end.Y);
         Vector2 Pos(int i) => new(screen[i].X,screen[i].Y);
         var rotation = CameraRotation;
-        float Depth(int i) => Vector3.Transform(points[i],rotation).Y;
+        var lens = Lens;
+        float Depth(int i) => lens.Project(Vector3.Transform(points[i],rotation)).Y;
         float best = 49, nearest = float.PositiveInfinity;
         MeshEdge? edge = null;
         int face = -1;
