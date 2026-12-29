@@ -225,6 +225,30 @@ try {
     await Promise.all([oneMesh(), more(0)]);
     await checkSolid();
     await click(/^Grid: Z = 0$/);
+    async function studioFrame() {
+        await page.mouse.move(14,32);
+        await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+        return (await page.screenshot({clip:{x:220,y:200,width:560,height:470}})).toString("base64");
+    }
+    const contact = await studioFrame();
+    await more(2);
+    const plain = await studioFrame();
+    const shadowPixels = await page.evaluate(async ([a,b]) => {
+        const pixels = async png => {
+            const bmp = await createImageBitmap(await (await fetch("data:image/png;base64,"+png)).blob());
+            const ctx = new OffscreenCanvas(bmp.width,bmp.height).getContext("2d");
+            ctx.drawImage(bmp,0,0);
+            return ctx.getImageData(0,0,bmp.width,bmp.height).data;
+        };
+        const before=await pixels(a), after=await pixels(b);
+        let count=0;
+        for(let i=0;i<before.length;i+=4)
+            if (after[i+2]-before[i+2]>3 && after[i+1]>before[i+1]) count++;
+        return count;
+    },[contact,plain]);
+    if (shadowPixels < 100) throw new Error("Missing soft contact shadow " + shadowPixels);
+    console.log("Verified studio contact shadow pixels",shadowPixels);
+    await more(2);
     await click(/^Grid: Base$/);
     await click(/^Grid: Off$/);
     await page.getByRole("button", {name:/^Grid: Z = 0$/}).waitFor({state:"attached",timeout:5000});
@@ -769,6 +793,11 @@ try {
     console.log("Verified pose key insertion, deletion and undo");
     if (errors.length || writes.length) throw new Error(JSON.stringify({errors, writes}));
     console.log("Demo restored at " + url);
+    let trianglePass = false;
+    page.on("console", event => {
+        if (event.text().includes("MDX WebGL2 triangle pass active")) trianglePass = true;
+        if (event.text().includes("MDX WebGL2 fallback")) errors.push(event.text());
+    });
     const gpu = new URL(url);
     gpu.searchParams.set("webgl2","1");
     await Promise.all([loaded(), page.goto(gpu.href,{timeout:90000})]);
@@ -777,6 +806,21 @@ try {
     await page.getByRole("button",{name:/^Ortho ›$/}).waitFor({state:"attached",timeout:5000});
     const webgl = await page.evaluate(() => !!document.getElementById("zf-canvas").getContext("webgl2"));
     if (errors.length || writes.length) throw new Error(JSON.stringify({errors,writes}));
+    if (webgl && !trianglePass) throw new Error("Missing MDX WebGL2 triangle pass");
+    if (webgl) {
+        const teal = await readPixels(async ({base64}) => {
+            const bmp = await createImageBitmap(await (await fetch("data:image/png;base64,"+base64)).blob());
+            const ctx = new OffscreenCanvas(bmp.width,bmp.height).getContext("2d");
+            ctx.drawImage(bmp,0,0);
+            const data = ctx.getImageData(20,200,750,500).data;
+            let count = 0;
+            for (let i=0; i<data.length; i+=4)
+                if (data[i+1]>125 && data[i+1]-data[i]>60 && Math.abs(data[i+1]-data[i+2])<25) count++;
+            return count;
+        });
+        if (teal < 2500) throw new Error("Missing GPU diffuse texture " + teal);
+        console.log("Verified WebGL2 MDX texture pixels",teal);
+    }
     console.log(webgl ? "Verified WebGL2 projection toggle" : "Verified canvas fallback");
 } catch (error) {
     for (const context of browser.contexts())
