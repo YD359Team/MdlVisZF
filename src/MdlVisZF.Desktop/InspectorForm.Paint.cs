@@ -14,9 +14,7 @@ internal sealed partial class SceneEditor
 {
     private readonly Button _paint = new() { Text = "Paint", ToolTip = "Open texture paint window" };
     private readonly HashSet<int> _paintDirty = [];
-    private sealed record Stroke(int Id,PreviewTexture Before,bool WasFixed,bool WasDirty,
-        PreviewTexture.PaintArea Area,WeakReference<PreviewTexture> After);
-    private readonly List<Stroke> _strokes = [];
+    private readonly PreviewTexture.PaintHistory _strokes = new();
     private int _paintTarget = -1;
     private uint _brushRgb = 0xf06030;
     private int _paintRadius = 4;
@@ -58,6 +56,7 @@ internal sealed partial class SceneEditor
         var canvas = new PaintCanvas(_uv.SurfaceFor(image)) { Radius = _paintRadius };
         var done = new Button { Text = "Done painting" };
         var undo = new Button { Text = "Undo paint", ToolTip = "Undo stroke · Ctrl+Z" };
+        var redo = new Button { Text = "Redo paint", ToolTip = "Redo stroke · Ctrl+Y or Ctrl+Shift+Z" };
         var fit = new Button { Text = "Fit" };
         var png = new Button { Text = "PNG", ToolTip = "Export this texture separately" };
         var tga = new Button { Text="TGA",ToolTip="32-bit RGBA texture" };
@@ -65,7 +64,7 @@ internal sealed partial class SceneEditor
         var bar = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 5, Docking = Dock.Top,
-            Padding = new(6), OverflowX = Overflow.Auto, Children = { done, undo, fit, png, tga, blp }
+            Padding = new(6), OverflowX = Overflow.Auto, Children = { done, undo, redo, fit, png, tga, blp }
         };
         StyleToolbar(bar);
         EditorIcons.Active(done,true);
@@ -180,45 +179,43 @@ internal sealed partial class SceneEditor
         dropper.Click += (_,_) => Pick(!canvas.Picking);
         fit.Click += (_,_) => canvas.Fit();
         done.Click += (_,_) => window.Accept(true);
-        undo.IsEnabled=_strokes.Any(s=>s.Id==id);
-        void Show(PreviewTexture current,PreviewTexture.PaintArea area)
+        void UpdateHistory(PreviewTexture current)
         {
-            _images[id]=current;
-            canvas.UpdateImage(current,area);
+            undo.IsEnabled=_strokes.CanRestore(id,current);
+            redo.IsEnabled=_strokes.CanRestore(id,current,redo:true);
+        }
+        UpdateHistory(image);
+
+        void Show(PreviewTexture.PaintHistory.Change? change)
+        {
+            if (change==null) return;
+            if (change.Dirty) _paintDirty.Add(id);
+            else _paintDirty.Remove(id);
+            if (change.Fixed) _fixedImages[id]=change.Image;
+            else _fixedImages.Remove(id);
+            _images[id]=change.Image;
+            canvas.UpdateImage(change.Image,change.Area);
             _view.Bind(_assets,_images);
             RefreshSurface();
-            undo.IsEnabled=_strokes.Any(s=>s.Id==id);
+            UpdateHistory(change.Image);
         }
         canvas.Painted += (points,r,color) =>
         {
             if (!_images.TryGetValue(id,out var before)) return;
             try
             {
-                var after = before.Paint(points,r,color,out var area);
-                _strokes.Add(new(id,before,_fixedImages.ContainsKey(id),_paintDirty.Contains(id),area,new(after)));
-                while (_strokes.Count>64 || _strokes.Sum(s=>(long)s.Before.Pixels.Length)>32*1024*1024)
-                    _strokes.RemoveAt(0);
-                _paintDirty.Add(id);
-                _fixedImages[id] = after;
-                Show(after,area);
+                Show(_strokes.Paint(id,before,points,r,color,_fixedImages.ContainsKey(id),_paintDirty.Contains(id)));
             }
             catch (InvalidOperationException ex) { status.Text = ex.Message; }
         };
-        void UndoStroke()
+        void Restore(bool forward)
         {
-            if (canvas.CancelGesture()) return;
-            int i = _strokes.FindLastIndex(s=>s.Id==id);
-            if (i<0) return;
-            var stroke = _strokes[i];
-            _strokes.RemoveAt(i);
-            if (!stroke.WasDirty) _paintDirty.Remove(id);
-            if (stroke.WasFixed) _fixedImages[id] = stroke.Before;
-            else _fixedImages.Remove(id);
-            var area=stroke.After.TryGetTarget(out var after) && _images.GetValueOrDefault(id)==after
-                ? stroke.Area : new PreviewTexture.PaintArea(0,0,stroke.Before.Width,stroke.Before.Height);
-            Show(stroke.Before,area);
+            if (canvas.CancelGesture() || !_images.TryGetValue(id,out var current)) return;
+            Show(_strokes.Restore(id,current,forward));
+            UpdateHistory(_images[id]);
         }
-        undo.Click += (_,_) => UndoStroke();
+        undo.Click += (_,_) => Restore(false);
+        redo.Click += (_,_) => Restore(true);
         window.PreviewKeyDown += (_,e) =>
         {
             if (e.Key==Key.Escape && (canvas.CancelGesture() || canvas.Picking))
@@ -226,9 +223,9 @@ internal sealed partial class SceneEditor
                 Pick(false);
                 e.Handled=true;
             }
-            if (e.Key==Key.Z && e.Modifiers.HasFlag(KeyModifiers.Control) && window.FocusedElement is not TextBox)
+            if (e.Key is Key.Z or Key.Y && e.Modifiers.HasFlag(KeyModifiers.Control) && window.FocusedElement is not TextBox)
             {
-                UndoStroke();
+                Restore(e.Key==Key.Y || e.Modifiers.HasFlag(KeyModifiers.Shift));
                 e.Handled=true;
             }
         };

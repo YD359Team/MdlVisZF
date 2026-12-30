@@ -55,6 +55,8 @@ jobs:
           dotnet-version: '10.0.x'
       - run: dotnet build samples/ChunkStats -c Release
       - run: dotnet run --project tests/Checks -c Release -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll GeometryDemo.mdx
+      - name: Measure paint history and display updates
+        run: dotnet run --project tests/PaintBench -c Release
       - uses: ./.github/actions/archive-readers
       - run: dotnet publish src/MdlVisZF.Linux -c Release -r linux-x64 --self-contained true -o preview
       - run: |

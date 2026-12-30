@@ -96,6 +96,18 @@ falls back to CPU rendering on a context or shader failure. Readback and
 buffer uploads can dominate frame time, so compare both modes on target hardware.
 Use `-p:UseZfWebGl=false` for a Canvas-only browser build.
 
+## Measuring paint overhead
+
+Run `dotnet run --project tests/PaintBench -c Release` on .NET 10. The Linux
+CI job runs the same check. Each case stamps a radius-8 brush twelve times at
+the center of an opaque 2048 × 2048 texture, alternating two colors. The
+baseline simulates the 0.2.0 full undo snapshots and two full display copies
+with the same brush algorithm. The current case uses the editor's patch history
+and shared WritableBitmap. The benchmark reports the median of three warmed
+runs, managed allocations per stamp on the current thread and retained pixel
+payloads. It excludes drawing, renderer uploads, input events and file I/O.
+Timing is informational. Pixel equality, undo and patch sizes are assertions.
+
 ## Application artwork
 
 The repository logo is the original transparent WebP in `assets`. Run

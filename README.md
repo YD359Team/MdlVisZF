@@ -460,7 +460,9 @@ Open **UV → Paint** on a textured mesh for a dedicated painting window.
 Choose a swatch, click the color chip for the spectrum or type a HEX value.
 Right-click the texture to sample RGB, or use **Eyedropper**. Alpha stays locked.
 Zoom with the wheel, pan with middle drag and use **Fit** to recenter.
-**Undo paint** affects the active texture. Export **PNG**, **TGA** or **BLP** separately for each
+**Undo paint** and **Redo paint** affect only the active texture. Use Ctrl+Z and Ctrl+Y
+or Ctrl+Shift+Z outside a text field. Each scene keeps up to 64 brush strokes
+within 32 MiB of RGB changes, including redo. Export **PNG**, **TGA** or **BLP** separately for each
 texture before switching models. Output uses the decoded preview dimensions,
 which may be smaller than the original. MDX export does not embed these pixels.
 

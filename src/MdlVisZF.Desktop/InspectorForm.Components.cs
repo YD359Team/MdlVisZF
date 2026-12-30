@@ -56,7 +56,7 @@ internal sealed partial class SceneEditor
                 removed.Add(new(id,_fixedImages[id],_paintDirty.Remove(id)));
                 _fixedImages.Remove(id);
             }
-            _strokes.RemoveAll(s=>s.Id>=count);
+            _strokes.ForgetFrom(count);
             _redoImages[_document.ImportedMaterials+1]=removed;
         }
         if (redo==true && _redoImages.Remove(_document.ImportedMaterials,out var restored))

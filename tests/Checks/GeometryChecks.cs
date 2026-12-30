@@ -40,6 +40,7 @@ internal static class GeometryChecks
         var raw=image.ToTga();
         raw[21]=73;
         var alpha=PreviewTexture.Read(new MemoryStream(raw));
+        PaintHistoryChecks.Run(alpha);
         var blp=alpha.ToBlp();
         if (BitConverter.ToInt32(blp,32)!=1180+8192) throw new Exception("Missing second mip.");
         foreach (var encoded in new[]{alpha.ToPng(),alpha.ToTga(),blp})

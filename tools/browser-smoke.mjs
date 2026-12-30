@@ -660,6 +660,10 @@ try {
         if (format==="TGA" ? bytes[16]!==32 : bytes.toString("ascii",0,4)!=="BLP1") throw new Error(format+" export");
     }
     await click(/^Undo paint$/);
+    if (await paintPixel()!=="255,0,255,255") throw new Error("Undo did not restore original RGB");
+    await click(/^Redo paint$/);
+    if (await paintPixel()!=="240,96,48,255") throw new Error("Redo did not restore stroke");
+    await click(/^Undo paint$/);
     await click(/^Swatch #429EFF$/);
     await brushPoint();
     if (await paintPixel()!=="66,158,255,255") throw new Error("Palette colour");
@@ -677,7 +681,12 @@ try {
     await click(/^Undo paint$/);
     if (await paintPixel()!=="255,0,255,255") throw new Error("Paint history after reopen");
     await click(/^Done painting$/);
-    console.log("Verified paint dialog, swatches, texture eyedropper, PNG and persistent undo");
+    await click(/^Paint$/);
+    await click(/^Redo paint$/);
+    if (await paintPixel()!=="66,158,255,255") throw new Error("Redo after reopening paint window failed");
+    await click(/^Undo paint$/);
+    await click(/^Done painting$/);
+    console.log("Verified paint dialog, swatches, texture eyedropper, PNG and persistent undo/redo");
     await click(/^Flip U$/);
     const flipped = await transform();
     if (flipped.readFloatLE(flipped.indexOf("UVBS")+8) !== 1) throw new Error("Flip U failed");
