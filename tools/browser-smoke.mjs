@@ -1005,7 +1005,7 @@ try {
     await page.keyboard.type("2");
     await click(/^Pin pivot$/);
     // The modal form closes before the owner is reactivated and the viewport regains focus.
-    await page.waitForFunction(()=>document.body.textContent.includes("Pivot · Pinned  2"),null,{timeout:5000});
+    await page.waitForFunction(()=>/Pivot · Pinned\s+2\s+0\s+0/.test(document.body.textContent),null,{timeout:5000});
     const atPin = await transform("s","x","2","Enter");
     if (Math.abs(atPin.readFloatLE(pos)-(2*baseline.readFloatLE(pos)-2))>.0001)
         throw new Error("Pinned pivot lost model-space coordinates: "+JSON.stringify({x:atPin.readFloatLE(pos),start:baseline.readFloatLE(pos)}));
