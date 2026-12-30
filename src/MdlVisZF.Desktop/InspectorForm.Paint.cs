@@ -39,12 +39,13 @@ internal sealed partial class SceneEditor
         {
             int id = _paintTarget;
             if (!_images.TryGetValue(id,out var image)) return;
-            using var window = CreatePaintWindow(id,image,picker,download);
+            using var session=_strokes.OpenSession(id);
+            using var window = CreatePaintWindow(id,image,session,picker,download);
             await window.ShowDialogAsync<bool>(_owner);
         };
     }
 
-    private Form CreatePaintWindow(int id,PreviewTexture image,Func<string,string?>? picker,Action<string,byte[]>? download)
+    private Form CreatePaintWindow(int id,PreviewTexture image,PreviewTexture.PaintHistory.Session session,Func<string,string?>? picker,Action<string,byte[]>? download)
     {
         var window = new Form
         {
@@ -204,14 +205,14 @@ internal sealed partial class SceneEditor
             if (!_images.TryGetValue(id,out var before)) return;
             try
             {
-                Show(_strokes.Paint(id,before,points,r,color,_fixedImages.ContainsKey(id),_paintDirty.Contains(id)));
+                Show(session.Paint(before,points,r,color,_fixedImages.ContainsKey(id),_paintDirty.Contains(id)));
             }
             catch (InvalidOperationException ex) { status.Text = ex.Message; }
         };
         void Restore(bool forward)
         {
             if (canvas.CancelGesture() || !_images.TryGetValue(id,out var current)) return;
-            Show(_strokes.Restore(id,current,forward));
+            Show(session.Restore(current,forward));
             UpdateHistory(_images[id]);
         }
         undo.Click += (_,_) => Restore(false);

@@ -61,12 +61,18 @@ void main(){
 }`;
 
 let gl, program, locations, buffers, blank, output, reported=false;
-const cache=new Map();
+const cache=new Map(), geometry=new Map();
+let staticBytes=0;
+const staticBudget=32*1024*1024;
+let staging=new Uint8Array(0);
 let used=0;
 const view=new Float32Array(15);
 function bytes(span) {
     // The .NET memory view expires as soon as the import returns.
-    return span.slice();
+    if(staging.length<span.length) staging=new Uint8Array(span.length);
+    const target=staging.subarray(0,span.length);
+    span.copyTo(target);
+    return target;
 }
 function create(){
     const canvas=document.createElement("canvas");
@@ -94,7 +100,7 @@ function create(){
         gl.bindTexture(gl.TEXTURE_2D,blank);
         gl.uniform1i(uniform(name),i);
     }
-    buffers=[gl.createBuffer(),gl.createBuffer(),gl.createBuffer()];
+    buffers=[gl.createBuffer()];
     gl.enable(gl.DEPTH_TEST);
     gl.disable(gl.DITHER);
     return true;
@@ -117,10 +123,27 @@ export function begin(width,height,matrix){
     return true;
 }
 
-export function texture(slot,id,width,height,data){
+export function texture(slot,id,width,height,revision,x,y,w,h,data,patch){
     gl.activeTexture(gl.TEXTURE0+slot);
     let entry=cache.get(id);
-    if(entry) cache.delete(id);
+    if(entry) {
+        cache.delete(id);
+        gl.bindTexture(gl.TEXTURE_2D,entry.object);
+        if(revision!==entry.revision){
+            // A hidden viewport may have missed several edits. LastChange
+            // covers only a single revision, so refresh everything on a gap.
+            if(revision===entry.revision+1 && w>0){
+                gl.pixelStorei(gl.UNPACK_ROW_LENGTH,width);
+                try {
+                    gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,w,h,gl.RGBA,gl.UNSIGNED_BYTE,bytes(patch));
+                } finally {
+                    gl.pixelStorei(gl.UNPACK_ROW_LENGTH,0);
+                }
+            } else {
+                gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,bytes(data));
+            }
+        }
+    }
     else {
         entry={object:gl.createTexture(),size:width*height*4};
         gl.bindTexture(gl.TEXTURE_2D,entry.object);
@@ -131,26 +154,49 @@ export function texture(slot,id,width,height,data){
         gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,bytes(data));
         used+=entry.size;
     }
-    gl.bindTexture(gl.TEXTURE_2D,entry.object);
+    entry.revision=revision;
     cache.set(id,entry);
 }
 
-export function draw(positions,indices,uv,flags,wrap){
+// A Geoset is replaced on UV or topology edits. Only the deformed
+// positions change during playback. Each pane shares this bounded cache.
+export function draw(meshId,positions,indices,uv,flags,wrap){
     gl.uniform1i(locations.flags,flags);
     gl.uniform2i(locations.wrapMode,wrap&1,(wrap>>1)&1);
-    function attribute(i,data,components){
-        gl.bindBuffer(gl.ARRAY_BUFFER,buffers[i]);
-        gl.bufferData(gl.ARRAY_BUFFER,bytes(data),gl.STREAM_DRAW);
-        gl.vertexAttribPointer(i,components,gl.FLOAT,false,0,0);
-        gl.enableVertexAttribArray(i);
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffers[0]);
+    gl.bufferData(gl.ARRAY_BUFFER,bytes(positions),gl.STREAM_DRAW);
+    gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+    gl.enableVertexAttribArray(0);
+
+    let entry=geometry.get(meshId);
+    if(entry) geometry.delete(meshId);
+    else {
+        entry={indices:gl.createBuffer(),uv:null,size:indices.length};
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,entry.indices);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,bytes(indices),gl.STATIC_DRAW);
+        staticBytes+=indices.length;
     }
-    attribute(0,positions,3);
-    if(flags&2) attribute(1,uv,2);
-    else gl.disableVertexAttribArray(1);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,buffers[2]);
-    const elements=bytes(indices);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,elements,gl.STREAM_DRAW);
-    gl.drawElements(gl.TRIANGLES,elements.length/2,gl.UNSIGNED_SHORT,0);
+    if(flags&2){
+        if(!entry.uv){
+            entry.uv=gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER,entry.uv);
+            gl.bufferData(gl.ARRAY_BUFFER,bytes(uv),gl.STATIC_DRAW);
+            entry.size+=uv.length;
+            staticBytes+=uv.length;
+        } else gl.bindBuffer(gl.ARRAY_BUFFER,entry.uv);
+        gl.vertexAttribPointer(1,2,gl.FLOAT,false,0,0);
+        gl.enableVertexAttribArray(1);
+    } else gl.disableVertexAttribArray(1);
+    geometry.set(meshId,entry);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,entry.indices);
+    gl.drawElements(gl.TRIANGLES,indices.length/2,gl.UNSIGNED_SHORT,0);
+    while(staticBytes>staticBudget || geometry.size>1024){
+        const [key,old]=geometry.entries().next().value;
+        gl.deleteBuffer(old.indices);
+        if(old.uv) gl.deleteBuffer(old.uv);
+        staticBytes-=old.size;
+        geometry.delete(key);
+    }
     while(used>64*1024*1024 || cache.size>1024){
         const [id,entry]=cache.entries().next().value;
         gl.deleteTexture(entry.object);

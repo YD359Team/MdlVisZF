@@ -8,16 +8,40 @@ public sealed partial class PreviewTexture
 {
     public readonly record struct PaintArea(int X,int Y,int Width,int Height);
 
-    // One immutable copy per stroke. Preserve coverage, including team-colour masks.
+    public int Revision { get; private set; }
+    public PaintArea LastChange { get; private set; }
+
+    private PreviewTexture CopyPixels()
+    {
+        var copy=new PreviewTexture(Width,Height);
+        _pixels.CopyTo(copy._pixels,0);
+        return copy;
+    }
+
+    // Public one-shot operations always produce an independent image.
     public PreviewTexture Paint(IReadOnlyList<Vector2> path,int radius,uint rgb) =>
         Paint(path,radius,rgb,out _);
 
     public PreviewTexture Paint(IReadOnlyList<Vector2> path,int radius,uint rgb,out PaintArea area)
     {
+        var copy=CopyPixels();
+        area=VisitStroke(path,radius,rgb,(x,y,width)=>{
+            int k=(y*Width+x)*4;
+            for (int i=0;i<width;i++,k+=4)
+            {
+                copy._pixels[k]=(byte)(rgb>>16);
+                copy._pixels[k+1]=(byte)(rgb>>8);
+                copy._pixels[k+2]=(byte)rgb;
+            }
+        });
+        return copy;
+    }
+
+    // A bounds-only pass validates the complete path before any live edits.
+    private PaintArea VisitStroke(IReadOnlyList<Vector2> path,int radius,uint rgb,Action<int,int,int>? row)
+    {
         if (radius is <1 or >64 || path.Count is <1 or >8192 || rgb>0xffffff)
             throw new ArgumentOutOfRangeException();
-        var copy = new PreviewTexture(Width,Height);
-        _pixels.CopyTo(copy._pixels,0);
         int left=Width,top=Height,right=0,bottom=0;
         void Stamp(Vector2 point)
         {
@@ -26,16 +50,12 @@ public sealed partial class PreviewTexture
             top=Math.Min(top,y-radius);
             right=Math.Max(right,x+radius+1);
             bottom=Math.Max(bottom,y+radius+1);
+            if (row==null) return;
             for (int j=Math.Max(0,y-radius);j<=Math.Min(y+radius,Height-1);j++)
             {
-                int dx = (int)Math.Sqrt(radius*radius-(y-j)*(y-j));
-                for (int i=Math.Max(0,x-dx);i<=Math.Min(Width-1,x+dx);i++)
-                {
-                    int k = (j*Width+i)*4;
-                    copy._pixels[k] = (byte)(rgb>>16);
-                    copy._pixels[k+1] = (byte)(rgb>>8);
-                    copy._pixels[k+2] = (byte)rgb;
-                }
+                int dx=(int)Math.Sqrt(radius*radius-(y-j)*(y-j));
+                int start=Math.Max(0,x-dx);
+                row(start,j,Math.Min(Width,x+dx+1)-start);
             }
         }
         Vector2 previous = default;
@@ -55,8 +75,7 @@ public sealed partial class PreviewTexture
         }
         left=Math.Max(0,left);
         top=Math.Max(0,top);
-        area=new(left,top,Math.Min(Width,right)-left,Math.Min(Height,bottom)-top);
-        return copy;
+        return new(left,top,Math.Min(Width,right)-left,Math.Min(Height,bottom)-top);
     }
 
     public byte[] ToPng()

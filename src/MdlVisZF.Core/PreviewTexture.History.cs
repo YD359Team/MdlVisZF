@@ -16,6 +16,43 @@ public sealed partial class PreviewTexture
         public int Bytes => _undo.Sum(s=>s.Delta.Length)+_redo.Sum(s=>s.Delta.Length);
         public int Count => _undo.Count+_redo.Count;
 
+        // Only a modal editor may reuse its private copy. Snapshots returned
+        // by the ordinary Paint/Restore API remain independent.
+        public sealed class Session : IDisposable
+        {
+            private readonly PaintHistory _history;
+            private readonly int _id;
+            private PreviewTexture? _working;
+            private bool _closed;
+
+            internal Session(PaintHistory history,int id) => (_history,_id)=(history,id);
+
+            public Change? Paint(PreviewTexture image,IReadOnlyList<Vector2> path,int radius,uint rgb,
+                bool wasFixed,bool wasDirty)
+            {
+                ObjectDisposedException.ThrowIf(_closed,this);
+                var result=_history.PaintCore(_id,image,path,radius,rgb,wasFixed,wasDirty,_working);
+                if (result!=null) _working=result.Image;
+                return result;
+            }
+
+            public Change? Restore(PreviewTexture image,bool redo=false)
+            {
+                ObjectDisposedException.ThrowIf(_closed,this);
+                var result=_history.RestoreCore(_id,image,redo,_working);
+                if (result!=null) _working=result.Image;
+                return result;
+            }
+
+            public void Dispose()
+            {
+                _working=null;
+                _closed=true;
+            }
+        }
+
+        public Session OpenSession(int id)=>new(this,id);
+
         public void Clear()
         {
             _heads.Clear();
@@ -49,27 +86,38 @@ public sealed partial class PreviewTexture
         }
 
         public Change? Paint(int id,PreviewTexture image,IReadOnlyList<Vector2> path,int radius,uint rgb,
-            bool wasFixed,bool wasDirty)
+            bool wasFixed,bool wasDirty) => PaintCore(id,image,path,radius,rgb,wasFixed,wasDirty,null);
+
+        private Change? PaintCore(int id,PreviewTexture image,IReadOnlyList<Vector2> path,int radius,uint rgb,
+            bool wasFixed,bool wasDirty,PreviewTexture? working)
         {
-            var next=image.Paint(path,radius,rgb,out var area);
+            if (path.Count is <1 or >8192) throw new ArgumentOutOfRangeException(nameof(path));
+            var points=path as Vector2[] ?? path.ToArray();
+            var area=image.VisitStroke(points,radius,rgb,null);
             var delta=new byte[area.Width*area.Height*3];
-            int pos=0;
             bool changed=false;
-            for (int y=area.Y;y<area.Y+area.Height;y++)
-            {
-                int i=(y*image.Width+area.X)*4;
-                for (int x=0;x<area.Width;x++,i+=4)
-                    for (int c=0;c<3;c++)
-                    {
-                        byte d=(byte)(image._pixels[i+c]^next._pixels[i+c]);
-                        delta[pos++]=d;
-                        changed|=d!=0;
-                    }
-            }
+            image.VisitStroke(points,radius,rgb,(x,y,width)=>{
+                int i=(y*image.Width+x)*4;
+                int pos=((y-area.Y)*area.Width+x-area.X)*3;
+                for (int j=0;j<width;j++,i+=4)
+                {
+                    // A pixel may be stamped more than once. Always compare
+                    // against the still-unmodified source, even on overlaps.
+                    byte r=(byte)(image._pixels[i]^(rgb>>16));
+                    byte g=(byte)(image._pixels[i+1]^(rgb>>8));
+                    byte b=(byte)(image._pixels[i+2]^rgb);
+                    delta[pos++]=r;
+                    delta[pos++]=g;
+                    delta[pos++]=b;
+                    changed|=(r|g|b)!=0;
+                }
+            });
             if (!changed) return null;
             CheckSource(id,image);
+            var stroke=new Stroke(id,area,delta,wasFixed,wasDirty);
+            var next=Apply(image,stroke,working);
             _redo.RemoveAll(s=>s.Id==id);
-            _undo.Add(new(id,area,delta,wasFixed,wasDirty));
+            _undo.Add(stroke);
             _heads[id]=new(next);
             // Oldest redo is furthest away. Removing it never breaks a chain.
             while (Count>64 || Bytes>32*1024*1024)
@@ -82,16 +130,26 @@ public sealed partial class PreviewTexture
             return new(next,area,true,true);
         }
 
-        public Change? Restore(int id,PreviewTexture image,bool redo=false)
+        public Change? Restore(int id,PreviewTexture image,bool redo=false) => RestoreCore(id,image,redo,null);
+
+        private Change? RestoreCore(int id,PreviewTexture image,bool redo,PreviewTexture? working)
         {
             CheckSource(id,image);
             var source=redo ? _redo : _undo;
             int index=source.FindLastIndex(s=>s.Id==id);
             if (index<0) return null;
             var stroke=source[index];
+            var next=Apply(image,stroke,working);
+            source.RemoveAt(index);
+            (redo ? _undo : _redo).Add(stroke);
+            _heads[id]=new(next);
+            return new(next,stroke.Area,redo || stroke.WasFixed,redo || stroke.WasDirty);
+        }
+
+        private static PreviewTexture Apply(PreviewTexture image,Stroke stroke,PreviewTexture? working)
+        {
+            var next=ReferenceEquals(working,image) ? image : image.CopyPixels();
             var area=stroke.Area;
-            var next=new PreviewTexture(image.Width,image.Height);
-            image._pixels.CopyTo(next._pixels,0);
             int pos=0;
             for (int y=area.Y;y<area.Y+area.Height;y++)
             {
@@ -99,10 +157,9 @@ public sealed partial class PreviewTexture
                 for (int x=0;x<area.Width;x++,i+=4)
                     for (int c=0;c<3;c++) next._pixels[i+c]^=stroke.Delta[pos++];
             }
-            source.RemoveAt(index);
-            (redo ? _undo : _redo).Add(stroke);
-            _heads[id]=new(next);
-            return new(next,area,redo || stroke.WasFixed,redo || stroke.WasDirty);
+            next.LastChange=area;
+            next.Revision++;
+            return next;
         }
     }
 }

@@ -92,8 +92,10 @@ when context creation fails. WebGL2 draws indexed MDX triangles in a separate co
 perspective-correct UVs and per-fragment lighting. It reads back RGBA for
 the ZF viewport, selection outline and contact shadow. Animation and skinning
 still run on the CPU. Weight Paint uses the CPU depth buffer. The editor
-falls back to CPU rendering on a context or shader failure. Readback and
-buffer uploads can dominate frame time, so compare both modes on target hardware.
+falls back to CPU rendering on a context or shader failure. A 32 MiB cache holds index and UV buffers for up to 1024 geosets.
+Positions still stream on each rendered frame. Changed texture rectangles
+use texSubImage2D. Skipping one or more revisions triggers a complete texture
+refresh. Readback cost still depends on viewport size and hardware.
 Use `-p:UseZfWebGl=false` for a Canvas-only browser build.
 
 ## Measuring paint overhead
@@ -102,8 +104,10 @@ Run `dotnet run --project tests/PaintBench -c Release` on .NET 10. The Linux
 CI job runs the same check. Each case stamps a radius-8 brush twelve times at
 the center of an opaque 2048 × 2048 texture, alternating two colors. The
 baseline simulates the 0.2.0 full undo snapshots and two full display copies
-with the same brush algorithm. The current case uses the editor's patch history
-and shared WritableBitmap. The benchmark reports the median of three warmed
+with the same brush algorithm. The second case uses patch history and a shared
+WritableBitmap with an independent texture per stroke. The third uses the
+modal editor's private working image, copied once on first edit. Allocations
+after the first stroke are measured separately. The benchmark reports the median of three warmed
 runs, managed allocations per stamp on the current thread and retained pixel
 payloads. It excludes drawing, renderer uploads, input events and file I/O.
 Timing is informational. Pixel equality, undo and patch sizes are assertions.
