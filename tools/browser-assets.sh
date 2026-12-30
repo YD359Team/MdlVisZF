@@ -7,6 +7,10 @@ if [[ -z "$version" ]] || ! grep -Fq "<Version>$version</Version>" .zf/Directory
 fi
 grep -Fq 'export function presentTile(' .zf/src/ZeppelinForms.Browser/zf.js
 root=src/MdlVisZF.Browser/wwwroot
+grep -Fq "./zf.js?v=$version" "$root/main.js" || {
+    echo "Update the zf.js cache key in main.js to $version." >&2
+    exit 1
+}
 cp .zf/src/ZeppelinForms.Browser/zf.js "$root/"
 cp ".zf/examples/ZF Wasm/wwwroot/fonts/Inter-Regular.ttf" "$root/"
 cp ".zf/examples/ZF Wasm/zf_webgl.cpp" src/MdlVisZF.Browser/

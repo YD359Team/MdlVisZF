@@ -64,8 +64,26 @@ Each viewport reuses its own WritableBitmap, depth buffer, projected points
 and optional outline mask. Desktop and default Canvas rasterize on the CPU. Resize
 both split panes, switch between wire and textured modes, and scrub a clip
 to check for stale pixels. Compare allocation rates after warm-up at fixed
-viewport size. Wire edges and vertex markers use batched drawing calls.
+viewport size. Both the 3D viewport and UV editor pass projected points and MDX indices
+to DrawWireframe. UV markers use FillRectangles and reuse the projection buffer.
+
+The paint dialog and UV editor share one WritableBitmap. A stroke and its undo
+refresh only the affected rectangle when the source matches. Model pixels
+keep straight alpha for sampling and file export. The display copy uses
+premultiplied RGBA. Try a short stroke on a transparent texture, undo it,
+then reopen Paint. A right press during a left drag or a browser blur should
+discard the unfinished stroke. Releasing middle drag over a toolbar should
+end panning.
+
 Keep the browser package and the source of zf.js at the same release.
+The asset script checks the ZF version, presentTile export and import cache
+key. CI builds the Canvas-only NuGet path and publishes the WebGL-capable
+source build with the same JavaScript bridge. To check upstream pointer
+and partial repaint behavior locally, run the following from the root.
+
+```sh
+(cd .zf && node --test tests/browser/pointer.test.mjs tests/browser/present.test.mjs)
+```
 
 For the experimental ZeppelinForms GLES backend append `?webgl2` to the
 demo URL. The pinned ZF checkout supplies the native bridge via

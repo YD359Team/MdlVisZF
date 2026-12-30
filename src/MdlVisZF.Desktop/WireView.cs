@@ -263,7 +263,12 @@ internal sealed partial class WireView : InteractiveControl
 
     protected override void OnPointerCanceled(PointerCancelEventArgs e)
     {
-        EndRigTool();
+        // Browser blur and lost capture cancel just the in-flight gesture.
+        // Leave the selected brush and bone ready for the next stroke.
+        _brushLast = null;
+        _stroke.Clear();
+        _hitMenu = null;
+        _cancelClick = true;
         FinishTransform(false);
         _drag = null;
         _anchor = null;

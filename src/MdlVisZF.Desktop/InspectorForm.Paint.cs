@@ -14,7 +14,8 @@ internal sealed partial class SceneEditor
 {
     private readonly Button _paint = new() { Text = "Paint", ToolTip = "Open texture paint window" };
     private readonly HashSet<int> _paintDirty = [];
-    private sealed record Stroke(int Id,PreviewTexture Before,bool WasFixed,bool WasDirty);
+    private sealed record Stroke(int Id,PreviewTexture Before,bool WasFixed,bool WasDirty,
+        PreviewTexture.PaintArea Area,WeakReference<PreviewTexture> After);
     private readonly List<Stroke> _strokes = [];
     private int _paintTarget = -1;
     private uint _brushRgb = 0xf06030;
@@ -54,7 +55,7 @@ internal sealed partial class SceneEditor
                 Math.Clamp(_owner.ClientSize.Height-72,460,900)),
             WindowStartupLocation = WindowStartupLocation.CenterOwner
         };
-        var canvas = new PaintCanvas(image) { Radius = _paintRadius };
+        var canvas = new PaintCanvas(_uv.SurfaceFor(image)) { Radius = _paintRadius };
         var done = new Button { Text = "Done painting" };
         var undo = new Button { Text = "Undo paint", ToolTip = "Undo stroke · Ctrl+Z" };
         var fit = new Button { Text = "Fit" };
@@ -180,10 +181,10 @@ internal sealed partial class SceneEditor
         fit.Click += (_,_) => canvas.Fit();
         done.Click += (_,_) => window.Accept(true);
         undo.IsEnabled=_strokes.Any(s=>s.Id==id);
-        void Show(PreviewTexture current)
+        void Show(PreviewTexture current,PreviewTexture.PaintArea area)
         {
             _images[id]=current;
-            canvas.UpdateImage(current);
+            canvas.UpdateImage(current,area);
             _view.Bind(_assets,_images);
             RefreshSurface();
             undo.IsEnabled=_strokes.Any(s=>s.Id==id);
@@ -193,13 +194,13 @@ internal sealed partial class SceneEditor
             if (!_images.TryGetValue(id,out var before)) return;
             try
             {
-                var after = before.Paint(points,r,color);
-                _strokes.Add(new(id,before,_fixedImages.ContainsKey(id),_paintDirty.Contains(id)));
+                var after = before.Paint(points,r,color,out var area);
+                _strokes.Add(new(id,before,_fixedImages.ContainsKey(id),_paintDirty.Contains(id),area,new(after)));
                 while (_strokes.Count>64 || _strokes.Sum(s=>(long)s.Before.Pixels.Length)>32*1024*1024)
                     _strokes.RemoveAt(0);
                 _paintDirty.Add(id);
                 _fixedImages[id] = after;
-                Show(after);
+                Show(after,area);
             }
             catch (InvalidOperationException ex) { status.Text = ex.Message; }
         };
@@ -213,7 +214,9 @@ internal sealed partial class SceneEditor
             if (!stroke.WasDirty) _paintDirty.Remove(id);
             if (stroke.WasFixed) _fixedImages[id] = stroke.Before;
             else _fixedImages.Remove(id);
-            Show(stroke.Before);
+            var area=stroke.After.TryGetTarget(out var after) && _images.GetValueOrDefault(id)==after
+                ? stroke.Area : new PreviewTexture.PaintArea(0,0,stroke.Before.Width,stroke.Before.Height);
+            Show(stroke.Before,area);
         }
         undo.Click += (_,_) => UndoStroke();
         window.PreviewKeyDown += (_,e) =>

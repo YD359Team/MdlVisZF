@@ -22,6 +22,7 @@ jobs:
       - run: dotnet workload install wasm-tools --skip-manifest-update
       - run: |
           bash tools/browser-assets.sh
+          (cd .zf && node --test tests/browser/pointer.test.mjs tests/browser/present.test.mjs)
           dotnet build src/MdlVisZF.Browser -c Release -p:UseZfWebGl=false
           dotnet publish src/MdlVisZF.Browser -c Release -o preview
           cmp .zf/src/ZeppelinForms.Browser/zf.js preview/wwwroot/zf.js

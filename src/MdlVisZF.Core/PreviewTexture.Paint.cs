@@ -6,16 +6,26 @@ namespace MdlVisZF.Core;
 
 public sealed partial class PreviewTexture
 {
+    public readonly record struct PaintArea(int X,int Y,int Width,int Height);
+
     // One immutable copy per stroke. Preserve coverage, including team-colour masks.
-    public PreviewTexture Paint(IReadOnlyList<Vector2> path,int radius,uint rgb)
+    public PreviewTexture Paint(IReadOnlyList<Vector2> path,int radius,uint rgb) =>
+        Paint(path,radius,rgb,out _);
+
+    public PreviewTexture Paint(IReadOnlyList<Vector2> path,int radius,uint rgb,out PaintArea area)
     {
         if (radius is <1 or >64 || path.Count is <1 or >8192 || rgb>0xffffff)
             throw new ArgumentOutOfRangeException();
         var copy = new PreviewTexture(Width,Height);
         _pixels.CopyTo(copy._pixels,0);
+        int left=Width,top=Height,right=0,bottom=0;
         void Stamp(Vector2 point)
         {
             int x = Math.Min(Width-1,(int)point.X), y = Math.Min(Height-1,(int)point.Y);
+            left=Math.Min(left,x-radius);
+            top=Math.Min(top,y-radius);
+            right=Math.Max(right,x+radius+1);
+            bottom=Math.Max(bottom,y+radius+1);
             for (int j=Math.Max(0,y-radius);j<=Math.Min(y+radius,Height-1);j++)
             {
                 int dx = (int)Math.Sqrt(radius*radius-(y-j)*(y-j));
@@ -43,6 +53,9 @@ public sealed partial class PreviewTexture
             for (int j=1;j<=steps;j++) Stamp(Vector2.Lerp(previous,p,(float)j/steps));
             previous = p;
         }
+        left=Math.Max(0,left);
+        top=Math.Max(0,top);
+        area=new(left,top,Math.Min(Width,right)-left,Math.Min(Height,bottom)-top);
         return copy;
     }
 

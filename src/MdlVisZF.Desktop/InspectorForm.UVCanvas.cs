@@ -1,7 +1,6 @@
 using System.Numerics;
 using MdlVisZF.Core;
 using ZeppelinForms.Drawing;
-using ZeppelinForms.Drawing.Imaging;
 using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Forms.Controls.Base;
 using ZeppelinForms.Input.Mouse;
@@ -13,8 +12,12 @@ internal sealed class UVCanvas : InteractiveControl
 {
     private Geoset? _mesh;
     private HashSet<int>? _selected;
-    private PreviewTexture? _texture;
-    private Image? _image;
+    private TextureSurface? _surface;
+    internal TextureSurface SurfaceFor(PreviewTexture texture)
+    {
+        if (_surface?.Source!=texture) _surface=new(texture);
+        return _surface;
+    }
     private Point[] _points = [];
     private Point? _start;
     private Vector2 _delta;
@@ -27,11 +30,8 @@ internal sealed class UVCanvas : InteractiveControl
         _mesh = mesh;
         _selected = selected;
         _editable = editable;
-        if (_texture != texture)
-        {
-            _texture = texture;
-            _image = texture == null ? null : new Image(texture.Width, texture.Height, texture.Pixels.ToArray());
-        }
+        if (texture==null) _surface=null;
+        else SurfaceFor(texture);
         InvalidateVisual();
     }
 
@@ -46,7 +46,7 @@ internal sealed class UVCanvas : InteractiveControl
         float side = Side, x = (LocalBounds.Width-side)/2, y = (LocalBounds.Height-side)/2;
         var tile = new Rectangle(x, y, side, side);
         g.FillRectangle(tile, new Color(44, 52, 63));
-        if (_image != null) g.DrawImage(tile, _image);
+        if (_surface != null) g.DrawImage(tile, _surface.Image);
         for (int i = 0; i <= 8; i++)
         {
             float t = i * side / 8;

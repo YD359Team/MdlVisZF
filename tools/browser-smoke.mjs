@@ -632,6 +632,26 @@ try {
             return Array.from(ctx.getImageData(2,2,1,1).data).join();
         },png.toString("base64"));
     }
+    // A second mouse button arrives as pointermove in Chromium. It must
+    // cancel the stroke before the final left release reaches the canvas.
+    await page.mouse.move(528,400);
+    await page.mouse.down();
+    await page.mouse.down({button:"right"});
+    await page.mouse.up({button:"right"});
+    await page.mouse.up();
+    if (await paintPixel()!=="255,0,255,255") throw new Error("Mouse chord committed a cancelled stroke");
+    await page.mouse.move(528,400);
+    await page.mouse.down();
+    await page.mouse.move(565,410);
+    await page.evaluate(()=>window.dispatchEvent(new Event("blur")));
+    await page.mouse.up();
+    if (await paintPixel()!=="255,0,255,255") throw new Error("Blur committed a cancelled stroke");
+    await page.mouse.move(528,400);
+    await page.mouse.down({button:"middle"});
+    await page.mouse.move(1,1);
+    await page.mouse.up({button:"middle"});
+    await click(/^Fit$/);
+    console.log("Verified brush cancellation and release outside the paint canvas");
     await brushPoint();
     if (await paintPixel()!=="240,96,48,255") throw new Error("Initial brush pixel");
     for (const format of ["TGA","BLP"]) {

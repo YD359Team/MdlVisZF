@@ -11,6 +11,13 @@ The demo opens a synthetic crystal model.
 Click a crystal to inspect its material, try **Next LOD**, or choose **Open MDX** for a local file.
 **More → Reload demo** brings back the example. Browser files stay local and the browser host does not load DLLs.
 
+### 0.2.1 development
+
+ZeppelinForms 0.22.2 supplies indexed wireframes in both the viewport and
+UV editor. Texture painting and undo share a display bitmap with the UV
+panel. The browser handles interrupted strokes and button combinations.
+See [build and rendering checks](docs/platforms.md).
+
 ## [Download 0.2.0](https://github.com/YD359Team/MdlVisZF/releases/tag/v0.2.0)
 
 For development snapshots see [desktop CI](https://github.com/YD359Team/MdlVisZF/actions/workflows/ci.yml) or [Browser preview](https://github.com/YD359Team/MdlVisZF/actions/workflows/browser.yml).
