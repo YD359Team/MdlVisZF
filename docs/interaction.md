@@ -580,11 +580,18 @@ and bone weights are inherited from the original corners.
   28 triangles and 12 selected rows. Move those rows, then undo twice. Percentages
   count from the lower row index. Crossings through vertices, branching edges and
   mismatched normals, weights, tangents or extra UVs are rejected.
-- Pause in Pose mode. Choose Move or Scale, open **Graph**, pick X, Y or Z and drag
-  the amber marker. The original curve stays visible. The time snaps near existing
-  keys. **Apply key** sets one value and samples the other two axes at that time.
-  Changing axis resets the draft. Cancel leaves the model unchanged. Use the key
-  sheet to move keys in time. Rotation stays in the axis-angle inspector.
+- Pause in Pose mode. Choose Move or Scale, open **Graph** and pick X, Y or Z.
+  Click in an empty time column to insert a key at that value. The other axes
+  start with the interpolated values of the draft. The gray curve shows the
+  original and the colored curve previews the draft. Switching axes keeps edits.
+- Click a key to select it. Shift+click toggles other keys. **All keys** selects
+  the current channel in this clip. Drag a selected key vertically. Every selected
+  value should move by the same amount, preserving the timing and relative
+  differences. Use the key sheet to move keys in time.
+- **Reset** discards all three axes and keeps the dialog open. **Cancel** leaves
+  the model unchanged. **Apply keys** commits the entire graph as one undo step.
+  Check the neighboring clips after export. Rotation stays in the axis-angle
+  inspector. Global, spline and overlapping tracks remain read-only here.
 - Scrub a textured clip with TXAN or a leading KMTA track. The selected diffuse
   layer previews translation, Z rotation, scale and opacity. Rest restores UV0.
   The browser uses software rendering for these animated frames. Blending between

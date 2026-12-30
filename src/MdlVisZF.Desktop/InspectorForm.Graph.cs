@@ -6,6 +6,7 @@ using ZeppelinForms.Forms.Controls;
 using ZeppelinForms.Forms.Controls.Base;
 using ZeppelinForms.Forms.Controls.Text;
 using ZeppelinForms.Forms.Enums;
+using ZeppelinForms.Input.Keyboard;
 using ZeppelinForms.Input.Mouse;
 using ZeppelinForms.Input.Pointer;
 
@@ -21,23 +22,25 @@ internal sealed partial class SceneEditor
             _view.Pause();
             int clip=_view.ClipIndex;
             var motion=doc.Motion;
-            var keys=motion.LocalKeys(bone,channel,clip);
-            var duration=checked((int)(motion.Clips[clip].End-motion.Clips[clip].Start));
-            var graph=new PoseGraph { Docking=Dock.Fill,Duration=duration,Keys=keys };
-            var dialog=new Form { Title=$"Graph · {channel} · {motion.Clips[clip].Name}",Size=new Size(720,410),
+            var edit=motion.BeginCurveEdit(bone,channel,clip);
+            int start=(int)Math.Clamp(_view.FrameMs,0,edit.Duration);
+            var graph=new PoseGraph { Docking=Dock.Fill, Edit=edit, Time=start };
+            var dialog=new Form { Title=$"Graph · {channel} · {motion.Clips[clip].Name}",Size=new Size(780,440),
                 WindowStartupLocation=WindowStartupLocation.CenterOwner };
-            var status=new Label();
-            var bar=new StackPanel { Docking=Dock.Bottom,Orientation=Orientation.Horizontal,Spacing=6,Padding=new(8) };
-            var apply=new PrimaryButton { Text="Apply key" };
+            var status=new Label { HorizontalContentAlign=HorizontalContentAlignment.Left };
+            var bar=new StackPanel { Docking=Dock.Bottom,Orientation=Orientation.Horizontal,Spacing=6,Padding=new(8),
+                CrossAxisAlignment=CrossAxisAlignment.Center, OverflowX=Overflow.Auto };
+            var apply=new PrimaryButton { Text="Apply keys" };
             var cancel=new Button { Text="Cancel" };
+            var all=new Button { Text="All keys", ToolTip="Select every key in this clip and channel" };
+            var reset=new Button { Text="Reset", ToolTip="Discard changes on all three axes" };
             var axes=new Button[3];
             void Axis(int axis)
             {
                 for (int i=0;i<3;i++) EditorIcons.Active(axes[i],i==axis);
-                graph.Bind(axis,(int)Math.Clamp(_view.FrameMs,0,duration),
-                    motion.LocalCurve(bone,channel,clip,axis));
+                graph.Bind(axis,motion.LocalCurve(bone,channel,clip,axis));
             }
-            graph.Changed=()=>status.Text=$"{graph.Time} ms   ·   {"XYZ"[graph.Axis]} {graph.Value:G6}";
+            graph.Changed=()=>status.Text=$"{graph.SelectedCount} selected   ·   {graph.Time} ms   ·   {"XYZ"[graph.Axis]} {graph.Value:G6}";
             for (int i=0;i<3;i++)
             {
                 int axis=i;
@@ -46,17 +49,20 @@ internal sealed partial class SceneEditor
                 bar.Children.Add(axes[i]);
             }
             Axis(0);
+            all.Click+=(_,_)=>graph.SelectAll();
+            reset.Click+=(_,_)=>graph.Reset(motion.BeginCurveEdit(bone,channel,clip),start);
             apply.Click+=(_,_)=>dialog.Accept(true);
             cancel.Click+=(_,_)=>dialog.Accept(false);
+            bar.Children.Add(all);
+            bar.Children.Add(reset);
             bar.Children.Add(apply);
             bar.Children.Add(cancel);
             bar.Children.Add(status);
-            dialog.Content=new DockPanel { Children={bar,graph} };
+            var hint=new Label { Docking=Dock.Top, Text="Click to insert   ·   Shift+click to toggle keys   ·   Drag vertically to change values" };
+            dialog.Content=new DockPanel { Children={hint,bar,graph} };
             var result=await dialog.ShowDialogAsync<bool>(_owner);
             if (!result.IsAccepted || !result.Value || _document!=doc || doc.Motion!=motion) return;
-            var value=motion.LocalValue(bone,channel,clip,graph.Time);
-            value[graph.Axis]=graph.Value;
-            doc.SetKey(bone,channel,clip,graph.Time,value);
+            if (!doc.ApplyCurve(graph.Edit)) return;
             _view.UpdateKeys(doc.Motion,graph.Time);
             UpdateEditBar();
         }
@@ -66,31 +72,53 @@ internal sealed partial class SceneEditor
 
     private sealed class PoseGraph : InteractiveControl
     {
-        public int Duration;
-        public int[] Keys=[];
+        public required MdxMotion.CurveEdit Edit;
+        private int Duration=>Edit.Duration;
         public int Axis,Time;
-        public float Value;
+        public float Value=>Edit.Sample(Time)[Axis];
+        public int SelectedCount=>_selected.Count;
         public Action? Changed;
-        private Func<int,float> _sample=null!;
+        private readonly HashSet<int> _selected=[];
+        private readonly List<(int Key,float Value)> _drag=[];
+        private Func<int,float> _original=null!;
         private double _bottom,_range;
-        private bool _drag;
+        private float _pressY;
+        private Point[] _lines=[];
         private float WidthOfPlot=>Math.Max(1,LocalBounds.Width-98);
         private float HeightOfPlot=>Math.Max(1,LocalBounds.Height-58);
         private float X(int time)=>76+WidthOfPlot*(time/(float)Math.Max(Duration,1));
         private float Y(float value)=>18+HeightOfPlot*(float)(1-(value-_bottom)/_range);
 
-        public void Bind(int axis,int time,Func<int,float> sample)
+        public void Reset(MdxMotion.CurveEdit edit,int time)
         {
-            _sample=sample;
-            Axis=axis;
+            _selected.Clear();
+            Edit=edit;
             Time=time;
-            Value=sample(time);
+            Fit();
+        }
+
+        public void SelectAll()
+        {
+            for (int i=0;i<Edit.Count;i++) _selected.Add(i);
+            Changed?.Invoke();
+            InvalidateVisual();
+        }
+
+        public void Bind(int axis,Func<int,float> original)
+        {
+            _original=original;
+            Axis=axis;
+            Fit();
+        }
+
+        private void Fit()
+        {
             double min=Value,max=Value;
-            foreach (int key in Keys)
+            for (int i=0;i<Edit.Count;i++)
             {
-                float v=sample(key);
-                min=Math.Min(min,v);
-                max=Math.Max(max,v);
+                float v=Edit.ValueAt(i)[Axis], old=_original(Edit.TimeAt(i));
+                min=Math.Min(min,Math.Min(old,v));
+                max=Math.Max(max,Math.Max(old,v));
             }
             double pad=Math.Max(.5,(max-min)*.15);
             _bottom=min-pad;
@@ -120,57 +148,107 @@ internal sealed partial class SceneEditor
                 g.DrawLine(new Point(x,18),new Point(x,18+HeightOfPlot),line,1);
                 LabelAt(ms.ToString(),x-37,20+HeightOfPlot);
             }
-            Point last=new(X(0),Y(_sample(0)));
             int steps=(int)Math.Clamp(WidthOfPlot,1,2048);
-            for (int i=1;i<=steps;i++)
+            if (_lines.Length!=steps*2) _lines=new Point[steps*2];
+            void Curve(bool original,Color color,float width)
             {
-                int ms=(int)(Duration*(long)i/steps);
-                Point point=new(X(ms),Y(_sample(ms)));
-                g.DrawLine(last,point,accent,2);
-                last=point;
+                float Sample(int ms)=>original ? _original(ms) : Edit.Sample(ms)[Axis];
+                Point last=new(X(0),Y(Sample(0)));
+                for (int i=1;i<=steps;i++)
+                {
+                    int ms=(int)(Duration*(long)i/steps);
+                    _lines[2*i-2]=last;
+                    last=new Point(X(ms),Y(Sample(ms)));
+                    _lines[2*i-1]=last;
+                }
+                g.DrawLines(_lines,color,width);
             }
+            Curve(true,new Color(106,122,142),1);
+            Curve(false,accent,2);
+            var gold=new Color(255,201,97);
             float previous=-10;
-            foreach (int key in Keys)
+            for (int i=0;i<Edit.Count;i++)
             {
-                float x=X(key);
-                if (x-previous<2) continue;
-                g.FillRectangle(new Rectangle(x-3,Y(_sample(key))-3,6,6),tint);
+                float x=X(Edit.TimeAt(i));
+                bool selected=_selected.Contains(i);
+                if (x-previous<(selected ? 1 : 2)) continue;
+                float r=selected ? 5 : 3;
+                g.FillRectangle(new Rectangle(x-r,Y(Edit.ValueAt(i)[Axis])-r,2*r,2*r),selected ? gold : tint);
                 previous=x;
             }
-            var gold=new Color(255,201,97);
-            g.DrawLine(new Point(X(Time),Y(_sample(Time))),new Point(X(Time),Y(Value)),gold,1);
-            g.DrawRectangle(new Rectangle(X(Time)-5,Y(Value)-5,10,10),gold,2);
+            g.DrawRectangle(new Rectangle(X(Time)-6,Y(Value)-6,12,12),gold,1);
             g.Restore();
         }
 
-        private void Pick(Point location)
+        protected override void OnMouseDown(MouseButtonEventArgs e)
         {
+            if (e.Button!=MouseButton.Left || _drag.Count!=0) return;
             var origin=GetAbsolutePosition();
-            float x=location.X-origin.X;
-            float y=location.Y-origin.Y;
+            float x=e.Location.X-origin.X, y=e.Location.Y-origin.Y;
+            if (x<69 || x>83+WidthOfPlot || y<11 || y>25+HeightOfPlot) return;
             int ms=(int)Math.Round(Math.Clamp((x-76)/WidthOfPlot,0,1)*(double)Duration);
-            int i=Array.BinarySearch(Keys,ms);
-            if (i<0) i=~i;
-            if (i>0 && (i==Keys.Length || Math.Abs(X(Keys[i-1])-x)<Math.Abs(X(Keys[i])-x))) i--;
-            Time=i<Keys.Length && Math.Abs(X(Keys[i])-x)<7 ? Keys[i] : ms;
-            Value=(float)(_bottom+_range*(1-Math.Clamp((y-18)/HeightOfPlot,0,1)));
+            int i=Edit.LowerBound(ms);
+            if (i>0 && (i==Edit.Count || Math.Abs(X(Edit.TimeAt(i-1))-x)<Math.Abs(X(Edit.TimeAt(i))-x))) i--;
+            bool hit=i<Edit.Count && Math.Abs(X(Edit.TimeAt(i))-x)<7;
+            bool toggle=e.Modifiers.HasFlag(KeyModifiers.Shift);
+            if (hit)
+            {
+                Time=Edit.TimeAt(i);
+                if (toggle)
+                {
+                    if (!_selected.Add(i)) _selected.Remove(i);
+                    Changed?.Invoke();
+                    InvalidateVisual();
+                    return;
+                }
+                if (!_selected.Contains(i)) { _selected.Clear(); _selected.Add(i); }
+            }
+            else
+            {
+                if (toggle) return;
+                Time=ms;
+                i=Edit.Insert(ms);
+                double value=_bottom+_range*(1-Math.Clamp((y-18)/HeightOfPlot,0,1));
+                Edit.SetValue(i,Axis,(float)Math.Clamp(value,-float.MaxValue,float.MaxValue));
+                _selected.Clear();
+                _selected.Add(i);
+            }
+            _pressY=e.Location.Y;
+            foreach (int key in _selected) _drag.Add((key,Edit.ValueAt(key)[Axis]));
+            CaptureMouse();
             Changed?.Invoke();
             InvalidateVisual();
         }
-        protected override void OnMouseDown(MouseButtonEventArgs e)
+
+        private void Drag(float y)
         {
-            if (e.Button!=MouseButton.Left) return;
-            _drag=true;
-            CaptureMouse();
-            Pick(e.Location);
+            double delta=(_pressY-y)*_range/HeightOfPlot;
+            foreach (var (_,value) in _drag)
+                if (Math.Abs(value+delta)>float.MaxValue) return;
+            foreach (var (index,value) in _drag) Edit.SetValue(index,Axis,(float)(value+delta));
+            Changed?.Invoke();
+            InvalidateVisual();
         }
-        protected override void OnMouseMove(MouseMoveEventArgs e) { if (_drag) Pick(e.Location); }
+
+        protected override void OnMouseMove(MouseMoveEventArgs e)
+        {
+            if (_drag.Count!=0) Drag(e.Location.Y);
+        }
+
         protected override void OnMouseUp(MouseButtonEventArgs e)
         {
-            if (!_drag) return;
-            _drag=false;
+            if (_drag.Count==0 || e.Button!=MouseButton.Left) return;
+            Drag(e.Location.Y);
+            _drag.Clear();
             ReleaseMouseCapture();
+            Fit();
         }
-        protected override void OnPointerCanceled(PointerCancelEventArgs e) => _drag=false;
+
+        protected override void OnPointerCanceled(PointerCancelEventArgs e)
+        {
+            foreach (var (index,value) in _drag) Edit.SetValue(index,Axis,value);
+            _drag.Clear();
+            Fit();
+        }
     }
 }

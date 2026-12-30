@@ -982,11 +982,28 @@ try {
         throw new Error("Missing local translation key at 40 ms");
     await click(/^Graph$/);
     await page.mouse.click(720,490);
-    await click(/^Apply key$/);
-    if ((await transform()).equals(keyed)) throw new Error("Graph did not insert a key");
+    await click(/^Apply keys$/);
+    const inserted = await transform();
+    if (inserted.readInt32LE(added+96)!==2) throw new Error("Graph did not insert a key");
+    await click(/^Graph$/);
+    await click(/^All keys$/);
+    // Grab the key at the same plot X. Both values should move by the same delta.
+    await page.mouse.move(720,490);
+    await page.mouse.down();
+    await page.mouse.move(720,540,{steps:4});
+    await page.mouse.up();
+    await click(/^Apply keys$/);
+    const offsetCurve = await transform();
+    const delta0 = offsetCurve.readFloatLE(added+112)-inserted.readFloatLE(added+112);
+    const delta1 = offsetCurve.readFloatLE(added+128)-inserted.readFloatLE(added+128);
+    if (delta0>=0 || Math.abs(delta0-delta1)>.00001 || offsetCurve.readInt32LE(added+96)!==2 ||
+        offsetCurve.readInt32LE(added+108)!==40 || offsetCurve.readInt32LE(added+124)!==inserted.readInt32LE(added+124))
+        throw new Error("Graph group drag changed the wrong keys or times");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(inserted)) throw new Error("Multi-key graph undo was not atomic");
     await click(/^Undo$/);
     if (!(await transform()).equals(keyed)) throw new Error("Graph undo failed");
-    console.log("Verified graph edit and undo");
+    console.log("Verified graph insertion, multi-key value drag and byte-exact undo");
     const poseRail = await page.getByRole("slider").first().boundingBox();
     const keyX = poseRail.x + 7 + (poseRail.width-14)*40/1600;
     const keyY = poseRail.y + poseRail.height + 11;
