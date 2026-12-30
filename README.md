@@ -13,11 +13,11 @@ Click a crystal to inspect its material, try **Next LOD**, or choose **Open MDX*
 
 ### 0.3.0 development
 
-Select a connected part with **L**, split faces in place with **Y**, or unwrap
-a patch with **U**. [UV layout](#assign-materials-and-edit-uvs) adds island picking,
-box projection and packing. In Weight Paint, **Selection mask** protects
-overlapping parts. These tools are in development builds. The public demo
-and stable downloads below are still on 0.2.1.
+Grow or shrink a selection with **]** or **[**. Use **Shift+L** for an edge loop
+and **Shift+R** for a ring. **Y** cuts a seam in Edge mode or splits a patch
+in Face mode. [UV layout](#assign-materials-and-edit-uvs) can find overlapping
+or collapsed faces before painting. In Weight Paint, **Shift+drag** smooths
+HD weights. The public demo and stable downloads below are still on 0.2.1.
 
 ### What’s new in 0.2.1
 
@@ -350,6 +350,18 @@ to paint only the selected vertex records. This also protects coincident corners
 other UV islands. With the mask on, an empty selection disables painting.
 Returning to object mode turns the mask off. Release to commit one stroke or press Esc to cancel.
 Object mode assigns 100%. Choose a percentage in Vertices for blending.
+
+For HD meshes, hold **Shift** when starting a stroke or toggle **Smooth**
+for several strokes. The amber ring means smoothing is active. The chosen bone
+controls the color display. Smoothing blends all influences using each vertex
+and its direct neighbors from the start of the stroke. It respects visibility,
+falloff and the selection mask. Neighbors outside the mask can contribute
+without being edited. Separate indices on opposite sides of a seam stay separate.
+
+**Normalize** fixes weight totals on the selected vertices or the whole mesh
+in Object mode. Both tools keep up to four influences per vertex with a total
+of 255. Bind any unweighted vertices and fix missing bones first. One undo
+restores the original weights for the entire operation.
 
 In **Vertices**, select points, choose a percentage and use **Bind vertices**
 to pick the target bone. Classic supports 100% and a 50/50 split with one

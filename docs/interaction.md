@@ -628,3 +628,20 @@ Check shading separately on a real model with normal maps.
 - A seam is an immediate, undoable MDX topology edit. Closed cuts isolate a patch.
   An open slit can share tips and remain part of the same island. A lone interior
   edge with both tips still connected cannot be separated this way.
+
+## HD weight correction
+
+1. Open a rigged MDX with SKIN, choose a mesh, then choose a bone with
+   **Weight Paint**. Hold Shift as you begin to drag across a joint. Check the
+   amber ring and release Shift mid-stroke. Only the next stroke should return
+   to the regular brush. Toggle **Smooth** for repeated passes.
+2. Select a few vertices, turn on **Selection mask** and repeat. Adjacent
+   unselected vertices supply weights but must stay unchanged. Distinct indices
+   on a UV seam prevent bleeding onto a coincident surface. Esc cancels a stroke.
+3. **Normalize** acts on selected vertices in component mode even with the brush
+   mask off. Switch to Object for the entire mesh. An empty selection or missing
+   influence must leave the document intact. Check export and undo after each pass.
+
+Smoothing reads one snapshot per stroke so the order of samples cannot feed
+new weights back into the same pass. Each output keeps the four strongest
+influences. The brush percentage only applies to ordinary painting.

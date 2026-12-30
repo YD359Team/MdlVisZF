@@ -263,6 +263,48 @@ try {
     if (!rigMdx.includes("SKIN") || !rigMdx.includes("Cube") || rigMdx.readUInt32LE(12)!==1100)
         throw new Error("Missing FBX rig in saved MDX");
     console.log("Verified rigged FBX import, export and SKIN");
+    // Reopen the two-bone cube with alternating rigid rows and deliberately low totals.
+    const lowWeights = Buffer.from(rigMdx);
+    const skinStart = lowWeights.indexOf("SKIN")+8;
+    const skinEnd = skinStart+lowWeights.readUInt32LE(skinStart-4);
+    for (let i=skinStart; i<skinEnd; i+=8) {
+        lowWeights[i] = ((i-skinStart)/8)%2;
+        lowWeights[i+4] = 60;
+    }
+    const [skinPicker] = await Promise.all([page.waitForEvent("filechooser",{timeout:15000}),click(/Open MDX/)]);
+    await Promise.all([oneMesh(),skinPicker.setFiles({name:"Weights.mdx",mimeType:"application/octet-stream",buffer:lowWeights})]);
+    await click(/^Vertices$/);
+    await click(/^Object$/);
+    await click(/^Normalize$/);
+    const normalized = await transform();
+    for (let i=skinStart; i<skinEnd; i+=8)
+        if (normalized[i]!==lowWeights[i] || normalized[i+4]!==255) throw new Error("Normalize changed a bone or missed a row");
+    await click(/^Weight Paint ›$/);
+    await choose(0);
+    await page.getByRole("button",{name:/^Stop painting$/}).waitFor({state:"attached",timeout:5000});
+    await page.mouse.move(230,185);
+    await page.keyboard.down("Shift");
+    await page.mouse.down();
+    await page.keyboard.up("Shift");
+    for (let row=0; row<10; row++) {
+        const x = row%2 ? 230 : 770;
+        await page.mouse.move(x,185+row*48);
+        await page.mouse.move(x,233+row*48);
+    }
+    await page.mouse.up();
+    await page.keyboard.press("Escape");
+    const smoothed = await transform();
+    let blendedRows = 0;
+    for (let i=skinStart; i<skinEnd; i+=8) {
+        if (smoothed[i+4]+smoothed[i+5]!==255) throw new Error("Invalid weight sum after smoothing");
+        if (smoothed[i+5]>0) blendedRows++;
+    }
+    if (!blendedRows) throw new Error("Shift-drag did not blend neighboring weights");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(normalized)) throw new Error("HD smoothing undo changed normalized skin");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(lowWeights)) throw new Error("Normalization undo changed the original SKIN");
+    console.log("Verified HD normalization, Shift-drag smoothing, export and byte-exact undo");
     await Promise.all([oneMesh(), more(0)]);
     const [fbxFile]=await Promise.all([page.waitForEvent("download",{timeout:10000}),fbxMenu("export",0)]);
     const fbx=await readFile(await fbxFile.path());

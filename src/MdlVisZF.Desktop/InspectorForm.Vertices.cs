@@ -99,6 +99,7 @@ internal sealed partial class SceneEditor
         {
             if (_view.RigTool)
             {
+                if (e.Key is Key.Shift or Key.LeftShift or Key.RightShift) return;
                 _view.EndRigTool();
                 if (e.Key == Key.Escape) { e.Handled = true; return; }
             }

@@ -208,7 +208,7 @@ internal sealed partial class WireView : InteractiveControl
             int view = Compass(null, _cursor);
             if (view != 0) { e.Handled = true; AlignView(view); return; }
         }
-        if (RigDown(e.Button)) { e.Handled = true; return; }
+        if (RigDown(e.Button, e.Modifiers.HasFlag(KeyModifiers.Shift))) { e.Handled = true; return; }
         if (e.Button == MouseButton.Right && AddMenu != null)
         {
             _hitMenu = null;

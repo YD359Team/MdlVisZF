@@ -11,8 +11,10 @@ internal sealed partial class WireView
     private RigNode? _place;
     private Action<Vector3>? _placed;
     private int? _paint;
-    private Action<IReadOnlyDictionary<int,float>>? _painted;
+    private Action<IReadOnlyDictionary<int,float>,bool>? _painted;
     private readonly Dictionary<int,float> _stroke = [];
+    internal bool SmoothBrush { get; set; }
+    private bool _smoothing;
     internal bool SoftBrush { get; set; }
     internal bool MaskBrush { get; set; }
     private bool BrushIncludes(int row) => !MaskBrush || VertexMode && Vertices.Contains(row);
@@ -56,7 +58,7 @@ internal sealed partial class WireView
         _placed = commit;
     }
 
-    internal void PaintWeights(int bone, Action<IReadOnlyDictionary<int,float>> commit)
+    internal void PaintWeights(int bone, Action<IReadOnlyDictionary<int,float>,bool> commit)
     {
         PrepareRigTool();
         _frameDirty = true;
@@ -72,7 +74,7 @@ internal sealed partial class WireView
         return ScreenOrigin + new Vector2(p.X,-p.Z)*Pixels;
     }
 
-    private bool RigDown(MouseButton button)
+    private bool RigDown(MouseButton button, bool shift)
     {
         if (!RigTool) return false;
         if (button == MouseButton.Right)
@@ -96,6 +98,7 @@ internal sealed partial class WireView
         }
         else if (_paint != null)
         {
+            _smoothing = (SmoothBrush || shift) && _selection?.HasSkin == true;
             _brushLast = _cursor;
             CaptureMouse();
             ExtendStroke();
@@ -157,7 +160,7 @@ internal sealed partial class WireView
         _stroke.Clear();
         ReleaseMouseCapture();
         InvalidateVisual();
-        if (picked.Count > 0) _painted?.Invoke(picked);
+        if (picked.Count > 0) _painted?.Invoke(picked, _smoothing);
     }
 
     private void DrawRigTool(Graphics g)
@@ -185,6 +188,7 @@ internal sealed partial class WireView
         float r = _brushRadius;
         var ring = new Rectangle(_cursor.X-r,_cursor.Y-r,2*r,2*r);
         g.DrawEllipse(ring,new Color(12,21,34),3);
-        g.DrawEllipse(ring,mint,1.5f);
+        bool smooth = _brushLast != null ? _smoothing : SmoothBrush && mesh.Mesh.HasSkin;
+        g.DrawEllipse(ring, smooth ? new Color(255,195,82) : mint, 1.5f);
     }
 }

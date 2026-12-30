@@ -349,6 +349,7 @@ internal sealed partial class SceneEditor
         ReturnToEditor();
         _activeMesh = -1;
         _view.SetVertexMode(false);
+        _view.SmoothBrush = false;
         _newModel = false;
         _view.BindMotion(null);
         _archiveHd = archiveHd;
