@@ -23,6 +23,53 @@ public static class UVInspection
         return sign == 0 ? default : sign > 0 ? new(a,b,c) : new(a,c,b);
     }
 
+    /// <summary>Pick one UV0 row. Repeated clicks cycle only through coincident corners.</summary>
+    public static int PickCorner(Geoset mesh, Vector2 point, float radius, int after = -1)
+    {
+        if (!float.IsFinite(radius) || radius < 0) throw new ArgumentOutOfRangeException(nameof(radius));
+        var uv = mesh.UV.Span;
+        int closest = -1;
+        float best = radius*radius;
+        for (int i=0;i<uv.Length;i++)
+        {
+            float d = Vector2.DistanceSquared(uv[i],point);
+            if (d < best || (closest < 0 && d == best)) (closest,best) = (i,d);
+        }
+        if (closest < 0 || (uint)after >= uv.Length || uv[after] != uv[closest]) return closest;
+        for (int i=after+1;i<uv.Length;i++) if (uv[i] == uv[closest]) return i;
+        return closest;
+    }
+
+    /// <summary>Maximum divided by minimum directional texel density per face. Infinity means zero area.</summary>
+    public static float[] StretchRatios(Geoset mesh, int width = 1, int height = 1)
+    {
+        if (mesh.UV.IsEmpty) throw new InvalidOperationException("No UV coordinates.");
+        if (width <= 0 || height <= 0) throw new ArgumentOutOfRangeException(nameof(width));
+        var p = mesh.Positions.Span;
+        var uv = mesh.UV.Span;
+        var indices = mesh.Indices.Span;
+        var result = new float[indices.Length/3];
+        for (int f=0;f<result.Length;f++)
+        {
+            int a=indices[3*f], b=indices[3*f+1], c=indices[3*f+2];
+            double x=(double)p[b].X-p[a].X, y=(double)p[b].Y-p[a].Y, z=(double)p[b].Z-p[a].Z;
+            double X=(double)p[c].X-p[a].X, Y=(double)p[c].Y-p[a].Y, Z=(double)p[c].Z-p[a].Z;
+            double u=((double)uv[b].X-uv[a].X)*width, v=((double)uv[b].Y-uv[a].Y)*height;
+            double U=((double)uv[c].X-uv[a].X)*width, V=((double)uv[c].Y-uv[a].Y)*height;
+            double nx=y*Z-z*Y, ny=z*X-x*Z, nz=x*Y-y*X;
+            double areaProduct = Math.Sqrt(nx*nx+ny*ny+nz*nz)*Math.Abs(u*V-v*U);
+            if (areaProduct == 0) { result[f] = float.PositiveInfinity; continue; }
+
+            // The trace divided by twice the determinant magnitude gives (r+1/r)/2
+            // for the two singular values' ratio r. A uniform rescale cancels out.
+            double trace = (x*x+y*y+z*z)*(U*U+V*V) + (X*X+Y*Y+Z*Z)*(u*u+v*v)
+                - 2*(x*X+y*Y+z*Z)*(u*U+v*V);
+            double t = Math.Max(1,trace/(2*areaProduct));
+            result[f]=(float)(t+Math.Sqrt((t-1)*(t+1)));
+        }
+        return result;
+    }
+
     public static int[] CollapsedFaces(Geoset mesh)
     {
         if (mesh.UV.IsEmpty) throw new InvalidOperationException("No UV coordinates.");

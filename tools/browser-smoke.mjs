@@ -618,6 +618,44 @@ try {
     if (!(await transform()).equals(cube)) throw new Error("Mesh edits did not undo to original cube");
     await click(/^Object$/);
     await click(/^UV$/);
+    await click(/^UV corners$/);
+    await click(/^UV stretch$/);
+    const uvDock = await page.getByRole("button",{name:/^Done$/}).boundingBox();
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const corner = await page.evaluate(async ({base64,dock})=>{
+        const bmp=await createImageBitmap(await (await fetch("data:image/png;base64,"+base64)).blob());
+        const ctx=new OffscreenCanvas(bmp.width,bmp.height).getContext("2d");
+        ctx.drawImage(bmp,0,0);
+        const data=ctx.getImageData(0,0,bmp.width,bmp.height).data;
+        let green=0, found;
+        for (let y=Math.ceil(dock.y+dock.height+16);y<bmp.height-20;y++) {
+            for (let x=Math.floor(dock.x);x<bmp.width;x++) {
+                const i=4*(y*bmp.width+x);
+                if (data[i]<60 && data[i+1]>130 && data[i+2]<155) green++;
+                if (!found && data[i]===90 && data[i+1]===220 && data[i+2]===246) found={x,y};
+            }
+        }
+        return {...found,green};
+    },{base64:(await page.screenshot()).toString("base64"),dock:uvDock});
+    if (!corner.x || corner.green<1000) throw new Error("Missing UV corner or stretch display "+JSON.stringify(corner));
+    await page.mouse.move(corner.x+2,corner.y+2);
+    await page.mouse.down();
+    await page.mouse.move(corner.x+14,corner.y+2,{steps:4});
+    await page.mouse.up();
+    const cornerEdit = await transform();
+    const uvOffset = cube.indexOf("UVBS")+8;
+    let changedRows = 0;
+    for (let i=0;i<24;i++) {
+        const pos=uvOffset+8*i;
+        if (cornerEdit.readFloatLE(pos)!==cube.readFloatLE(pos)) changedRows++;
+    }
+    if (changedRows!==1) throw new Error("UV drag crossed a seam or missed a corner: "+changedRows);
+    await click(/^Undo$/);
+    await click(/^UV stretch$/);
+    await click(/^UV corners$/);
+    await click(/^Object$/);
+    if (!(await transform()).equals(cube)) throw new Error("Corner undo changed source data");
+    console.log("Verified UV stretch overlay and isolated corner drag on stacked islands");
     await click(/^UV layout$/);
     await choose(0);
     const atlas = await transform();
@@ -966,9 +1004,11 @@ try {
     await page.keyboard.press("Control+a");
     await page.keyboard.type("2");
     await click(/^Pin pivot$/);
+    // The modal form closes before the owner is reactivated and the viewport regains focus.
+    await page.waitForFunction(()=>document.body.textContent.includes("Pivot · Pinned  2"),null,{timeout:5000});
     const atPin = await transform("s","x","2","Enter");
     if (Math.abs(atPin.readFloatLE(pos)-(2*baseline.readFloatLE(pos)-2))>.0001)
-        throw new Error("Pinned pivot lost model-space coordinates");
+        throw new Error("Pinned pivot lost model-space coordinates: "+JSON.stringify({x:atPin.readFloatLE(pos),start:baseline.readFloatLE(pos)}));
     await click(/^Undo$/);
     await click(/^Transform pivot$/);
     await choose(0);

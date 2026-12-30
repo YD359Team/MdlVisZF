@@ -548,6 +548,17 @@ overlapping islands, or Shift-click to toggle an island. Orange marks the select
 An island consists of triangles linked by shared vertex records, even if they
 touch at just one row. Matching coordinates alone do not link separate records.
 
+**UV corners** switches from island selection to individual UV0 records.
+Click again to cycle through stacked corners. Shift-click toggles a corner.
+Drag a selected corner to move the group. To move a corner shared by two
+faces independently, cut a seam first.
+
+**UV stretch** compares maximum and minimum texel density within each
+triangle. Green means a ratio below 1.25, amber below 2 and red 2 or above.
+The overlay accounts for texture width and height when loaded and assumes
+a square texture otherwise. A mirrored island can still be green. Use
+**Select collapsed faces** for zero-area UVs. Shading updates on release.
+
 Use **UV layout** next to **Paint** for these operations.
 
 - **Select overlapping faces** finds triangles that share positive area on UV0

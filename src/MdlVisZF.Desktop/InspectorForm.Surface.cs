@@ -14,6 +14,7 @@ internal sealed partial class SceneEditor
     private readonly Label _uvScope = new() { Docking = Dock.Top };
     private bool _canEditUV;
     private readonly UVCanvas _uv = new();
+    private readonly Button _uvCorners = new(), _uvStretch = new();
     private readonly StackPanel _uvTools = new()
     {
         Orientation = Orientation.Horizontal, Spacing = 3, Docking = Dock.Top,
@@ -85,6 +86,23 @@ internal sealed partial class SceneEditor
         var center = new Vector2(.5f);
         Tool("Flip U", Matrix3x2.CreateScale(-1, 1, center));
         Tool("Flip V", Matrix3x2.CreateScale(1, -1, center));
+        EditorIcons.Set(_uvCorners,EditorIcons.Vertex,"UV corners","Pick and drag individual UV corners · Shift to toggle");
+        EditorIcons.Set(_uvStretch,"M2 19L10 3L22 19Z M5 13H17 M8 8H14 M10 3L9 19 M10 3L16 19",
+            "UV stretch","Show UV distortion · Green below 1.25× · Red from 2×");
+        _uvTools.Children.Add(_uvCorners);
+        _uvTools.Children.Add(_uvStretch);
+        _uvCorners.Click += (_,_) => { _uv.CornerMode = !_uv.CornerMode; RefreshSurface(); };
+        _uvStretch.Click += (_,_) => { _uv.ShowStretch = !_uv.ShowStretch; RefreshSurface(); };
+        _uv.CornersPicked += rows =>
+        {
+            if (_document == null || _activeMesh < 0) return;
+            if (!_view.VertexMode) _view.SetVertexMode(true);
+            _view.SelectMode(WireView.Element.Vertex);
+            _view.Vertices.UnionWith(rows);
+            UpdateEditBar();
+            _view.RefreshVertices();
+            _view.Focus();
+        };
         Tool("90°", new Matrix3x2(0, 1, -1, 0, 1, 0));
         Tool("½", Matrix3x2.CreateScale(.5f, center));
         Tool("2×", Matrix3x2.CreateScale(2, center));
@@ -103,11 +121,18 @@ internal sealed partial class SceneEditor
         var selection = _view.VertexMode ? _view.Vertices : null;
         _canEditUV = _document != null && _openUV.IsVisible && selection?.Count != 0;
         foreach (var tool in _uvTools.Children.OfType<Button>().Skip(1)) tool.IsEnabled = _canEditUV;
-        _layoutUV.IsEnabled = _document != null && _openUV.IsVisible;
+        _uvCorners.IsEnabled = _layoutUV.IsEnabled = _document != null && _openUV.IsVisible;
+        _uvStretch.IsEnabled = _openUV.IsVisible;
+        EditorIcons.Active(_uvCorners,_uv.CornerMode);
+        EditorIcons.Active(_uvStretch,_uv.ShowStretch);
         _uvScope.Text = mesh == null ? "Select a geoset in 3D View" :
             mesh.UV.IsEmpty ? "No UV coordinates" : _document == null ? "Read only" :
             selection?.Count == 0 ? "Click an island or select in 3D" :
             $"G{_activeMesh} · {(selection == null ? "Whole mesh" : $"{selection.Count} vertices")} · Click island / drag";
+        if (_openUV.IsVisible && _uv.CornerMode && _document != null)
+            _uvScope.Text = $"{selection?.Count ?? 0} rows · Click cycles · Shift adds · Drag";
+        if (_openUV.IsVisible && _uv.ShowStretch)
+            _uvScope.Text = "Stretch · Green <1.25× · Red ≥2×";
         int texture = mesh == null ? -1 : _assets?.PreviewTextureId(mesh.MaterialId) ?? -1;
         RefreshBrush(texture);
         _uv.Bind(mesh, _images.GetValueOrDefault(texture), selection, _canEditUV, _layoutUV.IsEnabled, _view.Faces, _view.Edges);

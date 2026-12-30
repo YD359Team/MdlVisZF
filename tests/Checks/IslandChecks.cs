@@ -63,6 +63,26 @@ internal static class IslandChecks
     {
         static Geoset Triangles(params Vector2[] uv) => new(new Vector3[uv.Length],
             Enumerable.Range(0, uv.Length).Select(i => (ushort)i).ToArray(), 0, 0) { UV = uv };
+        var unit = Triangles(new(0,0),new(1,0),new(0,1)) with
+        {
+            Positions = new Vector3[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitY }
+        };
+        var wide = unit with { UV = new Vector2[]{ new(2,2),new(1.5f,2),new(2,3) } };
+        var shear = unit with { UV = new Vector2[]{ new(0,0),new(1,0),new(1,1) } };
+        var collapsed = unit with { UV = new Vector2[3] };
+        if (UVInspection.StretchRatios(unit)[0] != 1 || UVInspection.StretchRatios(wide)[0] != 2 ||
+            UVInspection.StretchRatios(wide,1024,512)[0] != 1 ||
+            Math.Abs(UVInspection.StretchRatios(shear)[0]-2.618034f)>.0001f ||
+            !float.IsPositiveInfinity(UVInspection.StretchRatios(collapsed)[0]))
+            throw new Exception("UV stretch failed for a mirror, unequal texture dimensions, shear or collapse.");
+        var stacked = Triangles(new(0,0),new(1,0),new(0,1),new(0,0),new(1,0),new(.01f,.01f));
+        if (UVInspection.PickCorner(stacked,Vector2.Zero,.1f) != 0 ||
+            UVInspection.PickCorner(stacked,Vector2.Zero,.1f,0) != 3 ||
+            UVInspection.PickCorner(stacked,Vector2.Zero,.1f,3) != 0 ||
+            UVInspection.PickCorner(stacked,new(.01f,.01f),.1f,0) != 5 ||
+            UVInspection.PickCorner(stacked,Vector2.One,.1f) != -1)
+            throw new Exception("UV corner picking crossed distinct rows.");
+        Console.WriteLine("Verified UV stretch ratios, rectangular textures, shear and stacked UV corner picking.");
         var contacts = Triangles(
             new(0,0), new(1,0), new(0,1),
             new(1,0), new(0,1), new(1,1),

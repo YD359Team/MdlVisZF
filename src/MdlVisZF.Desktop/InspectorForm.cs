@@ -350,6 +350,7 @@ internal sealed partial class SceneEditor
         _activeMesh = -1;
         _view.SetVertexMode(false);
         _view.SmoothBrush = false;
+        _uv.CornerMode = _uv.ShowStretch = false;
         UsePivot(WireView.PivotKind.Selection, focus:false);
         _newModel = false;
         _view.BindMotion(null);
