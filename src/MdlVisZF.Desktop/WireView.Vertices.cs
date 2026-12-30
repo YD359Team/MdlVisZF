@@ -54,6 +54,10 @@ internal sealed partial class WireView
         var b = Local(location);
         var (mesh, points, screen, _) = _meshes.Find(m => ReferenceEquals(m.Mesh, _selection));
         if (mesh == null) return;
+        // Undo and mesh edits replace the screen buffer. Input can arrive before the next paint.
+        var origin = ScreenOrigin;
+        var rotation = CameraRotation;
+        ProjectVertices(points, screen, rotation, Lens, Pixels, origin.X, origin.Y);
         if (!_extend) ClearElements();
         bool box = Math.Abs(a.X-b.X) > 3 || Math.Abs(a.Y-b.Y) > 3;
         if (Mode3D != Element.Vertex)
@@ -65,7 +69,6 @@ internal sealed partial class WireView
         }
         float best = 81, depth = float.PositiveInfinity;
         int hit = -1;
-        var rotation = Matrix4x4.CreateRotationZ(_camera.Yaw) * Matrix4x4.CreateRotationX(-_camera.Pitch);
         for (int i = 0; i < screen.Length; i++)
         {
             var p = screen[i];

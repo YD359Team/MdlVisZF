@@ -105,6 +105,16 @@ internal sealed partial class WireView : InteractiveControl
 
     protected override Size MeasureOverride(Size availableSize) => ResolveSize(new Size(560, 400), availableSize);
 
+    private static void ProjectVertices(Vector3[] points, Point[] screen, Matrix4x4 rotation,
+        ViewProjection lens, float scale, float cx, float cy)
+    {
+        for (int i = 0; i < points.Length; i++)
+        {
+            var v = lens.Project(Vector3.Transform(points[i], rotation));
+            screen[i] = new(cx + v.X * scale, cy - v.Z * scale);
+        }
+    }
+
     protected override void DrawContent(Graphics g)
     {
         var rect = LocalBounds;
@@ -135,7 +145,7 @@ internal sealed partial class WireView : InteractiveControl
             if (Mode != Shading.Wire && !(selected && (VertexMode || _paint != null)) && _drawn.Contains(mesh)) continue;
             if (selected && (VertexMode || _paint != null)) color = new Color(75, 186, 206);
             float width = selected && !VertexMode ? 2 : 1;
-            for (int i = 0; i < points.Length; i++) screen[i] = Project(points[i]);
+            ProjectVertices(points, screen, rotation, lens, scale, cx, cy);
             g.DrawWireframe(screen,indices.Span,color,width);
         }
         DrawDiagnostics(g, Project);
