@@ -5,6 +5,7 @@ internal static class IslandChecks
 {
     internal static void Cube()
     {
+        Inspect();
         var bytes = StarterModel.Cube();
         var doc = new ModelDocument(new MemoryStream(bytes));
         var mesh = doc.Meshes[0];
@@ -31,6 +32,8 @@ internal static class IslandChecks
         if (doc.PackIslands(0) != 6) throw new Exception("Expected six cube islands.");
         var packed = new ModelDocument(new MemoryStream(doc.ExportGeometry())).Meshes[0];
         CheckPackedCube(packed);
+        if (UVInspection.OverlappingFaces(mesh).Length != 12 || UVInspection.OverlappingFaces(packed).Length != 0)
+            throw new Exception("UV inspection failed to distinguish stacked and packed islands.");
         doc.Undo();
         if (!doc.ExportGeometry().SequenceEqual(bytes)) throw new Exception("Pack did not undo.");
         if (doc.UnwrapFaces(0, Enumerable.Range(0,12), UVProjection.Box) != 6)
@@ -54,6 +57,29 @@ internal static class IslandChecks
         generated.UnwrapFaces(0, [0], UVProjection.Planar);
         if (new ModelDocument(new MemoryStream(generated.ExportGeometry())).Meshes[0].Positions.Length != 6)
             throw new Exception("Generated plane projection failed.");
+    }
+
+    private static void Inspect()
+    {
+        static Geoset Triangles(params Vector2[] uv) => new(new Vector3[uv.Length],
+            Enumerable.Range(0, uv.Length).Select(i => (ushort)i).ToArray(), 0, 0) { UV = uv };
+        var contacts = Triangles(
+            new(0,0), new(1,0), new(0,1),
+            new(1,0), new(0,1), new(1,1),
+            new(0,1), new(-1,1), new(0,2),
+            new(0,0), new(.5f,.5f), new(1,1));
+        if (UVInspection.OverlappingFaces(contacts).Length != 0 ||
+            !UVInspection.CollapsedFaces(contacts).SequenceEqual([3]))
+            throw new Exception("Boundary or degenerate contact reported as an overlap.");
+        var overlaps = Triangles(
+            new(-5,-1), new(-1,-1), new(-5,3),
+            new(-4,0), new(-4,.2f), new(-3,0),
+            new(-4,.4f), new(-4,.6f), new(-3,.4f),
+            new(1,0), new(3,0), new(2,2),
+            new(1,1), new(3,1), new(2,-1),
+            new(20,0), new(21,0), new(21,1));
+        if (!UVInspection.OverlappingFaces(overlaps).SequenceEqual([0,1,2,3,4]))
+            throw new Exception("Missed nested, reversed or crossing UV faces.");
     }
 
     private static void CheckPackedCube(Geoset mesh)

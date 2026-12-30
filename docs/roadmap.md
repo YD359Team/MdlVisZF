@@ -8,8 +8,8 @@ must also work in the browser.
 
 | Area | Available on the development branch | Next milestone |
 | --- | --- | --- |
-| Mesh editing | Linked component selection, in-place face split | Edge loops, rings and grow/shrink selection |
-| UV editing | Shared island selection, automatic boundary splits, planar and box projections, packing | Seam paths, distortion and overlap inspection |
+| Mesh editing | Linked selection, face splits, edge loops and rings, grow and shrink | Configurable transform pivots and edge slide |
+| UV editing | Island selection, seam paths, projection, packing, overlap and collapse checks | Stretch visualization and UV corner picking |
 | Weight painting | Selection mask, X-ray, visible-only and soft HD strokes | Smooth and normalize weights across a brush stroke |
 | Animation | Timeline, local key editing and a per-axis graph | Multi-key value editing and rotation curves |
 | Effects | Particle heads and ribbon trails | Tails, burst timing and animated emitter properties |
@@ -52,7 +52,7 @@ selection, triangle creation, merge, duplicate and face extrusion are available.
 Next add more primitives and configurable pivots. Update extents, normals and skin bindings when
 geometry changes. The UV dock edits the first channel and Properties assigns existing materials.
 The UV editor can pick indexed islands and isolate faces on projection.
-Next improve individual UV corner picking and seam paths. Validate exports in an independent
+Next improve individual UV corner picking and distortion feedback. Validate exports in an independent
 reader and in game. Preserve unknown chunks and warn before lossy changes.
 
 ## 4. Author rigs and animation

@@ -266,6 +266,20 @@ selected vertices always follow the direct transform.
 Shift-click toggles. A box selects through the mesh using edge midpoints or
 triangle centers. Transform tools operate on the selected vertex records.
 
+- **Grow selection** (` ] `) and **Shrink selection** (` [ `) move one step per press.
+  Ctrl + Numpad +/− also works. Vertices share an edge, edges meet at a vertex,
+  and faces share a consistently wound edge. Open space outside a border does
+  not count as a neighbor.
+- **Edge loop** (Shift+L) follows the boundary or crosses regular four-quad vertices.
+  **Edge ring** (Shift+R) walks across opposite sides. Select one edge first.
+  MDX only stores triangles. The editor infers a quad when two triangles
+  agree on a clear longest side and form a convex, gently folded pair.
+  Ambiguous paths stop. Inspect the orange selection before editing.
+- **Cut seam** (**Y** in edge mode) separates a path by copying shared vertex
+  records, retaining all original coordinates, weights and UV channels.
+  Select a diagonal on a plane or a closed loop on a shell. Both sides stay
+  selected. Choose Face mode and **L** to work on one disconnected patch.
+  Undo rejoins the seam in one step.
 - **Select linked** or **L** expands the current selection in vertex, edge or face mode.
   It follows shared MDX vertex indices. A coincident corner can seed several parts in
   vertex mode. Pick a triangle in face mode to stay on one side of a seam.
@@ -506,6 +520,12 @@ touch at just one row. Matching coordinates alone do not link separate records.
 
 Use **UV layout** next to **Paint** for these operations.
 
+- **Select overlapping faces** finds triangles that share positive area on UV0
+  within the geoset, including intentionally stacked or mirrored parts.
+  Touching edges and corners are allowed. **Select collapsed faces** finds
+  triangles with zero UV area. Both commands keep the current selection on
+  a clean result. The overlap check stops after eight million candidate pairs
+  and reports an incomplete inspection without applying partial results.
 - **Planar unwrap** (**U** in face mode) projects a patch along its average
   normal, separating its boundary in the same undo step. Folded selections can
   be rejected. Use a smaller patch or box projection instead.

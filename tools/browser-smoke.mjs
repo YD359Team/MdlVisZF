@@ -558,6 +558,18 @@ try {
     if (atlas.readFloatLE(tex0) < .009 || atlas.readFloatLE(tex0+8) > .34)
         throw new Error("Cube islands were not packed");
     await click(/^Undo$/);
+    await click(/^UV layout$/);
+    await choose(-1);
+    await page.getByRole("button",{name:/^• 3 Face$/}).waitFor({state:"attached",timeout:5000});
+    const overlapMove = await transform("g","x","1","Enter");
+    const startXYZ = overlapMove.indexOf("VRTX")+8;
+    for (let i=0; i<24; i++) {
+        const pos = startXYZ+12*i;
+        if (overlapMove.readFloatLE(pos) !== cube.readFloatLE(pos)+1)
+            throw new Error("Overlap inspection missed a stacked cube face");
+    }
+    await click(/^Undo$/);
+    console.log("Verified selection of overlapping UV faces on all six sides");
     const layout = await page.getByRole("button",{name:/^UV layout$/}).boundingBox();
     await page.mouse.click(layout.x + 30,layout.y + 120);
     await page.getByRole("button",{name:/^• 3 Face$/}).waitFor({state:"attached",timeout:5000});

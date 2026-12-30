@@ -13,7 +13,7 @@ internal sealed partial class SceneEditor
     private void SetupIslands()
     {
         EditorIcons.Set(_layoutUV, "M2 2H22V22H2Z M5 5H11V12H5Z M14 5H19V12H14Z M5 15H19V19H5Z",
-            "UV layout", "Unwrap faces or pack islands · Replaces UV0");
+            "UV layout", "Inspect UVs, unwrap faces or pack islands");
         _uvTools.Children.Add(_layoutUV);
         _layoutUV.Click += (_,_) =>
         {
@@ -39,9 +39,32 @@ internal sealed partial class SceneEditor
                 _view.SetVertexMode(false);
                 UpdateEditBar();
             });
+            Item("Select collapsed faces", true, () => InspectUV(false));
+            Item("Select overlapping faces", true, () => InspectUV(true));
             Popup(_layoutUV, options);
         };
         _uv.Picked += PickIsland;
+    }
+
+    private void InspectUV(bool overlap)
+    {
+        if (_document == null || _activeMesh < 0) return;
+        try
+        {
+            var mesh = _meshes[_activeMesh];
+            var faces = overlap ? UVInspection.OverlappingFaces(mesh) : UVInspection.CollapsedFaces(mesh);
+            if (faces.Length > 0)
+            {
+                _view.SelectFaces(mesh, faces);
+                UpdateEditBar();
+            }
+            string issue = overlap ? "overlapping" : "collapsed";
+            _uvScope.Text = $"G{_activeMesh} · {faces.Length} {issue} UV faces";
+            _editStatus.Text = faces.Length == 0 ? "Selection unchanged" :
+                overlap ? "Stacked UVs may be intentional" : "Unwrap the selection to restore UV area";
+        }
+        catch (InvalidOperationException ex) { _editStatus.Text = ex.Message; }
+        _view.Focus();
     }
 
     private void PickIsland(Vector2 point, bool extend)

@@ -613,3 +613,18 @@ provide the same split and planar projection commands as **Y** and **U**.
 A split changes actual MDX vertex records and can affect later transforms.
 Packing and projection edit the UV coordinates only on their declared scope.
 Check shading separately on a real model with normal maps.
+
+## Selection paths and UV checks
+
+- Use the buttons, the viewport context menu, or brackets to grow and shrink.
+  Each step reads the original selection, so one keystroke cannot cascade through a whole mesh.
+- Select a side on the animated cube and compare **Edge ring** (two opposite sides)
+  with **Edge loop** (the four border edges). Select the diagonal and use **Cut seam**.
+  Check for 26 rows and 12 triangles. Undo should restore the original 24 rows.
+- Open UV layout on the same cube and select overlapping faces. All six sides
+  intentionally share the same texture square. Pack in object mode and repeat.
+  A clean result leaves the previous selection in place. UV inspection works
+  in raw coordinates without clipping, wrapping or texture sampling.
+- A seam is an immediate, undoable MDX topology edit. Closed cuts isolate a patch.
+  An open slit can share tips and remain part of the same island. A lone interior
+  edge with both tips still connected cannot be separated this way.
