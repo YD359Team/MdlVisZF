@@ -36,6 +36,8 @@ internal static class ParticleChecks
         doc.EditParticle(0,doc.Particles[0] with { Display=ParticleDisplay.Both,TailLength=.25f,Squirt=true,
             Life=.5f,Speed=40,Variation=0,Gravity=8,Latitude=0,Width=0,Length=0 });
         var single=doc.Particles[0];
+        try { doc.EditParticle(0,single with { Rate=2.5f }); throw new Exception("Partial burst count"); }
+        catch (InvalidOperationException) { }
         var (head,tail)=single.Trajectory(.25f,1);
         if (head.Z-single.Pivot.Z!=9.75f || head.Z-tail.Z!=9.5f ||
             doc.Motion.SampleBursts(single,0,499).Single().Count!=20 || doc.Motion.SampleBursts(single,0,500).Any())
@@ -74,8 +76,13 @@ internal static class ParticleChecks
         var fresh=new ModelDocument(new MemoryStream(StarterModel.Cube()));
         fresh.AddParticle(default,-1,0);
         fresh.SetParticleKey(0,ParticleChannel.Gravity,1,120,-25);
+        try { fresh.EditClip(1,"Stand Spin",1200,true); throw new Exception("Retimed a live particle key"); }
+        catch (InvalidOperationException) { }
         var reopened=new ModelDocument(new MemoryStream(fresh.ExportGeometry()));
         if (reopened.Particles.Single()!=fresh.Particles.Single()) throw new Exception("New particle with keys");
+        reopened.SetParticleKey(0,ParticleChannel.Gravity,1,120,null);
+        reopened.EditClip(1,"Stand Spin",1200,true);
+        if (reopened.Motion.Clips[1].End!=3200) throw new Exception("Removed keys still lock clip timing");
         Console.WriteLine("Verified PRE2 tails, burst timing, visibility, keys, scrubbing and undo.");
     }
 

@@ -57,6 +57,8 @@ public sealed partial class ModelDocument
         foreach (var chunk in _index.Chunks)
         {
             if (chunk.Size == 0) continue;
+            // The live PRE2 list accounts for both inserted and removed tracks.
+            if (chunk.Tag=="PRE2" && ParticleWarning==null) continue;
             // Non-skeletal blocks can contain static objects as well as local
             // animation. Conservatively protect track signatures inside those blocks.
             if (chunk.Tag is not ("MTLS" or "GEOA" or "ATCH" or "EVTS" or "PREM" or "PRE2" or

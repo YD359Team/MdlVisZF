@@ -154,6 +154,8 @@ public sealed partial class ModelDocument
     {
         var old = _particles[index];
         if (value.Ramp!=old.Ramp) value.Ramp.Validate();
+        if (value.Squirt && (!old.Squirt || value.Rate!=old.Rate) && value.Rate!=MathF.Truncate(value.Rate))
+            throw new InvalidOperationException("Use a whole particle count per burst.");
         if (value.Display!=old.Display && !Enum.IsDefined(value.Display) ||
             !value.TailLength.Equals(old.TailLength) && (!float.IsFinite(value.TailLength) || value.TailLength<0))
             throw new InvalidOperationException("Choose Head, Tail or Both and a non-negative tail duration.");

@@ -659,8 +659,8 @@ Only synthetic files have been tested so far.
 
 The inspector checks the MDLX signature, chunk boundaries and a single four-byte VERS.
 It accepts unknown version numbers and repeated opaque chunks. A successful scan says
-nothing about the validity of geometry, animation or materials. MDL text import,
-material creation and animation editing are pending.
+nothing about the validity of geometry, animation or materials. MDL text import
+and material creation are pending.
 
 ## Checks
 
@@ -669,6 +669,14 @@ dotnet run --project tests/Checks -c Release
 ```
 
 The checks use synthetic containers. Game files and the Delphi sources are excluded.
+To check particle controls, rendered atlas pixels, depth, reverse scrubbing and
+scene replacement without a display server, run these commands from the repository root.
+
+```sh
+dotnet build samples/ChunkStats -c Release
+dotnet run --project tests/Checks -c Release -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll GeometryDemo.mdx
+dotnet run --project tests/SceneChecks -c Release -- GeometryDemo.mdx --headless
+```
 
 [Interaction design](docs/interaction.md) · [Design notes and roadmap](docs/roadmap.md) · [MIT](LICENSE)
 

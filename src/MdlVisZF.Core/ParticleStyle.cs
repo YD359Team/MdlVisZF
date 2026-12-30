@@ -40,7 +40,8 @@ public sealed class ParticleStyle
 
     public ParticleRamp Ramp => new(Filter,_middle,_tints[0],_tints[1],_tints[2],_sizes);
     public (Vector4 Tint,float Size,int Tile) Frame(float age) => Frame(age,Ramp);
-    public (Vector4 Tint,float Size,int Tile) Frame(float age,ParticleRamp ramp,bool tail=false)
+    public (Vector4 Tint,float Size,int Tile) Frame(float age,ParticleRamp ramp) => Frame(age,ramp,false);
+    public (Vector4 Tint,float Size,int Tile) Frame(float age,ParticleRamp ramp,bool tail)
     {
         float _middle=ramp.Middle;
         int i = age<_middle ? 0 : 1;
