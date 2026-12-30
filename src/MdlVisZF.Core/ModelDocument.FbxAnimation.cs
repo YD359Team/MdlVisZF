@@ -16,20 +16,7 @@ public sealed partial class MdxMotion
         if (tag=="KGSC") return new(v.X,v.Z,v.Y);
 
         Quaternion q=Rotation(v);
-        var m=Matrix4x4.CreateFromQuaternion(new(q.X,q.Z,-q.Y,q.W));
-        float cy=MathF.Sqrt(m.M11*m.M11+m.M12*m.M12);
-        var r=new Vector3(cy>1e-5f ? MathF.Atan2(m.M23,m.M33) : MathF.Atan2(-m.M32,m.M22),
-            MathF.Atan2(-m.M13,cy),cy>1e-5f ? MathF.Atan2(m.M12,m.M11) : 0)*(180/MathF.PI);
-        // Both XYZ representations describe the same orientation. Keep the one
-        // nearest to the previous sample so a full turn survives Euler wrapping.
-        Vector3 Near(Vector3 angles)
-        {
-            for (int i=0;i<3;i++) angles[i]+=360*MathF.Round((previous[i]-angles[i])/360);
-            return angles;
-        }
-        var a=Near(r);
-        var b=Near(new(r.X+180,180-r.Y,r.Z+180));
-        return Vector3.DistanceSquared(a,previous)<=Vector3.DistanceSquared(b,previous) ? a : b;
+        return RotationAngles.Near(new(q.X,q.Z,-q.Y,q.W),previous);
     }
 }
 

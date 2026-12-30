@@ -1035,6 +1035,21 @@ try {
     if (spinKey.toString("ascii",added+92,added+96) !== "KGRT" ||
         Math.abs(spinKey.readFloatLE(added+120)-Math.SQRT1_2) > 0.0001)
         throw new Error("Auto Key rotation failed");
+    await click(/^Graph$/);
+    await click(/^Z$/);
+    await click(/^All keys$/);
+    const curveField = await page.getByRole("textbox",{name:/^Curve value$/}).boundingBox({timeout:5000});
+    await page.mouse.click(curveField.x+12,curveField.y+curveField.height/2);
+    await page.keyboard.type("30,0");
+    await click(/^Offset$/);
+    await click(/^Apply keys$/);
+    const turn = await transform();
+    if (Math.abs(turn.readFloatLE(added+120)-Math.sqrt(3)/2)>.0001 ||
+        Math.abs(turn.readFloatLE(added+124)-.5)>.0001 || turn.readInt32LE(added+108)!==spinKey.readInt32LE(added+108))
+        throw new Error("Graph numeric offset did not rotate from 90 to 120 degrees");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(spinKey)) throw new Error("Rotation undo changed the original key");
+    console.log("Verified rotation graph, decimal comma offset and exact undo");
     await click(/^Undo$/);
     await click(/^Scale S$/);
     if (!(await transform("s","x","2","Escape")).equals(unkeyed)) throw new Error("Scale cancel failed");

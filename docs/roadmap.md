@@ -11,7 +11,7 @@ must also work in the browser.
 | Mesh editing | Linked selection, face splits, edge loops and rings, grow and shrink | Configurable transform pivots and edge slide |
 | UV editing | Island selection, seam paths, projection, packing, overlap and collapse checks | Stretch visualization and UV corner picking |
 | Weight painting | Selection mask, X-ray, visible-only, soft strokes, HD smoothing and normalization | Find unweighted vertices and inspect missing bone references |
-| Animation | Timeline, key sheet and multi-key Move and Scale graph with draft preview | Rotation curves and numeric offsets |
+| Animation | Timeline, key sheet and multi-key Move, Rotate and Scale curves with numeric offsets | Tangent editing for spline channels |
 | Effects | Particle heads and ribbon trails | Tails, burst timing and animated emitter properties |
 | MDL | Binary MDX remains the editable source | Text parser and diagnostics, then loss-aware export and round trips |
 

@@ -42,8 +42,12 @@ public sealed partial class MdxMotion
 
     public Func<int,float> LocalCurve(int bone,PoseChannel channel,int clip,int axis)
     {
-        if ((uint)axis>2 || channel is not (PoseChannel.Move or PoseChannel.Scale))
-            throw new ArgumentOutOfRangeException(nameof(axis));
+        if ((uint)axis>2) throw new ArgumentOutOfRangeException(nameof(axis));
+        if (channel == PoseChannel.Rotate)
+        {
+            var curve = BeginCurveEdit(bone,channel,clip);
+            return ms => curve.Sample(ms)[axis];
+        }
         KeyTime(clip,0);
         var track=LocalTrack(bone,channel);
         var fallback=channel==PoseChannel.Move ? Vector4.Zero : new Vector4(1,1,1,0);

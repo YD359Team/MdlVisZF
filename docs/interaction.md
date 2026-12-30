@@ -580,7 +580,7 @@ and bone weights are inherited from the original corners.
   28 triangles and 12 selected rows. Move those rows, then undo twice. Percentages
   count from the lower row index. Crossings through vertices, branching edges and
   mismatched normals, weights, tangents or extra UVs are rejected.
-- Pause in Pose mode. Choose Move or Scale, open **Graph** and pick X, Y or Z.
+- Pause in Pose mode. Choose Move, Rotate or Scale, open **Graph** and pick X, Y or Z.
   Click in an empty time column to insert a key at that value. The other axes
   start with the interpolated values of the draft. The gray curve shows the
   original and the colored curve previews the draft. Switching axes keeps edits.
@@ -590,8 +590,18 @@ and bone weights are inherited from the original corners.
   differences. Use the key sheet to move keys in time.
 - **Reset** discards all three axes and keeps the dialog open. **Cancel** leaves
   the model unchanged. **Apply keys** commits the entire graph as one undo step.
-  Check the neighboring clips after export. Rotation stays in the axis-angle
-  inspector. Global, spline and overlapping tracks remain read-only here.
+  Check the neighboring clips after export. Global and spline tracks, duplicate
+  channels and overlapping clips remain read-only here.
+- Use **Offset** or Enter to add a signed value to the selected keys on one axis.
+  **Set value** replaces that component on each selected key. Both commands keep
+  the key times. Both decimal separators work. Verify Cancel after switching axes.
+- For Rotate, the graph shows local XYZ angles in degrees. The inspector still
+  uses axis and angle for posing. On the Cube bone in Stand Spin, check the Z
+  curve from 0 to 360, including the passage through 180. Adjust one key by
+  30 degrees. Undo should restore even the signs of the original quaternions.
+  MDX stores orientations and uses the short arc between linear rotation keys.
+  Add intermediate keys less than 180 degrees apart to author full turns.
+  Equivalent XYZ readings can change after reopening, especially near ±90° Y.
 - Scrub a textured clip with TXAN or a leading KMTA track. The selected diffuse
   layer previews translation, Z rotation, scale and opacity. Rest restores UV0.
   The browser uses software rendering for these animated frames. Blending between

@@ -17,11 +17,14 @@ internal static class KeyChecks
         var curve = doc.Motion.BeginCurveEdit(0, PoseChannel.Move, 0);
         if (curve.Count != 3 || curve.TimeAt(1) != 800 || curve.Sample(400).Z != 4 ||
             doc.ApplyCurve(curve) || doc.CanUndo) throw new Exception("Unchanged graph added history.");
-        Reject(() => doc.Motion.BeginCurveEdit(1, PoseChannel.Rotate, 1));
+        RotationCurveChecks.Run(source);
+        Reject(() => curve.AdjustValues([0,5], 0, 4, true));
+        Reject(() => curve.AdjustValues([1], 0, float.PositiveInfinity, true));
+        if (curve.ValueAt(0).X != 0) throw new Exception("Partial numeric offset.");
+        curve.AdjustValues([0,1,1], 0, 3, true);
+        if (curve.ValueAt(1).X != 3 || curve.ValueAt(2).X != 0) throw new Exception("Incorrect numeric offset.");
         Reject(() => curve.SetValue(1, 0, float.NaN));
         Reject(() => curve.Insert(1601));
-        curve.SetValue(0, 0, 3);
-        curve.SetValue(1, 0, 3);
         int middle = curve.Insert(400);
         if (curve.Insert(400) != middle || curve.Count != 4 || curve.ValueAt(middle) != new Vector4(3,0,4,0))
             throw new Exception("Insertion failed to sample the edited curve.");

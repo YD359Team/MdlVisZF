@@ -1,3 +1,4 @@
+using System.Globalization;
 using MdlVisZF.Core;
 using ZeppelinForms.Drawing;
 using ZeppelinForms.Drawing.Primitives;
@@ -34,13 +35,41 @@ internal sealed partial class SceneEditor
             var cancel=new Button { Text="Cancel" };
             var all=new Button { Text="All keys", ToolTip="Select every key in this clip and channel" };
             var reset=new Button { Text="Reset", ToolTip="Discard changes on all three axes" };
+            var numeric=new TextBox { Width=88, Watermark=edit.IsRotation ? "Degrees" : "Value",
+                AccessibleName="Curve value",ToolTip="Enter a number. Press Enter to add it to selected keys." };
+            var offset=new Button { Text="Offset", ToolTip="Add this amount to selected keys" };
+            var set=new Button { Text="Set value", ToolTip="Set all selected keys to this value" };
+            string unit=edit.IsRotation ? "°" : "";
+            void Adjust(bool relative)
+            {
+                if (!float.TryParse(numeric.Text?.Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture,out float value)
+                    || !float.IsFinite(value))
+                {
+                    status.Text="Enter a finite number";
+                    return;
+                }
+                try { graph.Adjust(value,relative); }
+                catch (InvalidOperationException ex) { status.Text=ex.Message; }
+            }
+            offset.Click+=(_,_)=>Adjust(true);
+            set.Click+=(_,_)=>Adjust(false);
+            numeric.KeyDown+=(_,e)=>
+            {
+                if (e.Key!=Key.Enter) return;
+                e.Handled=true;
+                Adjust(true);
+            };
             var axes=new Button[3];
             void Axis(int axis)
             {
                 for (int i=0;i<3;i++) EditorIcons.Active(axes[i],i==axis);
                 graph.Bind(axis,motion.LocalCurve(bone,channel,clip,axis));
             }
-            graph.Changed=()=>status.Text=$"{graph.SelectedCount} selected   ·   {graph.Time} ms   ·   {"XYZ"[graph.Axis]} {graph.Value:G6}";
+            graph.Changed=()=>
+            {
+                offset.IsEnabled=set.IsEnabled=graph.SelectedCount>0;
+                status.Text=$"{graph.SelectedCount} selected   ·   {graph.Time} ms   ·   {"XYZ"[graph.Axis]} {graph.Value:G6}{unit}";
+            };
             for (int i=0;i<3;i++)
             {
                 int axis=i;
@@ -58,8 +87,10 @@ internal sealed partial class SceneEditor
             bar.Children.Add(apply);
             bar.Children.Add(cancel);
             bar.Children.Add(status);
-            var hint=new Label { Docking=Dock.Top, Text="Click to insert   ·   Shift+click to toggle keys   ·   Drag vertically to change values" };
-            dialog.Content=new DockPanel { Children={hint,bar,graph} };
+            var hint=new Label { Text="Click to insert   ·   Shift+click to toggle keys   ·   Drag vertically" };
+            var tools=new StackPanel { Docking=Dock.Top, Orientation=Orientation.Horizontal, Spacing=6, Padding=new(8),
+                CrossAxisAlignment=CrossAxisAlignment.Center, OverflowX=Overflow.Auto, Children={numeric,offset,set,hint} };
+            dialog.Content=new DockPanel { Children={tools,bar,graph} };
             var result=await dialog.ShowDialogAsync<bool>(_owner);
             if (!result.IsAccepted || !result.Value || _document!=doc || doc.Motion!=motion) return;
             if (!doc.ApplyCurve(graph.Edit)) return;
@@ -97,6 +128,14 @@ internal sealed partial class SceneEditor
             Fit();
         }
 
+        public void Adjust(float amount,bool relative)
+        {
+            Edit.AdjustValues(_selected,Axis,amount,relative);
+            int index=Edit.LowerBound(Time);
+            if (!_selected.Contains(index) || Edit.TimeAt(index)!=Time) Time=Edit.TimeAt(_selected.Min());
+            Fit();
+        }
+
         public void SelectAll()
         {
             for (int i=0;i<Edit.Count;i++) _selected.Add(i);
@@ -120,7 +159,7 @@ internal sealed partial class SceneEditor
                 min=Math.Min(min,Math.Min(old,v));
                 max=Math.Max(max,Math.Max(old,v));
             }
-            double pad=Math.Max(.5,(max-min)*.15);
+            double pad=Math.Max(Edit.IsRotation ? 15 : .5,(max-min)*.15);
             _bottom=min-pad;
             _range=max-min+2*pad;
             Changed?.Invoke();

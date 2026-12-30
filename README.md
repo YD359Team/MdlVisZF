@@ -17,9 +17,11 @@ Grow or shrink a selection with **]** or **[**. Use **Shift+L** for an edge loop
 and **Shift+R** for a ring. **Y** cuts a seam in Edge mode or splits a patch
 in Face mode. [UV layout](#assign-materials-and-edit-uvs) can find overlapping
 or collapsed faces before painting. In Weight Paint, **Shift+drag** smooths
-HD weights. In **Pose → Move or Scale → Graph**, Shift+click to select multiple
-keys and drag them vertically. Edits across X, Y and Z stay in the preview
-until **Apply keys**, with one undo for the entire edit.
+HD weights. In **Pose → Graph**, Shift+click to select multiple keys and
+drag them vertically. **Offset** adds a value and **Set value** replaces it.
+Rotate uses local XYZ degrees, with quaternion interpolation during playback.
+Use intermediate keys less than 180° apart for a full turn. Edits across X, Y
+and Z stay in the preview until **Apply keys**, with one undo for the entire edit.
 
 The public demo and stable downloads below are still on 0.2.1.
 
