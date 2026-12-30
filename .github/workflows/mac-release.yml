@@ -1,0 +1,108 @@
+name: Publish macOS
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (vX.Y.Z)
+        required: true
+        type: string
+      runner:
+        description: Runner for a fresh build
+        type: choice
+        options: [macos-15, macos-26]
+      rebuild:
+        description: Skip archive reuse if the release ZIP is missing
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  resolve:
+    if: github.ref == 'refs/heads/main' && (inputs.tag != '' || startsWith(github.event.head_commit.message, 'Recover macOS v'))
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.source.outputs.tag }}
+      commit: ${{ steps.source.outputs.commit }}
+      existing: ${{ steps.source.outputs.existing }}
+      run: ${{ steps.source.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: source
+        env:
+          TAG: ${{ inputs.tag }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+          EXPECTED: ${{ github.event_name == 'push' && inputs.tag != '' && github.sha || '' }}
+          REBUILD: ${{ inputs.rebuild }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ -z "$TAG" ]]; then export TAG="${MESSAGE#Recover macOS }"; fi
+          python3 tools/mac-release-source.py
+
+  build:
+    needs: resolve
+    if: needs.resolve.outputs.existing != 'true' && !needs.resolve.outputs.run
+    uses: ./.github/workflows/mac-build.yml
+    with:
+      commit: ${{ needs.resolve.outputs.commit }}
+      runner: ${{ inputs.runner || 'macos-15' }}
+
+  attach:
+    needs: [resolve, build]
+    if: >-
+      !cancelled() && needs.resolve.result == 'success' &&
+      (needs.build.result == 'success' || needs.resolve.outputs.existing == 'true' || needs.resolve.outputs.run != '')
+    runs-on: ubuntu-latest
+    concurrency: publish-mac-${{ needs.resolve.outputs.tag }}
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        if: needs.resolve.outputs.existing != 'true'
+        with:
+          name: MdlVisZF-mac-universal
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.resolve.outputs.run || github.run_id }}
+      - name: Verify release identity, archive and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+          COMMIT: ${{ needs.resolve.outputs.commit }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/commits/$TAG" --jq .sha | grep -Fx "$COMMIT"
+          file="MdlVisZF-${TAG#v}-mac-universal.zip"
+          assets=$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '.assets[] | select(.state == "uploaded") | .name')
+          if grep -Fxq "$file" <<< "$assets"; then
+            gh release download "$TAG" -p "$file"
+          else
+            mv MdlVisZF-mac.zip "$file"
+          fi
+          unzip -tq "$file"
+          unzip -Z1 "$file" > entries
+          grep -Fx 'preview/MdlVisZF.app/Contents/Info.plist' entries
+          grep -E '^preview/MdlVisZF.app/Contents/MacOS/[^/]+$' entries
+          if grep -Fxq "$file.sha256" <<< "$assets"; then
+            gh release download "$TAG" -p "$file.sha256"
+            sha256sum "$file" | cmp - "$file.sha256"
+          else
+            sha256sum "$file" > "$file.sha256"
+          fi
+          for asset in "$file" "$file.sha256"; do
+            if ! grep -Fxq "$asset" <<< "$assets"; then
+              gh release upload "$TAG" "$asset"
+            fi
+          done
+          gh release view "$TAG" --json assets --jq '.assets[].name'

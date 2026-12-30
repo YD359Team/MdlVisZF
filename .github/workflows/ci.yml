@@ -75,68 +75,14 @@ jobs:
           name: MdlVisZF-linux-x64
           path: MdlVisZF-linux-x64.tar.gz
   mac:
-    runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
-      - run: dotnet build samples/ChunkStats -c Release
-      - run: dotnet run --project tests/Checks -c Release -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll GeometryDemo.mdx
-      - uses: ./.github/actions/archive-readers
-      - uses: actions/checkout@v4
-        with:
-          repository: YD359Team/ZeppelinForms-solution
-          ref: 0db78f0fff8ecb3a87d45f722949057a4d0961f1
-          path: .zf
-          persist-credentials: false
-      - run: |
-          ls -d /Applications/Xcode*.app
-          if [ -d /Applications/Xcode_26.0.app ]; then
-            sudo xcode-select -s "$(cd /Applications/Xcode_26.0.app/Contents/Developer && pwd -P)"
-          fi
-          xcodebuild -version
-          xcrun --kill-cache
-          dotnet workload install macos ios --skip-manifest-update
-          # Sign once after bundling both universal archive readers.
-          dotnet build src/MdlVisZF.Mac -c Release -p:EnableCodeSigning=false
-          app=""
-          while IFS= read -r candidate; do
-            name=$(plutil -extract CFBundleExecutable raw "$candidate/Contents/Info.plist")
-            exe="$candidate/Contents/MacOS/$name"
-            lipo -archs "$exe"
-            if lipo "$exe" -verify_arch x86_64 arm64; then
-              app=$candidate
-              break
-            fi
-          done < <(find src/MdlVisZF.Mac/bin/Release -type d -name '*.app' -prune)
-          test -n "$app"
-          mkdir -p "$app/Contents/Frameworks"
-          cp readers/*.dylib "$app/Contents/Frameworks/"
-          codesign --force --deep --timestamp=none --sign - "$app"
-          codesign --verify --deep --strict "$app"
-          tmp=$(mktemp -d)
-          TMPDIR="$tmp/" MDLVIS_SMOKE=1 MDLVIS_DEMO="$PWD/GeometryDemo.mdx" "$exe" > smoke.log 2>&1 &
-          pid=$!
-          for i in {1..60}; do
-            if test -f "$tmp/mdlvis-frame"; then break; fi
-            kill -0 "$pid" || break
-            sleep 1
-          done
-          kill "$pid" || true
-          head -100 smoke.log
-          test -f "$tmp/mdlvis-frame"
-          echo "Verified native macOS frame with geometry"
-          mkdir preview
-          ditto "$app" preview/MdlVisZF.app
-          cp readers/*-LICENSE.txt preview/
-          cp GeometryDemo.mdx LICENSE README.md samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll preview/
-          ditto -c -k --keepParent preview MdlVisZF-mac.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MdlVisZF-mac-universal
-          path: MdlVisZF-mac.zip
+    if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main' || !(startsWith(github.event.head_commit.message, 'Release MdlVisZF ') || startsWith(github.event.head_commit.message, 'Recover macOS '))
+    # Supersede obsolete preview builds only. Release builds have their own queue.
+    concurrency:
+      group: mac-preview-${{ github.ref }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/mac-build.yml
+    with:
+      commit: ${{ github.sha }}
 
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release MdlVisZF 0.2.0')
@@ -195,25 +141,10 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.2.0" --jq .object.sha | grep -Fx "$GITHUB_SHA"
 
   publish-mac:
-    needs: [mac, release]
-    runs-on: ubuntu-latest
+    needs: release
     permissions:
       actions: read
       contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: MdlVisZF-mac-universal
-      - name: Attach the verified universal build to the matching release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          gh api "repos/$GH_REPO/git/ref/tags/v0.2.0" --jq .object.sha | grep -Fx "$GITHUB_SHA"
-          file=MdlVisZF-0.2.0-mac-universal.zip
-          mv MdlVisZF-mac.zip "$file"
-          unzip -tq "$file"
-          sha256sum "$file" > "$file.sha256"
-          gh release upload v0.2.0 "$file" "$file.sha256"
-          gh release view v0.2.0 --json assets --jq '.assets[].name'
+    uses: ./.github/workflows/mac-release.yml
+    with:
+      tag: v0.2.0
