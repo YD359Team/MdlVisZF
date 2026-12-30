@@ -39,6 +39,33 @@ internal sealed partial class WireView
         InvalidateVisual();
     }
 
+    internal void SelectEdges(Geoset mesh, HashSet<MeshEdge> edges)
+    {
+        SelectMode(Element.Edge);
+        Edges.UnionWith(edges);
+        CollectVertices(mesh);
+    }
+
+    internal void StepSelection(Geoset mesh, bool grow)
+    {
+        EndRigTool();
+        switch (Mode3D)
+        {
+            case Element.Vertex:
+                var vertices = MeshSelection.StepVertices(mesh, Vertices, grow);
+                Vertices.Clear();
+                Vertices.UnionWith(vertices);
+                break;
+            case Element.Edge:
+                SelectEdges(mesh, MeshSelection.StepEdges(mesh, Edges, grow));
+                break;
+            case Element.Face:
+                SelectFaces(mesh, MeshSelection.StepFaces(mesh, Faces, grow).ToArray());
+                break;
+        }
+        InvalidateVisual();
+    }
+
     internal void SelectEverything(Geoset mesh, bool linkedOnly = false)
     {
         var linked = linkedOnly ? MeshIslands.LinkedVertices(mesh, Vertices).ToHashSet() : null;
@@ -141,10 +168,27 @@ internal sealed partial class WireView
         CollectVertices(mesh);
     }
 
+    internal static void DrawEdges(Graphics g, ReadOnlySpan<Point> points, HashSet<MeshEdge> edges, float width)
+    {
+        if (edges.Count == 0) return;
+        Span<Point> lines = stackalloc Point[256];
+        int i = 0;
+        var color = new Color(255,185,65);
+        foreach (var edge in edges)
+        {
+            lines[i++] = points[edge.A];
+            lines[i++] = points[edge.B];
+            if (i != lines.Length) continue;
+            g.DrawLines(lines, color, width);
+            i = 0;
+        }
+        if (i > 0) g.DrawLines(lines[..i], color, width);
+    }
+
     private void DrawElements(Graphics g, Point[] screen)
     {
         var selected = new Color(255,185,65);
-        foreach (var edge in Edges) g.DrawLine(screen[edge.A],screen[edge.B],selected,3);
+        DrawEdges(g, screen, Edges, 3);
         Span<Point> tri = stackalloc Point[3];
         foreach (int f in Faces)
         {

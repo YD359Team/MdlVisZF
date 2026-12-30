@@ -91,6 +91,8 @@ internal sealed partial class SceneEditor
             _vertexBar.Children.Add(button);
         }
         _vertexBar.Children.Add(_linked);
+        _vertexBar.Children.Add(_grow);
+        _vertexBar.Children.Add(_shrink);
         _vertexBar.Children.Add(_selectedCount);
         _view.SelectionUpdated += UpdateEditBar;
         _view.KeyDown += (_, e) =>
@@ -100,7 +102,7 @@ internal sealed partial class SceneEditor
                 _view.EndRigTool();
                 if (e.Key == Key.Escape) { e.Handled = true; return; }
             }
-            if (_view.AddShortcut(e) || _view.TransformKey(e)) { e.Handled = true; return; }
+            if (_view.AddShortcut(e) || _view.TransformKey(e) || SelectionKey(e)) { e.Handled = true; return; }
             if (_view.VertexMode && _view.Mode3D==WireView.Element.Edge && e.Key==Key.R && e.Modifiers==KeyModifiers.Control)
             {
                 VertexCommand(Key.R);
@@ -277,7 +279,8 @@ internal sealed partial class SceneEditor
             if (key == Key.Y)
             {
                 int added = _meshes[id].Positions.Length - before;
-                _editStatus.Text = added == 0 ? "Already separate" : $"Split {added} shared vertices · G to move";
+                _editStatus.Text = _view.Mode3D == WireView.Element.Edge ? $"Seam cut · {added} new rows · Both sides selected" :
+                    added == 0 ? "Already separate" : $"Split {added} shared vertices · G to move";
             }
             if (key == Key.D) _editStatus.Text = "Duplicated in place · G to move";
             if (key == Key.V) _editStatus.Text = "Pasted in place · use Move to separate";

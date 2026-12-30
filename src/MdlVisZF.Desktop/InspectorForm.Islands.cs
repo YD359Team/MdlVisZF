@@ -30,7 +30,9 @@ internal sealed partial class SceneEditor
             Item(whole ? "Box unwrap · whole mesh" : "Box unwrap · selected faces",
                 whole || faces, () => ApplyUVLayout(UVProjection.Box));
             Item("Planar unwrap · selected faces", faces, () => ApplyUVLayout(UVProjection.Planar));
-            Item("Split faces · Y", faces, () => VertexCommand(Key.Y));
+            if (_view.Mode3D == WireView.Element.Edge)
+                Item("Cut seam · Y", _cutSeam.IsEnabled, () => VertexCommand(Key.Y));
+            else Item("Split faces · Y", faces, () => VertexCommand(Key.Y));
             Item("Select linked · L", _view.VertexMode && _linked.IsEnabled, () => VertexCommand(Key.L));
             if (!whole) Item("Return to object mode", true, () =>
             {

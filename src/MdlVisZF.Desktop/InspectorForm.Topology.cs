@@ -99,6 +99,7 @@ internal sealed partial class SceneEditor
         _topology.Children.Add(_inset);
         _topology.Children.Add(_splitFaces);
         _topology.Children.Add(_projectFaces);
+        SetupSelection();
         _loopCut.Click+=(_,_)=>{
             List<MenuItem> options=[];
             foreach (int percent in new[]{25,50,75})
@@ -142,7 +143,10 @@ internal sealed partial class SceneEditor
             EditorIcons.Active(button, item == mode);
         }
         int n = _view.Vertices.Count;
-        _linked.IsEnabled = n > 0;
+        _grow.IsEnabled = _shrink.IsEnabled = _linked.IsEnabled = n > 0;
+        _edgeLoop.IsVisible = _edgeRing.IsVisible = _cutSeam.IsVisible = mode == Element.Edge;
+        _edgeLoop.IsEnabled = _edgeRing.IsEnabled = _view.Edges.Count == 1;
+        _cutSeam.IsEnabled = _view.Edges.Count > 0;
         _splitFaces.IsVisible = _projectFaces.IsVisible = mode == Element.Face;
         _splitFaces.IsEnabled = _view.Faces.Count > 0;
         _projectFaces.IsEnabled = _splitFaces.IsEnabled && _activeMesh >= 0 && !_meshes[_activeMesh].UV.IsEmpty;
@@ -193,6 +197,11 @@ internal sealed partial class SceneEditor
         {
             case Key.L:
                 _view.SelectEverything(_meshes[id], linkedOnly: true);
+                break;
+            case Key.Y when mode == Element.Edge:
+                var sides = doc.CutSeam(id, _view.Edges);
+                _view.SelectEdges(doc.Meshes[id], sides);
+                RevealMove(id);
                 break;
             case Key.Y when mode == Element.Face:
                 if (doc.SplitFaces(id, faces) > 0)

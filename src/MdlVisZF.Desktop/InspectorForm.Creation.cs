@@ -50,6 +50,14 @@ internal sealed partial class SceneEditor
         {
             Command("Select all",()=>VertexCommand(Key.A));
             Command("Select linked · L",()=>VertexCommand(Key.L),_linked.IsEnabled);
+            Command("Grow selection · ]",()=>StepSelection(true),_grow.IsEnabled);
+            Command("Shrink selection · [",()=>StepSelection(false),_shrink.IsEnabled);
+            if (_view.Mode3D == WireView.Element.Edge)
+            {
+                Command("Edge loop · Shift+L",()=>TraceEdges(false),_edgeLoop.IsEnabled);
+                Command("Edge ring · Shift+R",()=>TraceEdges(true),_edgeRing.IsEnabled);
+                Command("Cut seam · Y",()=>VertexCommand(Key.Y),_cutSeam.IsEnabled);
+            }
             if (_view.Mode3D == WireView.Element.Face)
             {
                 Command("Split faces · Y",()=>VertexCommand(Key.Y),_splitFaces.IsEnabled);

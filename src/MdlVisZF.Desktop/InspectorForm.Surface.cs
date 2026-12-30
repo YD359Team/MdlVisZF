@@ -110,6 +110,6 @@ internal sealed partial class SceneEditor
             $"G{_activeMesh} · {(selection == null ? "Whole mesh" : $"{selection.Count} vertices")} · Click island / drag";
         int texture = mesh == null ? -1 : _assets?.PreviewTextureId(mesh.MaterialId) ?? -1;
         RefreshBrush(texture);
-        _uv.Bind(mesh, _images.GetValueOrDefault(texture), selection, _canEditUV, _layoutUV.IsEnabled, _view.Faces);
+        _uv.Bind(mesh, _images.GetValueOrDefault(texture), selection, _canEditUV, _layoutUV.IsEnabled, _view.Faces, _view.Edges);
     }
 }

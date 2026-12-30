@@ -430,11 +430,43 @@ try {
         if (n!==vertices || t!==triangles) throw new Error("Expected " + vertices + "/" + triangles +
             " but exported " + n + "/" + t);
     }
+    const edgeReady = disabled => page.getByRole("button",{name:/^Edge loop$/,disabled})
+        .waitFor({state:"attached",timeout:5000});
+    await page.mouse.click(cx,cy);
+    await click(/^Shrink selection$/);
+    await page.getByRole("button",{name:/^Cut seam$/,disabled:true}).waitFor({state:"attached",timeout:5000});
+    await page.mouse.click(cx,cy);
+    await click(/^Cut seam$/);
+    await checkMesh(26,12);
+    await click(/^Undo$/);
+    if (!(await transform()).equals(cube)) throw new Error("Seam changed the original cube after Undo");
+    // Pick a side near its midpoint, not a coincident corner or the interior diagonal.
+    await page.mouse.click(brushX,cy);
+    await edgeReady(false);
+    await page.keyboard.press("Shift+r");
+    await edgeReady(true);
+    await page.keyboard.press("Delete");
+    await checkMesh(24,10);
+    await click(/^Undo$/);
+    await page.mouse.click(brushX,cy);
+    await edgeReady(false);
+    await click(/^Edge loop$/);
+    await edgeReady(true);
+    await page.keyboard.press("Delete");
+    await checkMesh(24,10);
+    await click(/^Undo$/);
+    console.log("Verified edge loop, ring, shrink and seam undo");
     await page.mouse.click(cx,cy);
     await page.keyboard.press("Delete");
     await checkMesh(24,10);
     await click(/^Undo$/);
     await click(/3 Face/);
+    await page.mouse.click(cx+52,cy+48);
+    await page.keyboard.press("]");
+    await page.keyboard.press("Delete");
+    await checkMesh(24,10);
+    await click(/^Undo$/);
+    console.log("Verified one-step face growth across the indexed diagonal");
     await page.mouse.click(cx+52,cy+48);
     await page.keyboard.press("l");
     await page.keyboard.press("Delete");

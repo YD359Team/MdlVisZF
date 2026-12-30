@@ -13,6 +13,7 @@ internal sealed class UVCanvas : InteractiveControl
 {
     private Geoset? _mesh;
     private HashSet<int>? _selected;
+    private HashSet<MeshEdge>? _edges;
     private TextureSurface? _surface;
     internal TextureSurface SurfaceFor(PreviewTexture texture)
     {
@@ -27,11 +28,13 @@ internal sealed class UVCanvas : InteractiveControl
     public event Action<Vector2,bool>? Picked;
     public event Action<Vector2>? Moved;
 
-    public void Bind(Geoset? mesh, PreviewTexture? texture, HashSet<int>? selected, bool editable, bool canPick, HashSet<int> faces)
+    public void Bind(Geoset? mesh, PreviewTexture? texture, HashSet<int>? selected, bool editable, bool canPick,
+        HashSet<int> faces, HashSet<MeshEdge> edges)
     {
         if (_start != null) Cancel();
         _mesh = mesh;
         _selected = selected;
+        _edges = edges;
         _editable = editable;
         _canPick = canPick;
         if (mesh == null || mesh.UV.IsEmpty || faces.Count == 0) _selectedIndices = [];
@@ -78,6 +81,7 @@ internal sealed class UVCanvas : InteractiveControl
             points[i] = new Point(x + side*Math.Clamp(uv.X,-4,5), y + side*Math.Clamp(uv.Y,-4,5));
         }
         g.DrawWireframe(points,mesh.Indices.Span,new Color(228,237,247),1);
+        if (_edges != null) WireView.DrawEdges(g, points, _edges, 2);
         if (_selectedIndices.Length > 0)
             g.DrawWireframe(points, _selectedIndices, new Color(255,182,68), 2);
         Span<Rectangle> markers = stackalloc Rectangle[128];
