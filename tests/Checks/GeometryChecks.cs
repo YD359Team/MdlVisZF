@@ -320,6 +320,7 @@ internal static class GeometryChecks
         foreach (uint revision in new uint[] { 800, 1100, 1800 })
         {
             byte[] vertexData = [.. Fixture(revision, skin: revision > 800, secondUV: true), .. "ZZZZ"u8, 1,0,0,0,42];
+            IslandChecks.WithExtraUV(vertexData, revision);
             var doc = new ModelDocument(new MemoryStream(vertexData));
             var source = doc.Meshes[0];
             doc.AssignMaterial(0, 1);
@@ -386,6 +387,7 @@ internal static class GeometryChecks
         RibbonChecks.Run();
         DiagnosticsChecks.Run();
         PrimitiveChecks.Run(Fixture(1800, skin: true));
+        IslandChecks.Cube();
         TopologyChecks.Run(StarterModel.Cube());
         TopologyChecks.Run(Fixture(1100, skin: true));
         TopologyChecks.Run(Fixture(1800, skin: true));
