@@ -3,6 +3,7 @@ using MdlVisZF.Core;
 using ZeppelinForms.Drawing;
 using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Forms.Controls.Base;
+using ZeppelinForms.Input.Keyboard;
 using ZeppelinForms.Input.Mouse;
 using ZeppelinForms.Input.Pointer;
 
@@ -21,15 +22,17 @@ internal sealed class UVCanvas : InteractiveControl
     private Point[] _points = [];
     private Point? _start;
     private Vector2 _delta;
-    private bool _editable;
+    private bool _editable, _canPick, _extend;
+    public event Action<Vector2,bool>? Picked;
     public event Action<Vector2>? Moved;
 
-    public void Bind(Geoset? mesh, PreviewTexture? texture, HashSet<int>? selected, bool editable)
+    public void Bind(Geoset? mesh, PreviewTexture? texture, HashSet<int>? selected, bool editable, bool canPick)
     {
         if (_start != null) Cancel();
         _mesh = mesh;
         _selected = selected;
         _editable = editable;
+        _canPick = canPick;
         if (texture==null) _surface=null;
         else SurfaceFor(texture);
         InvalidateVisual();
@@ -79,10 +82,11 @@ internal sealed class UVCanvas : InteractiveControl
 
     protected override void OnMouseDown(MouseButtonEventArgs e)
     {
-        if (!_editable) return;
+        if (!_canPick && !_editable) return;
         if (e.Button == MouseButton.Right && _start != null) { Cancel(); return; }
         if (e.Button != MouseButton.Left) return;
         e.Handled = true;
+        _extend = e.Modifiers.HasFlag(KeyModifiers.Shift);
         _start = e.Location;
         CaptureMouse();
     }
@@ -92,7 +96,7 @@ internal sealed class UVCanvas : InteractiveControl
 
     protected override void OnMouseMove(MouseMoveEventArgs e)
     {
-        if (_start == null) return;
+        if (_start == null || !_editable) return;
         _delta = Delta(e.Location);
         InvalidateVisual();
     }
@@ -101,8 +105,13 @@ internal sealed class UVCanvas : InteractiveControl
     {
         if (_start == null || e.Button != MouseButton.Left) return;
         var delta = Delta(e.Location);
+        bool click = delta.LengthSquared() * Side * Side <= 9;
+        var origin = GetAbsolutePosition();
+        var point = new Vector2(e.Location.X - origin.X - (LocalBounds.Width - Side) / 2,
+                                e.Location.Y - origin.Y - (LocalBounds.Height - Side) / 2) / Side;
         Cancel();
-        if (delta != default) Moved?.Invoke(delta);
+        if (click && _canPick) Picked?.Invoke(point, _extend);
+        else if (_editable && delta != default) Moved?.Invoke(delta);
     }
 
     private void Cancel()

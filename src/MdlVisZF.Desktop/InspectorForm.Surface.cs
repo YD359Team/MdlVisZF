@@ -56,6 +56,7 @@ internal sealed partial class SceneEditor
         };
         var tab = new DockItem("uv", "UV", new DockPanel { Children = { _uvTools, _uvScope, _uv } }) { CanClose = false };
         host.DockTo(tab, DockPosition.Tabbed, properties);
+        _showUV = () => host.Show(tab);
         _openUV.Click += (_, _) => host.Show(tab);
         void Apply(Matrix3x2 transform)
         {
@@ -80,6 +81,7 @@ internal sealed partial class SceneEditor
         done.Click += (_, _) => host.Show(properties);
         _uvTools.Children.Add(done);
         SetupPaint(picker,download);
+        SetupIslands();
         var center = new Vector2(.5f);
         Tool("Flip U", Matrix3x2.CreateScale(-1, 1, center));
         Tool("Flip V", Matrix3x2.CreateScale(1, -1, center));
@@ -101,12 +103,13 @@ internal sealed partial class SceneEditor
         var selection = _view.VertexMode ? _view.Vertices : null;
         _canEditUV = _document != null && _openUV.IsVisible && selection?.Count != 0;
         foreach (var tool in _uvTools.Children.OfType<Button>().Skip(1)) tool.IsEnabled = _canEditUV;
+        _layoutUV.IsEnabled = _document != null && _openUV.IsVisible;
         _uvScope.Text = mesh == null ? "Select a geoset in 3D View" :
             mesh.UV.IsEmpty ? "No UV coordinates" : _document == null ? "Read only" :
-            selection?.Count == 0 ? "Select vertices in 3D View" :
-            $"G{_activeMesh} · {(selection == null ? "Whole mesh" : $"{selection.Count} vertices")} · Drag to move";
+            selection?.Count == 0 ? "Click an island or select in 3D" :
+            $"G{_activeMesh} · {(selection == null ? "Whole mesh" : $"{selection.Count} vertices")} · Click island / drag to move";
         int texture = mesh == null ? -1 : _assets?.PreviewTextureId(mesh.MaterialId) ?? -1;
         RefreshBrush(texture);
-        _uv.Bind(mesh, _images.GetValueOrDefault(texture), selection, _canEditUV);
+        _uv.Bind(mesh, _images.GetValueOrDefault(texture), selection, _canEditUV, _layoutUV.IsEnabled);
     }
 }

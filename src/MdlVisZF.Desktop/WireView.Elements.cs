@@ -27,13 +27,26 @@ internal sealed partial class WireView
         Focus();
     }
 
-    internal void SelectEverything(Geoset mesh)
+    internal void SelectFaces(Geoset mesh, int[] faces, bool toggle = false)
     {
+        if (!VertexMode) SetVertexMode(true);
+        if (!toggle || Mode3D != Element.Face) SelectMode(Element.Face);
+        if (toggle && faces.All(Faces.Contains)) Faces.ExceptWith(faces);
+        else Faces.UnionWith(faces);
+        CollectVertices(mesh);
+        InvalidateVisual();
+    }
+
+    internal void SelectEverything(Geoset mesh, bool linkedOnly = false)
+    {
+        var linked = linkedOnly ? MeshIslands.LinkedVertices(mesh, Vertices).ToHashSet() : null;
         var t = mesh.Indices.Span;
-        if (Mode3D == Element.Vertex) Vertices.UnionWith(Enumerable.Range(0,mesh.Positions.Length));
+        if (Mode3D == Element.Vertex) Vertices.UnionWith(linked ?? Enumerable.Range(0,mesh.Positions.Length));
         else
         {
             for (int i = 0; i < t.Length; i += 3)
+            {
+                if (linked != null && !linked.Contains(t[i])) continue;
                 if (Mode3D == Element.Face) Faces.Add(i/3);
                 else
                 {
@@ -41,6 +54,7 @@ internal sealed partial class WireView
                     Edges.Add(new(t[i+1],t[i+2]));
                     Edges.Add(new(t[i+2],t[i]));
                 }
+            }
             CollectVertices(mesh);
         }
     }

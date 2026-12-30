@@ -90,6 +90,7 @@ internal sealed partial class SceneEditor
             button.Click += (_, _) => VertexCommand(key);
             _vertexBar.Children.Add(button);
         }
+        _vertexBar.Children.Add(_linked);
         _vertexBar.Children.Add(_selectedCount);
         _view.SelectionUpdated += UpdateEditBar;
         _view.KeyDown += (_, e) =>
@@ -106,9 +107,10 @@ internal sealed partial class SceneEditor
                 e.Handled=true;
                 return;
             }
-            if (_view.VertexMode && _view.Mode3D==WireView.Element.Face && e.Key==Key.I && e.Modifiers==KeyModifiers.None)
+            if (_view.VertexMode && e.Modifiers == KeyModifiers.None &&
+                (e.Key == Key.L || (_view.Mode3D == WireView.Element.Face && e.Key is Key.I or Key.Y or Key.U)))
             {
-                VertexCommand(Key.I);
+                VertexCommand(e.Key);
                 e.Handled=true;
                 return;
             }
@@ -234,6 +236,7 @@ internal sealed partial class SceneEditor
 
     private void VertexCommand(Key key,bool individual=false)
     {
+        if (key == Key.U) { ApplyUVLayout(UVProjection.Planar); return; }
         if (key == Key.V && ForeignCopy) { PasteGeometry(); return; }
         if (_document == null || _activeMesh < 0) return;
         int id = _activeMesh;
@@ -271,6 +274,11 @@ internal sealed partial class SceneEditor
             if (key==Key.W) _editStatus.Text=before==_meshes[id].Positions.Length ?
                 "No compatible vertices · Check distance, UVs, normals and weights" :
                 $"Welded {before-_meshes[id].Positions.Length} vertices · {selected.Count} selected";
+            if (key == Key.Y)
+            {
+                int added = _meshes[id].Positions.Length - before;
+                _editStatus.Text = added == 0 ? "Already separate" : $"Split {added} shared vertices · G to move";
+            }
             if (key == Key.D) _editStatus.Text = "Duplicated in place · G to move";
             if (key == Key.V) _editStatus.Text = "Pasted in place · use Move to separate";
         }

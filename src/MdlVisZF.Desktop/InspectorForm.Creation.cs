@@ -49,6 +49,12 @@ internal sealed partial class SceneEditor
         if (_view.VertexMode)
         {
             Command("Select all",()=>VertexCommand(Key.A));
+            Command("Select linked · L",()=>VertexCommand(Key.L),_linked.IsEnabled);
+            if (_view.Mode3D == WireView.Element.Face)
+            {
+                Command("Split faces · Y",()=>VertexCommand(Key.Y),_splitFaces.IsEnabled);
+                Command("Planar unwrap · U",()=>VertexCommand(Key.U),_projectFaces.IsEnabled);
+            }
             Command("Copy selection",()=>VertexCommand(Key.C),_copy.IsEnabled);
             Command("Cut selection",()=>VertexCommand(Key.X),_cut.IsEnabled);
         }
