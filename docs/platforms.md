@@ -138,10 +138,30 @@ When no eligible archive remains, the workflow builds the exact tag commit,
 checks both architectures, verifies the signature and launches the native app.
 
 For an existing release, open [Publish macOS](https://github.com/YD359Team/MdlVisZF/actions/workflows/mac-release.yml)
-and choose **Run workflow** on **main**. Enter the existing tag (e.g. v0.2.0).
+and choose **Run workflow** on **main**. Enter the existing tag (e.g. v0.2.1).
 Use **rebuild** to bypass a missing or damaged CI artifact. Select macos-26
 if macos-15 has a long queue, or vice versa. A main push with the exact commit
-subject and message `Recover macOS v0.2.0` also starts recovery for that tag.
+subject and message `Recover macOS v0.2.1` also starts recovery for that tag.
 The uploader never replaces existing release files. If the ZIP is already
 published it verifies its structure and checksum and uploads only a missing
 checksum. Inspect any mismatched file before taking further action.
+
+## Animation and scene lifetime checks
+
+The Release checks compare playback matrices and deformed vertices with
+independent pose snapshots for Classic and HD meshes, including MDX 1800.
+The playback benchmark samples 128 nodes and repeats six HD vertices 4,000
+times per frame. It measures managed allocations after warmup and reports
+median batch times. It excludes drawing, texture uploads and the UI.
+
+After generating GeometryDemo.mdx with the checks, run the Linux scene test
+from the repository root with Xvfb installed.
+
+```sh
+ZF_LINUX_BACKEND=x11 xvfb-run -a dotnet run --project tests/SceneChecks -c Release -- GeometryDemo.mdx
+```
+
+The test alternates the textured demo and an animated cube in one window,
+then opens an empty document. Weak references detect retained documents,
+rigs, assets, meshes and textures after collection. This does not measure
+native GPU memory or the game archive cache.

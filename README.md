@@ -11,14 +11,15 @@ The demo opens a synthetic crystal model.
 Click a crystal to inspect its material, try **Next LOD**, or choose **Open MDX** for a local file.
 **More → Reload demo** brings back the example. Browser files stay local and the browser host does not load DLLs.
 
-### 0.2.1 development
+### What’s new in 0.2.1
 
 ZeppelinForms 0.22.2 supplies indexed wireframes in both the viewport and
 UV editor. Texture painting and undo share a display bitmap with the UV
 panel. The browser handles interrupted strokes and button combinations.
+Playback reuses bone matrices, including in ribbon effects and split-view animation previews.
 See [build and rendering checks](docs/platforms.md).
 
-## [Download 0.2.0](https://github.com/YD359Team/MdlVisZF/releases/tag/v0.2.0)
+## [Download 0.2.1](https://github.com/YD359Team/MdlVisZF/releases/tag/v0.2.1)
 
 For development snapshots see [desktop CI](https://github.com/YD359Team/MdlVisZF/actions/workflows/ci.yml) or [Browser preview](https://github.com/YD359Team/MdlVisZF/actions/workflows/browser.yml).
 Each build includes GeometryDemo.mdx. See [Build and run](docs/platforms.md) for dependencies and limitations.
@@ -30,7 +31,7 @@ Each build includes GeometryDemo.mdx. See [Build and run](docs/platforms.md) for
 | macOS 15+ (Intel and Apple Silicon, experimental) | Unpack the ZIP and open MdlVisZF.app |
 | Browser (WebAssembly) | Serve the extracted files over HTTP and open index.html |
 
-See [0.2.0 changes](docs/releases/0.2.0.md) and [Loop Cut, Graph and animated materials](docs/interaction.md#loop-cut-graph-and-animated-materials).
+See [0.2.1 changes](docs/releases/0.2.1.md) and [Loop Cut, Graph and animated materials](docs/interaction.md#loop-cut-graph-and-animated-materials).
 
 ## Start a model
 
