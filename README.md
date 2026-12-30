@@ -3,7 +3,7 @@
 # MdlVisZF
 
 An independent Warcraft III model editor in development, written in C# on .NET 10.
-The editor shares one ZeppelinForms 0.22.1 UI across Windows, Linux, macOS and WebAssembly.
+The editor shares one ZeppelinForms 0.22.2 UI across Windows, Linux, macOS and WebAssembly.
 
 ## [Try MdlVisZF in your browser](https://yd359team.github.io/MdlVisZF/)
 
@@ -11,7 +11,15 @@ The demo opens a synthetic crystal model.
 Click a crystal to inspect its material, try **Next LOD**, or choose **Open MDX** for a local file.
 **More → Reload demo** brings back the example. Browser files stay local and the browser host does not load DLLs.
 
-## [Download 0.2.0](https://github.com/YD359Team/MdlVisZF/releases/tag/v0.2.0)
+### What’s new in 0.2.1
+
+ZeppelinForms 0.22.2 supplies indexed wireframes in both the viewport and
+UV editor. Texture painting and undo share a display bitmap with the UV
+panel. The browser handles interrupted strokes and button combinations.
+Playback reuses bone matrices, including in ribbon effects and split-view animation previews.
+See [build and rendering checks](docs/platforms.md).
+
+## [Download 0.2.1](https://github.com/YD359Team/MdlVisZF/releases/tag/v0.2.1)
 
 For development snapshots see [desktop CI](https://github.com/YD359Team/MdlVisZF/actions/workflows/ci.yml) or [Browser preview](https://github.com/YD359Team/MdlVisZF/actions/workflows/browser.yml).
 Each build includes GeometryDemo.mdx. See [Build and run](docs/platforms.md) for dependencies and limitations.
@@ -23,7 +31,7 @@ Each build includes GeometryDemo.mdx. See [Build and run](docs/platforms.md) for
 | macOS 15+ (Intel and Apple Silicon, experimental) | Unpack the ZIP and open MdlVisZF.app |
 | Browser (WebAssembly) | Serve the extracted files over HTTP and open index.html |
 
-See [0.2.0 changes](docs/releases/0.2.0.md) and [Loop Cut, Graph and animated materials](docs/interaction.md#loop-cut-graph-and-animated-materials).
+See [0.2.1 changes](docs/releases/0.2.1.md) and [Loop Cut, Graph and animated materials](docs/interaction.md#loop-cut-graph-and-animated-materials).
 
 ## Start a model
 
@@ -453,7 +461,9 @@ Open **UV → Paint** on a textured mesh for a dedicated painting window.
 Choose a swatch, click the color chip for the spectrum or type a HEX value.
 Right-click the texture to sample RGB, or use **Eyedropper**. Alpha stays locked.
 Zoom with the wheel, pan with middle drag and use **Fit** to recenter.
-**Undo paint** affects the active texture. Export **PNG**, **TGA** or **BLP** separately for each
+**Undo paint** and **Redo paint** affect only the active texture. Use Ctrl+Z and Ctrl+Y
+or Ctrl+Shift+Z outside a text field. Each scene keeps up to 64 brush strokes
+within 32 MiB of RGB changes, including redo. Export **PNG**, **TGA** or **BLP** separately for each
 texture before switching models. Output uses the decoded preview dimensions,
 which may be smaller than the original. MDX export does not embed these pixels.
 

@@ -1,7 +1,6 @@
 using System.Numerics;
 using MdlVisZF.Core;
 using ZeppelinForms.Drawing;
-using ZeppelinForms.Drawing.Imaging;
 using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Forms.Controls.Base;
 using ZeppelinForms.Input.Mouse;
@@ -13,8 +12,13 @@ internal sealed class UVCanvas : InteractiveControl
 {
     private Geoset? _mesh;
     private HashSet<int>? _selected;
-    private PreviewTexture? _texture;
-    private Image? _image;
+    private TextureSurface? _surface;
+    internal TextureSurface SurfaceFor(PreviewTexture texture)
+    {
+        if (_surface?.Source!=texture) _surface=new(texture);
+        return _surface;
+    }
+    private Point[] _points = [];
     private Point? _start;
     private Vector2 _delta;
     private bool _editable;
@@ -26,11 +30,8 @@ internal sealed class UVCanvas : InteractiveControl
         _mesh = mesh;
         _selected = selected;
         _editable = editable;
-        if (_texture != texture)
-        {
-            _texture = texture;
-            _image = texture == null ? null : new Image(texture.Width, texture.Height, texture.Pixels.ToArray());
-        }
+        if (texture==null) _surface=null;
+        else SurfaceFor(texture);
         InvalidateVisual();
     }
 
@@ -45,7 +46,7 @@ internal sealed class UVCanvas : InteractiveControl
         float side = Side, x = (LocalBounds.Width-side)/2, y = (LocalBounds.Height-side)/2;
         var tile = new Rectangle(x, y, side, side);
         g.FillRectangle(tile, new Color(44, 52, 63));
-        if (_image != null) g.DrawImage(tile, _image);
+        if (_surface != null) g.DrawImage(tile, _surface.Image);
         for (int i = 0; i <= 8; i++)
         {
             float t = i * side / 8;
@@ -53,26 +54,26 @@ internal sealed class UVCanvas : InteractiveControl
             g.DrawLine(new Point(x+t,y), new Point(x+t,y+side), grid, 1);
             g.DrawLine(new Point(x,y+t), new Point(x+side,y+t), grid, 1);
         }
-        var points = new Point[mesh.UV.Length];
+        if (_points.Length < mesh.UV.Length) _points = new Point[mesh.UV.Length];
+        var points = _points.AsSpan(0,mesh.UV.Length);
         for (int i = 0; i < points.Length; i++)
         {
             Vector2 uv = mesh.UV.Span[i] + (_selected == null || _selected.Contains(i) ? _delta : default);
             points[i] = new Point(x + side*Math.Clamp(uv.X,-4,5), y + side*Math.Clamp(uv.Y,-4,5));
         }
-        var faces = mesh.Indices.Span;
-        var line = new Color(228, 237, 247);
-        for (int i = 0; i + 2 < faces.Length; i += 3)
+        g.DrawWireframe(points,mesh.Indices.Span,new Color(228,237,247),1);
+        Span<Rectangle> markers = stackalloc Rectangle[128];
+        int count=0;
+        var tint=new Color(255,182,68);
+        for (int i=0;i<points.Length;i++)
         {
-            var a = points[faces[i]];
-            var b = points[faces[i+1]];
-            var c = points[faces[i+2]];
-            g.DrawLine(a,b,line,1);
-            g.DrawLine(b,c,line,1);
-            g.DrawLine(c,a,line,1);
+            if (_selected!=null && !_selected.Contains(i)) continue;
+            markers[count++]=new Rectangle(points[i].X-2,points[i].Y-2,4,4);
+            if (count!=markers.Length) continue;
+            g.FillRectangles(markers,tint);
+            count=0;
         }
-        for (int i = 0; i < points.Length; i++)
-            if (_selected == null || _selected.Contains(i))
-                g.FillRectangle(new Rectangle(points[i].X-2,points[i].Y-2,4,4), new Color(255,182,68));
+        if (count>0) g.FillRectangles(markers[..count],tint);
         g.Restore();
     }
 

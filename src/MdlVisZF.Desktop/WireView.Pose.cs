@@ -33,7 +33,7 @@ internal sealed partial class WireView
         _preview = edit;
         if (_position >= 0 && Motion != null)
         {
-            _pose = Motion.Pose(_sequence, _position, false, edit);
+            _pose = Playback.Sample(_sequence, _position, false, edit);
             ApplyPose();
         }
     }

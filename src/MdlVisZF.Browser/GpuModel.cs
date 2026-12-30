@@ -11,7 +11,8 @@ namespace MdlVisZF.Desktop;
 internal sealed partial class WireView
 {
     private static bool _noWebGl;
-    private static int _nextImage;
+    private static int _nextImage, _nextMesh;
+    private static readonly ConditionalWeakTable<Geoset,ImageKey> GpuMeshes = new();
     private sealed record ImageKey(int Id);
     private static readonly ConditionalWeakTable<PreviewTexture,ImageKey> GpuImages = new();
 
@@ -41,7 +42,7 @@ internal sealed partial class WireView
                     if (StudioEnabled && maps.Orm != null) { Upload(maps.Orm,2); flags |= 16; }
                     if (StudioEnabled && maps.Emission != null) { Upload(maps.Emission,3); flags |= 32; }
                 }
-                GpuModel.Draw(MemoryMarshal.AsBytes(points.AsSpan()),
+                GpuModel.Draw(GpuMeshes.GetValue(mesh,static _=>new ImageKey(++_nextMesh)).Id,MemoryMarshal.AsBytes(points.AsSpan()),
                     MemoryMarshal.AsBytes(MemoryMarshal.AsMemory(indices).Span),
                     MemoryMarshal.AsBytes(MemoryMarshal.AsMemory(mesh.UV).Span),flags,(int)(maps.Flags&3));
                 _drawn.Add(mesh);
@@ -66,7 +67,10 @@ internal sealed partial class WireView
     private static void Upload(PreviewTexture image,int slot)
     {
         int key = GpuImages.GetValue(image,_ => new ImageKey(++_nextImage)).Id;
-        GpuModel.Texture(slot,key,image.Width,image.Height,MemoryMarshal.AsMemory(image.Pixels).Span);
+        var pixels=MemoryMarshal.AsMemory(image.Pixels).Span;
+        var (x,y,w,h)=image.LastChange;
+        var patch=w==0 ? pixels : pixels.Slice((y*image.Width+x)*4,((h-1)*image.Width+w)*4);
+        GpuModel.Texture(slot,key,image.Width,image.Height,image.Revision,x,y,w,h,pixels,patch);
     }
 }
 
@@ -75,9 +79,10 @@ internal static partial class GpuModel
     [JSImport("begin","model")]
     internal static partial bool Begin(int width,int height,[JSMarshalAs<JSType.MemoryView>] Span<byte> view);
     [JSImport("texture","model")]
-    internal static partial void Texture(int slot,int id,int width,int height,[JSMarshalAs<JSType.MemoryView>] Span<byte> data);
+    internal static partial void Texture(int slot,int id,int width,int height,int revision,int x,int y,int w,int h,
+        [JSMarshalAs<JSType.MemoryView>] Span<byte> data,[JSMarshalAs<JSType.MemoryView>] Span<byte> patch);
     [JSImport("draw","model")]
-    internal static partial void Draw([JSMarshalAs<JSType.MemoryView>] Span<byte> positions,
+    internal static partial void Draw(int meshId,[JSMarshalAs<JSType.MemoryView>] Span<byte> positions,
         [JSMarshalAs<JSType.MemoryView>] Span<byte> indices,[JSMarshalAs<JSType.MemoryView>] Span<byte> uv,int flags,int wrap);
     [JSImport("read","model")]
     internal static partial void Read([JSMarshalAs<JSType.MemoryView>] Span<byte> pixels);

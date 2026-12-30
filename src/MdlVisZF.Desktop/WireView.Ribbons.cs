@@ -6,6 +6,9 @@ namespace MdlVisZF.Desktop;
 
 internal sealed partial class WireView
 {
+    private readonly Dictionary<long, int> _ribbonTimes = [];
+    private readonly List<MdxMotion.Playback> _ribbonSamples = [];
+
     private bool HasRibbons=>_position>0 && _solo<0 && _edits is { Ribbons.Count:>0 } &&
         Motion!=null && (uint)_sequence<Motion.Clips.Count;
 
@@ -15,7 +18,7 @@ internal sealed partial class WireView
     {
         if (!HasRibbons) return;
         var motion=Motion!;
-        var poses=new Dictionary<long,Dictionary<int,Matrix4x4>>();
+        _ribbonTimes.Clear();
         int poseLimit=Math.Clamp(32768/Math.Max(1,motion.Nodes.Count),4,64);
         int budget=2_000_000;
         var lens=Lens;
@@ -42,12 +45,15 @@ internal sealed partial class WireView
             {
                 float age=length*i/steps;
                 long time=Math.Max(0,_position-(long)Math.Round(age*1000));
-                if (!poses.TryGetValue(time,out var pose))
+                if (!_ribbonTimes.TryGetValue(time,out int slot))
                 {
-                    if (poses.Count>=poseLimit) break;
-                    poses.Add(time,pose=motion.Pose(_sequence,time,false));
+                    slot = _ribbonTimes.Count;
+                    if (slot >= poseLimit) break;
+                    if (slot == _ribbonSamples.Count) _ribbonSamples.Add(Playback.CreateCursor());
+                    _ribbonSamples[slot].Sample(_sequence, time, false);
+                    _ribbonTimes.Add(time, slot);
                 }
-                var frame=pose.GetValueOrDefault(r.Parent,Matrix4x4.Identity);
+                var frame = _ribbonSamples[slot].TryGetValue(r.Parent, out var matrix) ? matrix : Matrix4x4.Identity;
                 var drop=Vector3.UnitZ*(.5f*r.Gravity*age*age);
                 var a=Project(Vector3.Transform(r.Pivot+Vector3.UnitZ*r.Above,frame)-drop);
                 var b=Project(Vector3.Transform(r.Pivot-Vector3.UnitZ*r.Below,frame)-drop);

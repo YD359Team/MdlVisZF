@@ -18,12 +18,12 @@ Set ZF_LINUX_BACKEND=x11 to force X11. CI exercises X11 with Xvfb.
 
 ## Apple and browser build inputs
 
-Use the pinned ZeppelinForms 0.22.1 source for the experimental Apple project, browser
+Use the pinned ZeppelinForms 0.22.2 source for the experimental Apple project, browser
 interop module and Inter font. The clone is a local build dependency.
 
 ```sh
 git clone https://github.com/YD359Team/ZeppelinForms-solution.git .zf
-git -C .zf checkout --detach 0db78f0fff8ecb3a87d45f722949057a4d0961f1
+git -C .zf checkout --detach fc4cbf943af15963e0cc04f71343d880b8f4e583
 ```
 
 ## Browser
@@ -58,14 +58,32 @@ Use the Pointer button to navigate with a trackpad. The host uses AppKit's file 
 This development build has no Developer ID signing or notarization. If your Mac blocks
 the downloaded app, build it from source. CI checks both binary architectures and runs the app on Intel.
 
-## Rendering checks for ZeppelinForms 0.22.1
+## Rendering checks for ZeppelinForms 0.22.2
 
 Each viewport reuses its own WritableBitmap, depth buffer, projected points
 and optional outline mask. Desktop and default Canvas rasterize on the CPU. Resize
 both split panes, switch between wire and textured modes, and scrub a clip
 to check for stale pixels. Compare allocation rates after warm-up at fixed
-viewport size. Wire edges and vertex markers use batched drawing calls.
+viewport size. Both the 3D viewport and UV editor pass projected points and MDX indices
+to DrawWireframe. UV markers use FillRectangles and reuse the projection buffer.
+
+The paint dialog and UV editor share one WritableBitmap. A stroke and its undo
+refresh only the affected rectangle when the source matches. Model pixels
+keep straight alpha for sampling and file export. The display copy uses
+premultiplied RGBA. Try a short stroke on a transparent texture, undo it,
+then reopen Paint. A right press during a left drag or a browser blur should
+discard the unfinished stroke. Releasing middle drag over a toolbar should
+end panning.
+
 Keep the browser package and the source of zf.js at the same release.
+The asset script checks the ZF version, presentTile export and import cache
+key. CI builds the Canvas-only NuGet path and publishes the WebGL-capable
+source build with the same JavaScript bridge. To check upstream pointer
+and partial repaint behavior locally, run the following from the root.
+
+```sh
+(cd .zf && node --test tests/browser/pointer.test.mjs tests/browser/present.test.mjs)
+```
 
 For the experimental ZeppelinForms GLES backend append `?webgl2` to the
 demo URL. The pinned ZF checkout supplies the native bridge via
@@ -74,9 +92,25 @@ when context creation fails. WebGL2 draws indexed MDX triangles in a separate co
 perspective-correct UVs and per-fragment lighting. It reads back RGBA for
 the ZF viewport, selection outline and contact shadow. Animation and skinning
 still run on the CPU. Weight Paint uses the CPU depth buffer. The editor
-falls back to CPU rendering on a context or shader failure. Readback and
-buffer uploads can dominate frame time, so compare both modes on target hardware.
+falls back to CPU rendering on a context or shader failure. A 32 MiB cache holds index and UV buffers for up to 1024 geosets.
+Positions still stream on each rendered frame. Changed texture rectangles
+use texSubImage2D. Skipping one or more revisions triggers a complete texture
+refresh. Readback cost still depends on viewport size and hardware.
 Use `-p:UseZfWebGl=false` for a Canvas-only browser build.
+
+## Measuring paint overhead
+
+Run `dotnet run --project tests/PaintBench -c Release` on .NET 10. The Linux
+CI job runs the same check. Each case stamps a radius-8 brush twelve times at
+the center of an opaque 2048 × 2048 texture, alternating two colors. The
+baseline simulates the 0.2.0 full undo snapshots and two full display copies
+with the same brush algorithm. The second case uses patch history and a shared
+WritableBitmap with an independent texture per stroke. The third uses the
+modal editor's private working image, copied once on first edit. Allocations
+after the first stroke are measured separately. The benchmark reports the median of three warmed
+runs, managed allocations per stamp on the current thread and retained pixel
+payloads. It excludes drawing, renderer uploads, input events and file I/O.
+Timing is informational. Pixel equality, undo and patch sizes are assertions.
 
 ## Application artwork
 
@@ -104,10 +138,30 @@ When no eligible archive remains, the workflow builds the exact tag commit,
 checks both architectures, verifies the signature and launches the native app.
 
 For an existing release, open [Publish macOS](https://github.com/YD359Team/MdlVisZF/actions/workflows/mac-release.yml)
-and choose **Run workflow** on **main**. Enter the existing tag (e.g. v0.2.0).
+and choose **Run workflow** on **main**. Enter the existing tag (e.g. v0.2.1).
 Use **rebuild** to bypass a missing or damaged CI artifact. Select macos-26
 if macos-15 has a long queue, or vice versa. A main push with the exact commit
-subject and message `Recover macOS v0.2.0` also starts recovery for that tag.
+subject and message `Recover macOS v0.2.1` also starts recovery for that tag.
 The uploader never replaces existing release files. If the ZIP is already
 published it verifies its structure and checksum and uploads only a missing
 checksum. Inspect any mismatched file before taking further action.
+
+## Animation and scene lifetime checks
+
+The Release checks compare playback matrices and deformed vertices with
+independent pose snapshots for Classic and HD meshes, including MDX 1800.
+The playback benchmark samples 128 nodes and repeats six HD vertices 4,000
+times per frame. It measures managed allocations after warmup and reports
+median batch times. It excludes drawing, texture uploads and the UI.
+
+After generating GeometryDemo.mdx with the checks, run the Linux scene test
+from the repository root with Xvfb installed.
+
+```sh
+ZF_LINUX_BACKEND=x11 xvfb-run -a dotnet run --project tests/SceneChecks -c Release -- GeometryDemo.mdx
+```
+
+The test alternates the textured demo and an animated cube in one window,
+then opens an empty document. Weak references detect retained documents,
+rigs, assets, meshes and textures after collection. This does not measure
+native GPU memory or the game archive cache.

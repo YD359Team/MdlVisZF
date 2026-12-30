@@ -632,6 +632,26 @@ try {
             return Array.from(ctx.getImageData(2,2,1,1).data).join();
         },png.toString("base64"));
     }
+    // A second mouse button arrives as pointermove in Chromium. It must
+    // cancel the stroke before the final left release reaches the canvas.
+    await page.mouse.move(528,400);
+    await page.mouse.down();
+    await page.mouse.down({button:"right"});
+    await page.mouse.up({button:"right"});
+    await page.mouse.up();
+    if (await paintPixel()!=="255,0,255,255") throw new Error("Mouse chord committed a cancelled stroke");
+    await page.mouse.move(528,400);
+    await page.mouse.down();
+    await page.mouse.move(565,410);
+    await page.evaluate(()=>window.dispatchEvent(new Event("blur")));
+    await page.mouse.up();
+    if (await paintPixel()!=="255,0,255,255") throw new Error("Blur committed a cancelled stroke");
+    await page.mouse.move(528,400);
+    await page.mouse.down({button:"middle"});
+    await page.mouse.move(1,1);
+    await page.mouse.up({button:"middle"});
+    await click(/^Fit$/);
+    console.log("Verified brush cancellation and release outside the paint canvas");
     await brushPoint();
     if (await paintPixel()!=="240,96,48,255") throw new Error("Initial brush pixel");
     for (const format of ["TGA","BLP"]) {
@@ -639,6 +659,10 @@ try {
         const bytes=await readFile(await file.path());
         if (format==="TGA" ? bytes[16]!==32 : bytes.toString("ascii",0,4)!=="BLP1") throw new Error(format+" export");
     }
+    await click(/^Undo paint$/);
+    if (await paintPixel()!=="255,0,255,255") throw new Error("Undo did not restore original RGB");
+    await click(/^Redo paint$/);
+    if (await paintPixel()!=="240,96,48,255") throw new Error("Redo did not restore stroke");
     await click(/^Undo paint$/);
     await click(/^Swatch #429EFF$/);
     await brushPoint();
@@ -657,7 +681,12 @@ try {
     await click(/^Undo paint$/);
     if (await paintPixel()!=="255,0,255,255") throw new Error("Paint history after reopen");
     await click(/^Done painting$/);
-    console.log("Verified paint dialog, swatches, texture eyedropper, PNG and persistent undo");
+    await click(/^Paint$/);
+    await click(/^Redo paint$/);
+    if (await paintPixel()!=="66,158,255,255") throw new Error("Redo after reopening paint window failed");
+    await click(/^Undo paint$/);
+    await click(/^Done painting$/);
+    console.log("Verified paint dialog, swatches, texture eyedropper, PNG and persistent undo/redo");
     await click(/^Flip U$/);
     const flipped = await transform();
     if (flipped.readFloatLE(flipped.indexOf("UVBS")+8) !== 1) throw new Error("Flip U failed");
@@ -1067,6 +1096,37 @@ try {
         });
         if (teal < 2500) throw new Error("Missing GPU diffuse texture " + teal);
         console.log("Verified WebGL2 MDX texture pixels",teal);
+        // Exercise the real WebGL bridge in a separate context with known
+        // UVs and throw if a cache hit requests another static upload.
+        await page.evaluate(async () => {
+            const model=await import(new URL("./model.js?test-cache",document.baseURI).href);
+            const span=array=>({
+                length:array.byteLength,
+                copyTo(target){ target.set(new Uint8Array(array.buffer,array.byteOffset,array.byteLength)); }
+            });
+            const forbidden=length=>({length,copyTo(){throw Error("Redundant GPU upload");}});
+            const matrix=span(new Float32Array([1,0,0,0,1,0,0,0,1,0,0,1,1,0,1]));
+            const pos=span(new Float32Array([-1,0,-1,1,0,-1,1,0,1,-1,0,1]));
+            const indices=span(new Uint16Array([0,1,2,0,2,3]));
+            const uv=span(new Float32Array([0,0,1,0,1,1,0,1]));
+            const pixels=new Uint8Array(64).fill(255);
+            function frame(revision,full,patch,meshId,first) {
+                if (!model.begin(4,4,matrix)) throw Error("No GL context");
+                model.texture(0,1,4,4,revision,1,1,2,2,full,patch);
+                model.draw(meshId,pos,first?indices:forbidden(12),first?uv:forbidden(32),70,0);
+                const result=new Uint8Array(64);
+                model.read(result);
+                if (result.some((v,i)=>v!==pixels[i])) throw Error("Stale WebGL texture at revision "+revision);
+            }
+            frame(1,span(pixels),forbidden(24),1,true);
+            for(const i of [5,6,9,10]) pixels[4*i]=i;
+            frame(2,forbidden(64),span(pixels.subarray(20,44)),1,false);
+            pixels[0]=42;
+            frame(4,span(pixels),forbidden(24),1,false);
+            frame(4,forbidden(64),forbidden(24),2,true);
+            frame(4,forbidden(64),forbidden(24),1,false);
+        });
+        console.log("Verified WebGL2 geometry reuse, partial texture upload and skipped revisions");
     }
     console.log(webgl ? "Verified WebGL2 projection toggle" : "Verified canvas fallback");
 } catch (error) {

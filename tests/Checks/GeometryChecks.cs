@@ -40,6 +40,7 @@ internal static class GeometryChecks
         var raw=image.ToTga();
         raw[21]=73;
         var alpha=PreviewTexture.Read(new MemoryStream(raw));
+        PaintHistoryChecks.Run(alpha);
         var blp=alpha.ToBlp();
         if (BitConverter.ToInt32(blp,32)!=1180+8192) throw new Exception("Missing second mip.");
         foreach (var encoded in new[]{alpha.ToPng(),alpha.ToTga(),blp})
@@ -48,7 +49,15 @@ internal static class GeometryChecks
         byte[] rle=[0,0,10,0,0,0,0,0,0,0,0,0,2,0,1,0,24,0,129,3,2,1];
         if (!PreviewTexture.Read(new MemoryStream(rle)).Pixels.Span.SequenceEqual(new byte[]{1,2,3,255,1,2,3,255}))
             throw new Exception("RLE packet mismatch.");
-        var painted = image.Paint([new(0,0),new(1,0)],1,0x765432);
+        var painted = image.Paint([new(0,0),new(1,0)],1,0x765432,out var strip);
+        if (strip!=new PreviewTexture.PaintArea(0,0,64,2)) throw new Exception("Invalid stroke strip.");
+        var stamped=alpha.Paint([new(0,0)],2,0xffffff,out var corner);
+        if (corner!=new PreviewTexture.PaintArea(0,0,3,3) || stamped.Pixels.Span[3]!=73 ||
+            stamped.Pixels.Span[0]!=255) throw new Exception("Brush lost alpha or exceeded texture bounds.");
+        image.Paint([new(1,1)],1,0,out var endStamp);
+        if (endStamp!=new PreviewTexture.PaintArea(62,62,2,2)) throw new Exception("Bad bottom-right stamp.");
+        image.Paint([new(.5f,.5f)],3,0,out var middleStamp);
+        if (middleStamp!=new PreviewTexture.PaintArea(29,29,7,7)) throw new Exception("Bad middle stamp.");
         if (painted.Pixels.Span[32*4]!=0x76 || painted.Pixels.Span[3]!=255 || painted.ToPng()[1]!=80)
             throw new Exception("Texture stroke failed.");
         if (image.Width != 64 || image.Pixels.Span[2] != 253 || image.Pixels.Span[3] != 255)
@@ -305,6 +314,7 @@ internal static class GeometryChecks
         pose[301] = pose[1];
         pose.Remove(1);
         var wide = Parse(Fixture(1800, skin: true))[0];
+        PlaybackChecks.Run(Parse(Fixture(800))[0], skinned, wide);
         if (wide.Deform(0, Vector3.Zero, pose) != new Vector3(1, 2, 0) || wide.UV.Length != 6)
             throw new Exception("Wide bone IDs or UV offset lost.");
         foreach (uint revision in new uint[] { 800, 1100, 1800 })

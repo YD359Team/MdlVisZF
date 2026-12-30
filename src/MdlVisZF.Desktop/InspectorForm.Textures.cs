@@ -141,7 +141,7 @@ internal sealed partial class SceneEditor
                 if (_images.Where(p => p.Key != id).Select(p => p.Value).Distinct().Sum(t => (long)t.Pixels.Length) +
                     texture.Pixels.Length > 64 * 1024 * 1024)
                     throw new InvalidDataException("Texture preview budget exceeded (64 MiB).");
-                _strokes.RemoveAll(s=>s.Id==id);
+                _strokes.Forget(id);
                 _paintDirty.Remove(id);
                 _fixedImages[id] = texture;
                 ApplyPack();

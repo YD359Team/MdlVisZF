@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: YD359Team/ZeppelinForms-solution
-          ref: 0db78f0fff8ecb3a87d45f722949057a4d0961f1
+          ref: fc4cbf943af15963e0cc04f71343d880b8f4e583
           path: .zf
           persist-credentials: false
       - run: |

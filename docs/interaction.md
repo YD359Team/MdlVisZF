@@ -447,6 +447,10 @@ that texture slot in the scene.
 
 Done painting and closing the window both retain completed strokes. Ctrl+Z
 outside a text field or Undo paint restores the last stroke for this texture.
+Ctrl+Y, Ctrl+Shift+Z and Redo paint reapply a stroke even after closing and reopening
+the paint window. A new stroke that changes pixels clears redo for that texture only.
+The history stores reversible RGB differences within the brush bounds. Alpha stays
+locked, so a change can be applied in either direction without storing it.
 Paint history stays separate from model undo because images and MDX are independent
 outputs. The scene keeps up to 64 strokes within 32 MiB. Texture export writes the current
 preview resolution. The source and game archives stay untouched.

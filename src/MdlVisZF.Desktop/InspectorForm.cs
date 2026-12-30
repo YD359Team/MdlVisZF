@@ -388,16 +388,23 @@ internal sealed partial class SceneEditor
             _index = MdxIndex.Read(file);
             _assets = ModelAssets.Read(file, _index);
             ReadDemoTextures(file);
-            try { _view.BindMotion(MdxMotion.Read(file, _index)); }
-            catch (InvalidDataException ex) { _view.BindMotion(null, ex.Message); }
             _resource.Text = _assets.Warning ?? "";
             _summary.Text = $"{Path.GetFileName(path)}     /     MDX {_index.Version}";
             ShowPage(0);
             try
             {
-                if (file.Length <= ModelDocument.MaxEditBytes)
-                    _document = new ModelDocument(file);
-                _meshes = _document?.Meshes ?? MdxGeometry.Read(file, _index);
+                try
+                {
+                    if (file.Length <= ModelDocument.MaxEditBytes)
+                        _document = new ModelDocument(file);
+                    _meshes = _document?.Meshes ?? MdxGeometry.Read(file, _index);
+                }
+                finally
+                {
+                    // Index-only files can still have a valid skeleton.
+                    try { _view.BindMotion(_document?.Motion ?? MdxMotion.Read(file, _index)); }
+                    catch (InvalidDataException ex) { _view.BindMotion(null, ex.Message); }
+                }
                 _levels = _meshes.Where(m => m.Positions.Length > 0).Select(m => m.LevelOfDetail).Where(l => l >= 0).Distinct().Order().ToArray();
                 _level = 0;
                 RefreshView(reset: true);

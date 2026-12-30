@@ -21,7 +21,7 @@ internal sealed partial class WireView
         bool visible = _poseTarget != null && Motion?.Clips.Count > 0;
         _sheet.IsVisible = visible;
         _timeline.Margin = new(visible ? 72 : 8, 0, 8, 0);
-        if (!visible) return;
+        if (!visible) { Array.Clear(_sheet.Rows); return; }
         var clip = Motion!.Clips[_sequence];
         _sheet.Duration = clip.End - clip.Start;
         for (int i = 0; i < 3; i++)

@@ -228,6 +228,8 @@ internal sealed partial class SceneEditor
             {
                 var clip=map.Source.Clips[index];
                 var sample = target.PreviewBoneClip(map,index,name);
+                var originCursor = source == null ? null : new MdxMotion.Playback(map.Source);
+                var targetCursor = new MdxMotion.Playback(sample);
                 int run = ++generation;
                 playing = true;
                 preview.Text = "Stop";
@@ -235,8 +237,8 @@ internal sealed partial class SceneEditor
                 while (generation == run)
                 {
                     long ms = clock.ElapsedMilliseconds % Math.Max(1L,clip.End-clip.Start);
-                    source?._view.SampleFrame(map.Source,index,ms);
-                    _view.SampleFrame(sample,sample.Clips.Count-1,ms);
+                    source?._view.SampleFrame(originCursor!,index,ms);
+                    _view.SampleFrame(targetCursor,sample.Clips.Count-1,ms);
                     await Task.Delay(33);
                 }
             }
@@ -268,16 +270,16 @@ internal sealed partial class SceneEditor
 
 internal sealed partial class WireView
 {
-    internal void SampleFrame(MdxMotion sample, int clip, long ms)
+    internal void SampleFrame(MdxMotion.Playback sample, int clip, long ms)
     {
-        _pose = sample.Pose(clip,ms,false);
+        _pose = sample.Sample(clip,ms,false);
         ApplyPose();
     }
 
     internal void RestoreFrame()
     {
         _pose = _position < 0 || Motion == null || Motion.Clips.Count == 0 ? null :
-            Motion.Pose(_sequence,_position,false,_preview);
+            Playback.Sample(_sequence,_position,false,_preview);
         ApplyPose();
     }
 }

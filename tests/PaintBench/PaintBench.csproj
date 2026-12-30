@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ZeppelinForms" Version="[$(ZeppelinFormsVersion)]" />
+    <ProjectReference Include="../../src/MdlVisZF.Core/MdlVisZF.Core.csproj" />
+    <Compile Include="../../src/MdlVisZF.Desktop/InspectorForm.TextureSurface.cs" Link="TextureSurface.cs" />
+  </ItemGroup>
+</Project>

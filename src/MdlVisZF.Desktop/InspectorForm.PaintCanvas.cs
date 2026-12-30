@@ -1,7 +1,6 @@
 using System.Numerics;
 using MdlVisZF.Core;
 using ZeppelinForms.Drawing;
-using ZeppelinForms.Drawing.Imaging;
 using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Forms.Controls.Base;
 using ZeppelinForms.Forms.Enums;
@@ -13,8 +12,8 @@ namespace MdlVisZF.Desktop;
 
 internal sealed class PaintCanvas : InteractiveControl
 {
-    private PreviewTexture _texture;
-    private Image _image;
+    private readonly TextureSurface _surface;
+    private PreviewTexture Texture => _surface.Source;
     private readonly List<Vector2> _stroke = [];
     private Vector2 _pan;
     private Point? _drag;
@@ -28,17 +27,15 @@ internal sealed class PaintCanvas : InteractiveControl
     internal event Action<Vector2[],int,uint>? Painted;
     internal event Action<string>? Status;
 
-    internal PaintCanvas(PreviewTexture texture)
+    internal PaintCanvas(TextureSurface surface)
     {
         Cursor = CursorKind.Cross;
-        _texture = texture;
-        _image = new Image(texture.Width,texture.Height,texture.Pixels.ToArray());
+        _surface=surface;
     }
 
-    internal void UpdateImage(PreviewTexture texture)
+    internal void UpdateImage(PreviewTexture texture,PreviewTexture.PaintArea area)
     {
-        _texture = texture;
-        _image = new Image(texture.Width,texture.Height,texture.Pixels.ToArray());
+        _surface.Update(texture,area);
         InvalidateVisual();
     }
 
@@ -52,9 +49,9 @@ internal sealed class PaintCanvas : InteractiveControl
 
     protected override Size MeasureOverride(Size availableSize) => ResolveSize(new Size(460,380),availableSize);
 
-    private float Scale => _zoom*Math.Min(Math.Max(1,LocalBounds.Width-32)/_texture.Width,
-        Math.Max(1,LocalBounds.Height-32)/_texture.Height);
-    private Vector2 Dimensions => new(_texture.Width,_texture.Height);
+    private float Scale => _zoom*Math.Min(Math.Max(1,LocalBounds.Width-32)/Texture.Width,
+        Math.Max(1,LocalBounds.Height-32)/Texture.Height);
+    private Vector2 Dimensions => new(Texture.Width,Texture.Height);
     private Vector2 Center => new(LocalBounds.Width/2,LocalBounds.Height/2);
     private Vector2 Origin => Center+_pan-Dimensions*(Scale/2);
     private Vector2 Local(Point point)
@@ -72,10 +69,10 @@ internal sealed class PaintCanvas : InteractiveControl
 
     private uint Pixel(Vector2 uv,out int x,out int y)
     {
-        x = Math.Min((int)(uv.X*_texture.Width),_texture.Width-1);
-        y = Math.Min((int)(uv.Y*_texture.Height),_texture.Height-1);
-        var data = _texture.Pixels.Span;
-        int offset = 4*(y*_texture.Width+x);
+        x = Math.Min((int)(uv.X*Texture.Width),Texture.Width-1);
+        y = Math.Min((int)(uv.Y*Texture.Height),Texture.Height-1);
+        var data = Texture.Pixels.Span;
+        int offset = 4*(y*Texture.Width+x);
         return (uint)(data[offset]<<16 | data[offset+1]<<8 | data[offset+2]);
     }
 
@@ -92,7 +89,7 @@ internal sealed class PaintCanvas : InteractiveControl
         for (int y=0;y<LocalBounds.Height;y+=16)
         for (int x=y%32==0?0:16;x<LocalBounds.Width;x+=32)
             g.FillRectangle(new Rectangle(x,y,16,16),new Color(72,81,94));
-        g.DrawImage(tile,_image);
+        g.DrawImage(tile,_surface.Image);
         if (_stroke.Count!=0)
         {
             float radius = Math.Max(1,_ink.Radius*Scale);

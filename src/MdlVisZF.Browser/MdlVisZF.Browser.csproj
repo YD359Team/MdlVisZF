@@ -21,7 +21,7 @@
     <NativeFileReference Include="zf_webgl.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Condition="'$(UseZfWebGl)' != 'true'" Include="ZeppelinForms.Browser" Version="[0.22.1]" />
+    <PackageReference Condition="'$(UseZfWebGl)' != 'true'" Include="ZeppelinForms.Browser" Version="[$(ZeppelinFormsVersion)]" />
     <EmbeddedResource Condition="'$(MdlVisTexturePack)' != ''" Include="$(MdlVisTexturePack)" LogicalName="MdlVisZF.Textures.zip" />
   </ItemGroup>
 </Project>

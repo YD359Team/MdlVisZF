@@ -39,7 +39,28 @@ public sealed record Geoset(ReadOnlyMemory<Vector3> Positions, ReadOnlyMemory<us
         return total == 0 ? 0 : (float)matched / total;
     }
 
-    public Vector3 Deform(int vertex, Vector3 p, IReadOnlyDictionary<int, Matrix4x4> pose)
+    public Vector3 Deform(int vertex, Vector3 p, IReadOnlyDictionary<int, Matrix4x4> pose) =>
+        DeformCore(vertex, p, new Snapshot(pose));
+
+    public Vector3 DeformSample(int vertex, Vector3 p, MdxMotion.Playback playback) =>
+        DeformCore(vertex, p, new Sampled(playback));
+
+    private interface ITransform
+    {
+        Vector3 Apply(int id, Vector3 p);
+    }
+
+    private readonly struct Snapshot(IReadOnlyDictionary<int, Matrix4x4> pose) : ITransform
+    {
+        public Vector3 Apply(int id, Vector3 p) => pose.TryGetValue(id, out var m) ? Vector3.Transform(p, m) : p;
+    }
+
+    private readonly struct Sampled(MdxMotion.Playback playback) : ITransform
+    {
+        public Vector3 Apply(int id, Vector3 p) => playback.Transform(id, p);
+    }
+
+    private Vector3 DeformCore<T>(int vertex, Vector3 p, T pose) where T : struct, ITransform
     {
         Vector3 sum = default;
         int total = 0;
@@ -51,7 +72,7 @@ public sealed record Geoset(ReadOnlyMemory<Vector3> Positions, ReadOnlyMemory<us
                 int weight = Skin[offset + 4 + i];
                 if (weight == 0) continue;
                 total += weight;
-                sum += weight * (pose.TryGetValue(Skin[offset+i], out var m) ? Vector3.Transform(p, m) : p);
+                sum += weight * pose.Apply(Skin[offset+i], p);
             }
         }
         else if (vertex < Groups.Length && Groups[vertex] < Matrices.Length)
@@ -59,7 +80,7 @@ public sealed record Geoset(ReadOnlyMemory<Vector3> Positions, ReadOnlyMemory<us
             foreach (int id in Matrices[Groups[vertex]])
             {
                 total++;
-                sum += pose.TryGetValue(id, out var m) ? Vector3.Transform(p, m) : p;
+                sum += pose.Apply(id, p);
             }
         }
         if (total == 0 || !float.IsFinite(sum.LengthSquared())) return p;
