@@ -56,46 +56,80 @@ internal sealed partial class WireView
         {
             var fx = _sources[id];
             var style = _fxAssets.Style(id);
-            if (!isolated && _position>=0 && Motion!=null)
-                fx = Motion.SampleEmitter(fx,style,_sequence,_position,_fxClock);
-            if (fx.Life>0 && fx.Rate>0 && float.IsFinite(fx.Life+fx.Rate))
+            if (!(fx.Life>0) || !float.IsFinite(fx.Life)) { if (isolated) break; continue; }
+            var basis = _pose != null && _pose.TryGetValue(fx.Parent,out var m) ? m : Matrix4x4.Identity;
+            var image = Mode==Shading.Textured ? _fxImages.GetValueOrDefault(fx.Texture) : null;
+            bool clip=!isolated && _position>=0 && Motion!=null;
+            int allowance=Math.Min(256,remaining);
+            if (fx.Squirt && clip)
             {
-                var basis = _pose != null && _pose.TryGetValue(fx.Parent,out var m) ? m : Matrix4x4.Identity;
-                var image = Mode==Shading.Textured ? _fxImages.GetValueOrDefault(fx.Texture) : null;
-                int count = (int)Math.Clamp(MathF.Ceiling(fx.Life*fx.Rate),1,Math.Min(256,remaining));
-                remaining -= count;
-                for (int i=0;i<count;i++)
+                foreach (var burst in Motion!.SampleBursts(fx,_sequence,time,_fxClock))
                 {
-                    float age = (float)((time*.001+i*(double)fx.Life/count)%fx.Life);
-                    float seed = (i+1)*2.399963f+id;
-                    float angle = MathF.Sin(seed*5)*fx.Latitude*MathF.PI/180;
-                    float travel = age*fx.Speed*(1+fx.Variation*MathF.Cos(seed*3));
-                    float offset = travel*MathF.Sin(angle);
-                    var p = fx.Pivot + new Vector3(MathF.Cos(seed)*offset+fx.Width*.5f*MathF.Sin(seed*2),
-                        MathF.Sin(seed)*offset+fx.Length*.5f*MathF.Cos(seed*7),
-                        travel*MathF.Cos(angle)-.5f*fx.Gravity*age*age);
-                    var camera = Vector3.Transform(NormalizePosition(Vector3.Transform(p,basis)),rotation);
-                    float divisor = lens.W(camera.Y);
-                    if (divisor<=.05f || !float.IsFinite(camera.LengthSquared())) continue;
-                    var point = lens.Project(camera);
-                    var (tint,size,tile) = style.Frame(age/fx.Life,fx.Ramp);
-                    if (!(size>0 && tint.W>0)) continue;
-                    float radius = Math.Clamp(size*(float)(scale/_radius)/divisor*w/rect.Width,1,384);
-                    float x = (cx+point.X*scale)*w/rect.Width, y = (cy-point.Z*scale)*h/rect.Height;
-                    if (!(x>=-radius && y>=-radius && x<w+radius && y<h+radius)) continue;
-                    Sprite(x,y,radius,point.Y,tint,image,style,fx.Ramp.Filter,tile,w,h,ref budget);
-                    if (budget<=0) return;
+                    Draw(burst.Source,burst.Count,burst.Age);
+                    if (allowance==0 || budget<=0) break;
                 }
             }
-            if (isolated) break;
+            else if (fx.Squirt)
+            {
+                // In isolation replay a single base burst, with a pause between cycles.
+                float age=(float)(time*.001%(fx.Life+.25));
+                if (age<fx.Life) Draw(fx,MdxMotion.BurstSize(fx.Rate),age);
+            }
+            else
+            {
+                if (clip) fx=Motion!.SampleEmitter(fx,_sequence,time,_fxClock);
+                if (fx.Rate>0 && float.IsFinite(fx.Rate))
+                    Draw(fx,(int)Math.Clamp(MathF.Ceiling(fx.Life*fx.Rate),1,allowance),null);
+            }
+            if (isolated || budget<=0) break;
+
+            void Draw(ParticleSource emitter,int count,float? burstAge)
+            {
+                count=Math.Min(count,allowance);
+                allowance-=count;
+                remaining-=count;
+                for (int i=0;i<count && budget>0;i++)
+                {
+                    float age=burstAge ?? (float)((time*.001+i*(double)emitter.Life/count)%emitter.Life);
+                    float seed=(i+1)*2.399963f+id;
+                    var (p,tail)=emitter.Trajectory(age,seed);
+                    var camera=Vector3.Transform(NormalizePosition(Vector3.Transform(p,basis)),rotation);
+                    float divisor=lens.W(camera.Y);
+                    if (divisor<=.05f || !float.IsFinite(camera.LengthSquared())) continue;
+                    var point=lens.Project(camera);
+                    float fraction=age/emitter.Life;
+                    var (tint,size,tile)=style.Frame(fraction,emitter.Ramp);
+                    if (!(size>0 && tint.W>0)) continue;
+                    float radius=Math.Clamp(size*(float)(scale/_radius)/divisor*w/rect.Width,1,384);
+                    float x=(cx+point.X*scale)*w/rect.Width, y=(cy-point.Z*scale)*h/rect.Height;
+                    if (emitter.Display is ParticleDisplay.Tail or ParticleDisplay.Both && emitter.TailLength>0)
+                    {
+                        var end=Vector3.Transform(NormalizePosition(Vector3.Transform(tail,basis)),rotation);
+                        if (lens.W(end.Y)>.05f && float.IsFinite(end.LengthSquared()))
+                        {
+                            var q=lens.Project(end);
+                            int tailTile=style.Frame(fraction,emitter.Ramp,tail:true).Tile;
+                            Sprite(x,y,radius,point.Y,tint,image,style,emitter.Ramp.Filter,tailTile,w,h,ref budget,
+                                new Vector3((cx+q.X*scale)*w/rect.Width,(cy-q.Z*scale)*h/rect.Height,q.Y));
+                        }
+                    }
+                    if (emitter.Display!=ParticleDisplay.Tail && x>=-radius && y>=-radius && x<w+radius && y<h+radius)
+                        Sprite(x,y,radius,point.Y,tint,image,style,emitter.Ramp.Filter,tile,w,h,ref budget);
+                }
+            }
         }
     }
 
     private void Sprite(float cx,float cy,float radius,float depth,Vector4 tint,PreviewTexture? image,
-        ParticleStyle style,int filter,int tile,int w,int h,ref int budget)
+        ParticleStyle style,int filter,int tile,int w,int h,ref int budget,Vector3? tail=null)
     {
-        int left=Math.Max(0,(int)(cx-radius)),right=Math.Min(w-1,(int)(cx+radius));
-        int top=Math.Max(0,(int)(cy-radius)),bottom=Math.Min(h-1,(int)(cy+radius));
+        var end=tail ?? new Vector3(cx,cy,depth);
+        var axis=new Vector2(end.X-cx,end.Y-cy);
+        float length=axis.Length();
+        if (tail!=null && (!float.IsFinite(length) || length<.01f)) return;
+        if (tail!=null) axis/=length;
+        int left=(int)Math.Clamp(Math.Min(cx,end.X)-radius,0,w),right=(int)Math.Clamp(Math.Max(cx,end.X)+radius,-1,w-1);
+        int top=(int)Math.Clamp(Math.Min(cy,end.Y)-radius,0,h),bottom=(int)Math.Clamp(Math.Max(cy,end.Y)+radius,-1,h-1);
         int col=tile%style.Columns,row=tile/style.Columns;
         const float unit = 1f/255;
         for (int y=top;y<=bottom;y++)
@@ -103,8 +137,16 @@ internal sealed partial class WireView
         {
             if (--budget<0) return;
             int pixel=y*w+x;
-            if (depth>=_depth[pixel]) continue;
-            float u=(x+.5f-cx)/radius,v=(y+.5f-cy)/radius;
+            float dx=x+.5f-cx,dy=y+.5f-cy;
+            float u=dx/radius,v=dy/radius,z=depth;
+            if (tail!=null)
+            {
+                float t=(dx*axis.X+dy*axis.Y)/length;
+                z=float.Lerp(depth,end.Z,t);
+                u=(dy*axis.X-dx*axis.Y)/radius;
+                v=2*t-1;
+            }
+            if (z>=_depth[pixel]) continue;
             if (Math.Abs(u)>1 || Math.Abs(v)>1) continue;
             var color=tint;
             if (image!=null)
@@ -115,7 +157,7 @@ internal sealed partial class WireView
                 var src=image.Pixels.Span;
                 color*=new Vector4(src[k],src[k+1],src[k+2],src[k+3])*unit;
             }
-            else color.W*=Math.Max(0,1-u*u-v*v);
+            else color.W*=tail==null ? Math.Max(0,1-u*u-v*v) : (1-u*u)*(.5f-.5f*v);
             if (color.W<=0 || filter==4 && color.W<.75f) continue;
             int j=pixel*4;
             float alpha=filter==4 ? 1 : color.W;

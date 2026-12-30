@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Text;
 
 namespace MdlVisZF.Core;
 
@@ -12,10 +11,9 @@ public sealed class ParticleStyle
     private float _middle = .4f;
     private readonly Vector4[] _tints = [new(1,1,.6f,1),new(1,.6f,.1f,195f/255),new(1,.1f,0,0)];
     private Vector3 _sizes = new(3,2,.2f);
-    private readonly (int First,int Last,int Repeat)[] _tiles = new (int,int,int)[2];
-    internal readonly List<MdxMotion.Track> Tracks = [];
+    private readonly (int First,int Last,int Repeat)[] _tiles = new (int,int,int)[4];
 
-    internal static ParticleStyle Read(BinaryReader reader,long limit,ref int budget)
+    internal static ParticleStyle Read(BinaryReader reader)
     {
         int Int() => reader.ReadInt32();
         float Number()
@@ -36,36 +34,18 @@ public sealed class ParticleStyle
         }
         for (int i=0;i<3;i++) style._tints[i].W = reader.ReadByte()/255f;
         style._sizes = new(Number(),Number(),Number());
-        for (int i=0;i<2;i++) style._tiles[i] = (Int(),Int(),Int());
-        reader.BaseStream.Position += 40; // tail intervals and static IDs
-        while (limit-reader.BaseStream.Position>=16 && style.Tracks.Count<8)
-        {
-            string tag = Encoding.ASCII.GetString(reader.ReadBytes(4));
-            int count=Int(),mode=Int(),global=Int();
-            if (tag is not ("KP2V" or "KP2E" or "KP2S" or "KP2R" or "KP2L" or "KP2W" or "KP2G" or "KP2N") ||
-                (uint)mode>3 || (uint)count>budget || (long)count*(mode>1?16:8)>limit-reader.BaseStream.Position) break;
-            budget-=count;
-            var keys = new MdxMotion.Key[count];
-            Vector4 Value() => new(Number(),0,0,0);
-            for (int i=0;i<count;i++)
-            {
-                int time=Int();
-                if (i>0 && time<keys[i-1].Time) return style;
-                keys[i]=new(time,Value(),mode>1?Value():default,mode>1?Value():default);
-            }
-            style.Tracks.Add(new(tag,(uint)mode,global,keys));
-        }
+        for (int i=0;i<4;i++) style._tiles[i] = (Int(),Int(),Int());
         return style;
     }
 
     public ParticleRamp Ramp => new(Filter,_middle,_tints[0],_tints[1],_tints[2],_sizes);
     public (Vector4 Tint,float Size,int Tile) Frame(float age) => Frame(age,Ramp);
-    public (Vector4 Tint,float Size,int Tile) Frame(float age,ParticleRamp ramp)
+    public (Vector4 Tint,float Size,int Tile) Frame(float age,ParticleRamp ramp,bool tail=false)
     {
         float _middle=ramp.Middle;
         int i = age<_middle ? 0 : 1;
         float t = i==0 ? age/_middle : _middle==1 ? 1 : (age-_middle)/(1-_middle);
-        var (first,last,repeat) = _tiles[i];
+        var (first,last,repeat) = _tiles[tail ? i+2 : i];
         int max = Rows*Columns-1;
         first = Math.Clamp(first,0,max);
         last = Math.Clamp(last,first,max);
@@ -76,31 +56,96 @@ public sealed class ParticleStyle
     }
 }
 
+public readonly record struct ParticleBurst(int Count,float Age,ParticleSource Source);
+
 public sealed partial class MdxMotion
 {
+    // Keep the original API for callers that also hold the texture atlas.
     public ParticleSource SampleEmitter(ParticleSource source,ParticleStyle style,int clipIndex,long milliseconds,long? globalTime = null)
+        => SampleEmitter(source,clipIndex,milliseconds,globalTime);
+
+    public ParticleSource SampleEmitter(ParticleSource source,int clipIndex,long milliseconds,long? globalTime = null)
     {
-        if ((uint)clipIndex>=Clips.Count || milliseconds<0) return source;
-        var clip = Clips[clipIndex];
-        long local = clip.Loop && clip.End>clip.Start && milliseconds>clip.End-clip.Start
-            ? milliseconds%(clip.End-clip.Start) : Math.Min(milliseconds,clip.End-clip.Start);
-        bool visible = true;
-        foreach (var track in style.Tracks)
+        if ((uint)clipIndex>=Clips.Count || milliseconds<0 || source.Tracks.Items.Length==0) return source;
+        var clip=Clips[clipIndex];
+        long local=LocalTime(clip,milliseconds,milliseconds>clip.End-clip.Start);
+        bool visible=true;
+        float rate=source.Rate,speed=source.Speed,variation=source.Variation,latitude=source.Latitude,
+            gravity=source.Gravity,width=source.Width,length=source.Length;
+        foreach (var track in source.Tracks.Items)
         {
             float Get(float fallback) => track.Sample(clip,track.Global>=0 ? globalTime ?? milliseconds : local,
                 _durations,new(fallback,0,0,0)).X;
             switch (track.Tag)
             {
-                case "KP2V": visible = Get(1)>0; break;
-                case "KP2E": source=source with { Rate=Get(source.Rate) }; break;
-                case "KP2S": source=source with { Speed=Get(source.Speed) }; break;
-                case "KP2R": source=source with { Variation=Get(source.Variation) }; break;
-                case "KP2L": source=source with { Latitude=Get(source.Latitude) }; break;
-                case "KP2G": source=source with { Gravity=Get(source.Gravity) }; break;
-                case "KP2W": source=source with { Width=Get(source.Width) }; break;
-                case "KP2N": source=source with { Length=Get(source.Length) }; break;
+                case "KP2V": visible=Get(1)>0; break;
+                case "KP2E": rate=Get(rate); break;
+                case "KP2S": speed=Get(speed); break;
+                case "KP2R": variation=Get(variation); break;
+                case "KP2L": latitude=Get(latitude); break;
+                case "KP2G": gravity=Get(gravity); break;
+                case "KP2W": width=Get(width); break;
+                case "KP2N": length=Get(length); break;
             }
         }
-        return visible ? source : source with { Rate=0 };
+        return source with { Rate=visible?rate:0,Speed=speed,Variation=variation,Latitude=latitude,
+            Gravity=gravity,Width=width,Length=length };
     }
+
+    // Reconstruct recent births, newest first. A hidden emitter cannot start a
+    // new burst, but it does not erase the particles that were already emitted.
+    public IEnumerable<ParticleBurst> SampleBursts(ParticleSource source,int clipIndex,long milliseconds,long? globalTime=null)
+    {
+        if (!source.Squirt || (uint)clipIndex>=Clips.Count || milliseconds<0 ||
+            !(source.Life>0) || !float.IsFinite(source.Life)) yield break;
+        var clip=Clips[clipIndex];
+        long local=LocalTime(clip,milliseconds,milliseconds>clip.End-clip.Start);
+        long clock=Math.Max(0,globalTime ?? milliseconds);
+        var track=source.Tracks.Find("KP2E");
+        if (track==null)
+        {
+            if (local*.001>=source.Life) yield break;
+            var birth=SampleEmitter(source,clipIndex,0,Math.Max(0,clock-local));
+            int count=BurstSize(birth.Rate);
+            if (count>0) yield return new(count,local*.001f,birth);
+            yield break;
+        }
+        long period=0;
+        long cursor=clip.Start+local;
+        if (track.Global>=0)
+        {
+            if (track.Global>=_durations.Count || _durations[track.Global]==0) yield break;
+            period=_durations[track.Global];
+            cursor=clock%period;
+        }
+        int remaining=256;
+        var keys=track.Keys;
+        long elapsed=0;
+        // Bound both rendered particles and scanned events, including zero/hidden keys.
+        for (int pass=0;pass<256 && remaining>0 && keys.Length!=0;pass++)
+        {
+            int lo=0,hi=keys.Length;
+            while (lo<hi)
+            {
+                int mid=(lo+hi)/2;
+                if (keys[mid].Time<=cursor) lo=mid+1;
+                else hi=mid;
+            }
+            for (int i=lo-1;i>=0;i--)
+            {
+                long age=elapsed+cursor-keys[i].Time;
+                if (age>local || age*.001>=source.Life || --remaining<0) yield break;
+                int count=BurstSize(keys[i].Value.X);
+                if (count==0) continue;
+                var birth=SampleEmitter(source,clipIndex,local-age,Math.Max(0,clock-age));
+                if (birth.Rate>0) yield return new(count,age*.001f,birth);
+            }
+            if (period==0) yield break;
+            elapsed+=cursor;
+            if (elapsed>local || elapsed>clock || elapsed*.001>=source.Life) yield break;
+            cursor=period;
+        }
+    }
+
+    public static int BurstSize(float value)=>float.IsFinite(value)?(int)Math.Clamp(value,0,256):0;
 }
