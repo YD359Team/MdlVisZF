@@ -16,13 +16,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: YD359Team/ZeppelinForms-solution
-          ref: 0db78f0fff8ecb3a87d45f722949057a4d0961f1
+          ref: fc4cbf943af15963e0cc04f71343d880b8f4e583
           path: .zf
           persist-credentials: false
       - run: dotnet workload install wasm-tools --skip-manifest-update
       - run: |
           bash tools/browser-assets.sh
+          dotnet build src/MdlVisZF.Browser -c Release -p:UseZfWebGl=false
           dotnet publish src/MdlVisZF.Browser -c Release -o preview
+          cmp .zf/src/ZeppelinForms.Browser/zf.js preview/wwwroot/zf.js
           cp GeometryDemo.mdx LICENSE preview/wwwroot/
           npm install --no-save playwright
           npx playwright install chromium

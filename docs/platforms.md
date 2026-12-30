@@ -18,12 +18,12 @@ Set ZF_LINUX_BACKEND=x11 to force X11. CI exercises X11 with Xvfb.
 
 ## Apple and browser build inputs
 
-Use the pinned ZeppelinForms 0.22.1 source for the experimental Apple project, browser
+Use the pinned ZeppelinForms 0.22.2 source for the experimental Apple project, browser
 interop module and Inter font. The clone is a local build dependency.
 
 ```sh
 git clone https://github.com/YD359Team/ZeppelinForms-solution.git .zf
-git -C .zf checkout --detach 0db78f0fff8ecb3a87d45f722949057a4d0961f1
+git -C .zf checkout --detach fc4cbf943af15963e0cc04f71343d880b8f4e583
 ```
 
 ## Browser
@@ -58,7 +58,7 @@ Use the Pointer button to navigate with a trackpad. The host uses AppKit's file 
 This development build has no Developer ID signing or notarization. If your Mac blocks
 the downloaded app, build it from source. CI checks both binary architectures and runs the app on Intel.
 
-## Rendering checks for ZeppelinForms 0.22.1
+## Rendering checks for ZeppelinForms 0.22.2
 
 Each viewport reuses its own WritableBitmap, depth buffer, projected points
 and optional outline mask. Desktop and default Canvas rasterize on the CPU. Resize

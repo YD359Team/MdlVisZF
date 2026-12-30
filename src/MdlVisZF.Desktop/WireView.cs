@@ -125,7 +125,6 @@ internal sealed partial class WireView : InteractiveControl
         }
         DrawGrid(g, rotation, scale, cx, cy);
         if (Mode != Shading.Wire) PaintTextures(g, rect, rotation, scale, cx, cy);
-        Span<Point> lines = stackalloc Point[384];
         int group = 0;
         foreach (var (mesh, points, screen, indices) in _meshes)
         {
@@ -136,26 +135,7 @@ internal sealed partial class WireView : InteractiveControl
             if (selected && (VertexMode || _paint != null)) color = new Color(75, 186, 206);
             float width = selected && !VertexMode ? 2 : 1;
             for (int i = 0; i < points.Length; i++) screen[i] = Project(points[i]);
-            int count = 0;
-            var faces = indices.Span;
-            for (int i = 0; i < faces.Length; i += 3)
-            {
-                var a = screen[faces[i]];
-                var b = screen[faces[i + 1]];
-                var c = screen[faces[i + 2]];
-                lines[count++] = a;
-                lines[count++] = b;
-                lines[count++] = b;
-                lines[count++] = c;
-                lines[count++] = c;
-                lines[count++] = a;
-                if (count == lines.Length)
-                {
-                    g.DrawLines(lines,color,width);
-                    count = 0;
-                }
-            }
-            if (count > 0) g.DrawLines(lines[..count],color,width);
+            g.DrawWireframe(screen,indices.Span,color,width);
         }
         DrawDiagnostics(g, Project);
         DrawBones(g, Project);

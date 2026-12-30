@@ -8,6 +8,6 @@
     <EmbeddedResource Include="../../assets/MdlVisZF.ico" LogicalName="MdlVisZF.ico" />
     <ProjectReference Include="../MdlVisZF.GameFiles/MdlVisZF.GameFiles.csproj" />
     <ProjectReference Include="../MdlVisZF.Core/MdlVisZF.Core.csproj" />
-    <PackageReference Include="ZeppelinForms.Windows" Version="[0.22.1]" />
+    <PackageReference Include="ZeppelinForms.Windows" Version="[$(ZeppelinFormsVersion)]" />
   </ItemGroup>
 </Project>

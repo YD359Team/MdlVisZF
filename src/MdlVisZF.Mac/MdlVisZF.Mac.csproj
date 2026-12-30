@@ -8,8 +8,8 @@
     <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
     <ApplicationId>dev.yd359team.mdlviszf</ApplicationId>
     <ApplicationTitle>MdlVisZF</ApplicationTitle>
-    <ApplicationVersion>2</ApplicationVersion>
-    <ApplicationDisplayVersion>0.2.0</ApplicationDisplayVersion>
+    <ApplicationVersion>3</ApplicationVersion>
+    <ApplicationDisplayVersion>0.2.1</ApplicationDisplayVersion>
     <PublishTrimmed>true</PublishTrimmed>
     <TrimMode>copy</TrimMode>
   </PropertyGroup>
@@ -18,4 +18,16 @@
     <ProjectReference Include="../MdlVisZF.GameFiles/MdlVisZF.GameFiles.csproj" />
     <ProjectReference Include="../../.zf/src/ZeppelinForms.Apple/ZeppelinForms.Apple.csproj" />
   </ItemGroup>
+  <!-- The arm64 slice of HarfBuzzSharp 15 has too little Mach-O header padding
+       for the SDK's full install name. MonoBundle is already on the run path. -->
+  <Target Name="UseShortHarfBuzzInstallName" BeforeTargets="_InstallNameTool"
+          Condition="'$(TargetFramework)' == 'net10.0-macos'">
+    <ItemGroup>
+      <_DynamicLibraryToReidentify Update="@(_DynamicLibraryToReidentify)"
+          Condition="'%(_DynamicLibraryToReidentify.Filename)%(_DynamicLibraryToReidentify.Extension)' == 'libHarfBuzzSharp.dylib'">
+        <DynamicLibraryId>@rpath/libHarfBuzzSharp.dylib</DynamicLibraryId>
+        <UpdatedId>@rpath/libHarfBuzzSharp.dylib</UpdatedId>
+      </_DynamicLibraryToReidentify>
+    </ItemGroup>
+  </Target>
 </Project>

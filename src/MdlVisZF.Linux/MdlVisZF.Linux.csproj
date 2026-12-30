@@ -8,6 +8,6 @@
     <Content Include="../../assets/MdlVisZF.png" Link="MdlVisZF.Linux.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="MdlVisZF.Linux.desktop" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <ProjectReference Include="../MdlVisZF.GameFiles/MdlVisZF.GameFiles.csproj" />
-    <PackageReference Include="ZeppelinForms.Linux" Version="[0.22.1]" />
+    <PackageReference Include="ZeppelinForms.Linux" Version="[$(ZeppelinFormsVersion)]" />
   </ItemGroup>
 </Project>
