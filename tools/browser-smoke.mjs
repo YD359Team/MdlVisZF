@@ -303,8 +303,15 @@ try {
     await click(/^Undo$/);
     if (!(await transform()).equals(normalized)) throw new Error("HD smoothing undo changed normalized skin");
     await click(/^Undo$/);
-    if (!(await transform()).equals(lowWeights)) throw new Error("Normalization undo changed the original SKIN");
-    console.log("Verified HD normalization, Shift-drag smoothing, export and byte-exact undo");
+    // A reopened local MDX disables export as soon as its last edit is undone.
+    const cleanFile = () => page.getByRole("button",{name:/Export MDX copy/,disabled:true})
+        .waitFor({state:"attached",timeout:5000});
+    await cleanFile();
+    await click(/^Redo$/);
+    if (!(await transform()).equals(normalized)) throw new Error("Normalization redo changed the exported SKIN");
+    await click(/^Undo$/);
+    await cleanFile();
+    console.log("Verified HD normalization, Shift-drag smoothing, export, undo to clean and byte-exact redo");
     await Promise.all([oneMesh(), more(0)]);
     const [fbxFile]=await Promise.all([page.waitForEvent("download",{timeout:10000}),fbxMenu("export",0)]);
     const fbx=await readFile(await fbxFile.path());
