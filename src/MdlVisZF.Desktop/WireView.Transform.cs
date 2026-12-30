@@ -170,9 +170,9 @@ internal sealed partial class WireView
             float percent = typed ? value : Math.Clamp((_cursor.X-_start.X)*.5f,_edit.CanSlideBack ? -99 : 0,99);
             _valid = _edit.PreviewSlide(percent/100);
             ApplyPose();
-            string direction = _edit.CanSlideBack ? "Drag left or right" : "Drag right · border";
+            string slideHint = _edit.CanSlideBack ? "Drag left or right" : "Drag right · border";
             TransformStatus?.Invoke(_valid
-                ? $"Slide  {percent:G5}%  ·  {direction} or type %  ·  Enter applies  ·  Esc cancels"
+                ? $"Slide  {percent:G5}%  ·  {slideHint} or type %  ·  Enter applies  ·  Esc cancels"
                 : "Invalid slide · Stay below 100% and avoid flipped faces · Esc cancels");
             return;
         }
