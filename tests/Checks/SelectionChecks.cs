@@ -5,6 +5,7 @@ internal static class SelectionChecks
 {
     internal static void Run()
     {
+        SlideChecks.Run();
         // Four by three quads with alternating diagonals. No stored quad metadata.
         var points = Enumerable.Range(0,20).Select(i => new Vector3(i%5,i/5,0)).ToArray();
         List<ushort> indices = [];

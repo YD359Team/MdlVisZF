@@ -286,6 +286,13 @@ triangle centers. Transform tools operate on the selected vertex records.
   MDX only stores triangles. The editor infers a quad when two triangles
   agree on a clear longest side and form a convex, gently folded pair.
   Ambiguous paths stop. Inspect the orange selection before editing.
+- **Edge slide** (**G** twice in edge mode) moves one edge or a continuous
+  path along neighboring sides of inferred quads. Move the pointer horizontally
+  or type a percentage such as 25. Negative values choose the other side when
+  available. At a border, slide inward with a positive value. Stay below 100%
+  to preserve the faces. Enter or left click confirms and Esc cancels.
+  UVs, weights and normals stay attached to their original vertex records.
+  Check the preview at seams since coincident unselected rows stay in place.
 - **Cut seam** (**Y** in edge mode) separates a path by copying shared vertex
   records, retaining all original coordinates, weights and UV channels.
   Select a diagonal on a plane or a closed loop on a shell. Both sides stay

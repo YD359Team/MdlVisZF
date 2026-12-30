@@ -492,6 +492,24 @@ try {
     // Pick a side near its midpoint, not a coincident corner or the interior diagonal.
     await page.mouse.click(brushX,cy);
     await edgeReady(false);
+    await click(/^Edge slide$/);
+    if (!(await transform("2","5","Escape")).equals(cube)) throw new Error("Cancelling slide changed the cube");
+    await page.mouse.click(brushX,cy);
+    const slid = await transform("g","g","2","5","Enter");
+    const cornerTable = slid.indexOf("VRTX")+8;
+    let slideCount = 0;
+    for (let i=0;i<24*3;i++) {
+        const offset = cornerTable+i*4;
+        const distance = Math.abs(slid.readFloatLE(offset)-cube.readFloatLE(offset));
+        if (distance!==0 && distance!==8) throw new Error("Slide did not follow the side of the quad");
+        if (distance) slideCount++;
+    }
+    if (slideCount!==2) throw new Error("Expected two moved edge endpoints, got "+slideCount);
+    await click(/^Undo$/);
+    if (!(await transform()).equals(cube)) throw new Error("Slide undo changed mesh data");
+    console.log("Verified edge slide shortcut, numeric percentage, cancel and undo");
+    await page.mouse.click(brushX,cy);
+    await edgeReady(false);
     await page.keyboard.press("Shift+r");
     await edgeReady(true);
     await page.keyboard.press("Delete");

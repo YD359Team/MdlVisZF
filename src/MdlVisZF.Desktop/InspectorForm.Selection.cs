@@ -8,6 +8,8 @@ internal sealed partial class SceneEditor
 {
     private readonly Button _grow = new(), _shrink = new(), _edgeLoop = new(), _edgeRing = new(), _cutSeam = new();
 
+    private readonly Button _edgeSlide = new();
+
     private void SetupSelection()
     {
         EditorIcons.Set(_grow, "M3 9V3H9 M15 3H21V9 M3 15V21H9 M15 21H21V15 M7 12H17 M12 7V17",
@@ -26,9 +28,13 @@ internal sealed partial class SceneEditor
         _edgeLoop.Click += (_,_) => TraceEdges(false);
         _edgeRing.Click += (_,_) => TraceEdges(true);
         _cutSeam.Click += (_,_) => VertexCommand(Key.Y);
+        EditorIcons.Set(_edgeSlide, "M3 4H21 M3 20H21 M12 2V22 M2 12H22 M6 8L2 12L6 16 M18 8L22 12L18 16",
+            "Edge slide", "Slide along adjacent edges · G G · Enter a percentage");
+        _edgeSlide.Click += (_,_) => _view.StartEdgeSlide();
         _topology.Children.Add(_edgeLoop);
         _topology.Children.Add(_edgeRing);
         _topology.Children.Add(_cutSeam);
+        _topology.Children.Add(_edgeSlide);
     }
 
     private bool SelectionKey(KeyEventArgs e)

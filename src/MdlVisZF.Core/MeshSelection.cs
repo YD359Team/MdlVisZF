@@ -69,13 +69,7 @@ public static class MeshSelection
         Walk(g.Twin[start]);
         return result;
 
-        // Advance one side around a reconstructed quad, crossing its hidden diagonal if needed.
-        int NextSide(int edge)
-        {
-            if (edge < 0 || diagonals[edge/3] < 0) return -1;
-            int next = MeshConnectivity.Next(edge);
-            return diagonals[edge/3] == next ? MeshConnectivity.Next(g.Twin[next]) : next;
-        }
+        int NextSide(int edge) => g.NextSide(edge,diagonals);
 
         int Around(int incoming)
         {

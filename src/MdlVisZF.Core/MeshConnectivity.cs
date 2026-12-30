@@ -46,6 +46,14 @@ internal sealed class MeshConnectivity
         }
     }
 
+    // Walk the sides of an inferred quad, skipping its triangulation diagonal.
+    internal int NextSide(int edge, int[] diagonals)
+    {
+        if (edge < 0 || diagonals[edge/3] < 0 || diagonals[edge/3] == edge) return -1;
+        int next = Next(edge);
+        return diagonals[edge/3] == next ? Next(Twin[next]) : next;
+    }
+
     // Infer only convex, consistently oriented pairs. Both triangles must agree
     // on a clearly longest side. Refuse folds and nearly equilateral ties.
     internal int[] Diagonals()

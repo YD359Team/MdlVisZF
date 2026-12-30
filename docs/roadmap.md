@@ -8,7 +8,7 @@ must also work in the browser.
 
 | Area | Available on the development branch | Next milestone |
 | --- | --- | --- |
-| Mesh editing | Linked selection, face splits, edge loops and rings, grow and shrink, transform pivots | Edge slide |
+| Mesh editing | Linked selection, face splits, edge loops and rings, grow and shrink, transform pivots and edge slide | Optional UV correction during slides |
 | UV editing | Island selection, seam paths, projection, packing, overlap and collapse checks | Stretch visualization and UV corner picking |
 | Weight painting | Selection mask, X-ray, visible-only, soft strokes, HD smoothing and normalization | Find unweighted vertices and inspect missing bone references |
 | Animation | Timeline, key sheet and multi-key Move, Rotate and Scale curves with numeric offsets | Tangent editing for spline channels |

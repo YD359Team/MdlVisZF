@@ -144,9 +144,9 @@ internal sealed partial class SceneEditor
         }
         int n = _view.Vertices.Count;
         _grow.IsEnabled = _shrink.IsEnabled = _linked.IsEnabled = n > 0;
-        _edgeLoop.IsVisible = _edgeRing.IsVisible = _cutSeam.IsVisible = mode == Element.Edge;
+        _edgeLoop.IsVisible = _edgeRing.IsVisible = _edgeSlide.IsVisible = _cutSeam.IsVisible = mode == Element.Edge;
         _edgeLoop.IsEnabled = _edgeRing.IsEnabled = _view.Edges.Count == 1;
-        _cutSeam.IsEnabled = _view.Edges.Count > 0;
+        _edgeSlide.IsEnabled = _cutSeam.IsEnabled = _view.Edges.Count > 0;
         _splitFaces.IsVisible = _projectFaces.IsVisible = mode == Element.Face;
         _splitFaces.IsEnabled = _view.Faces.Count > 0;
         _projectFaces.IsEnabled = _splitFaces.IsEnabled && _activeMesh >= 0 && !_meshes[_activeMesh].UV.IsEmpty;
@@ -165,7 +165,7 @@ internal sealed partial class SceneEditor
         {
             _copy.IsEnabled = _cut.IsEnabled = false;
             _selectedCount.Text = $"G{_activeMesh} · {_view.Edges.Count} edges";
-            _editStatus.Text = "Delete removes adjacent triangles · G R S transforms endpoints";
+            _editStatus.Text = "G G slides · G R S transforms endpoints · Delete removes adjacent triangles";
         }
         if (mode == Element.Face)
         {

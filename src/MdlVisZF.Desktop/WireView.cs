@@ -241,7 +241,7 @@ internal sealed partial class WireView : InteractiveControl
     {
         _cursor = At(e.Location);
         if (RigTool) { ExtendStroke(); InvalidateVisual(); }
-        if (Transforming) { UpdateTransform(); return; }
+        if (Transforming) { SlidePointer(); UpdateTransform(); return; }
         if (!_drag.HasValue) return;
         if (_anchor != null) { _last = Local(e.Location); InvalidateVisual(); return; }
         Vector2 delta = new(e.Location.X - _last.X, e.Location.Y - _last.Y);

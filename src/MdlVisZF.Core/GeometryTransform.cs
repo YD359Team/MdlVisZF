@@ -4,7 +4,7 @@ namespace MdlVisZF.Core;
 
 // Preview positions are in geoset space. A document offset is applied only once,
 // by the same viewport and export paths as for the original positions.
-public sealed class GeometryTransform
+public sealed partial class GeometryTransform
 {
     internal Geoset Source { get; }
     internal Vector3 Offset { get; }
@@ -61,6 +61,7 @@ public sealed class GeometryTransform
 
     public bool Preview(Vector3 translation, Quaternion rotation, Vector3 scale)
     {
+        if (IsEdgeSlide) throw new InvalidOperationException("Use PreviewSlide for this transform.");
         Valid = false;
         Shift = translation;
         var source = Source.Positions.Span;

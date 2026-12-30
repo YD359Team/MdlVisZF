@@ -227,6 +227,20 @@ UV seams. Click selects the nearest projected triangle or edge. Shift toggles.
 A box includes triangle centers or edge midpoints through the mesh. Switching
 component type clears selection to avoid silently expanding the next edit.
 
+Select one straight edge or a continuous loop beside a strip of inferred quads.
+Use **Edge slide**, the context menu or **G G**. The second G switches from
+free movement to sliding. Pointer travel controls a signed percentage of each
+neighboring edge. A value of 25 moves the selection one quarter of the way
+along those edges. Preview the direction before confirming. Positive goes
+inward at a boundary. A negative value needs a second continuous strip.
+The operation only changes positions on the chosen path. Mirror and the
+transform pivot apply to ordinary G/R/S tools. A branch, isolated diagonal
+or disconnected ring should be refused without changing history.
+
+On the animated cube, slide a border by 25%. Check two moved endpoints and
+a distance of 8. Undo once. Try both signs on a vertical cylinder edge.
+Check for texture stretch and inspect separate seam rows on the actual model.
+
 On the animated cube sample go to Top and choose Edge. Delete the diagonal. Only the two top
 triangles disappear. Undo, choose Face and Shift-select both triangles. With
 X/Y/Z zero, Extrude should produce 28 vertices and 20 triangles. Check the

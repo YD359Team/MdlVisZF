@@ -16,7 +16,7 @@ internal sealed partial class WireView
     // Use identical projected strokes for drawing and hit testing.
     private int Gizmo(Graphics? g, Vector2 mouse)
     {
-        if (!CanEdit || Tool != PointerTool.Select || (_pose != null && !CanPose)) return -1;
+        if (!CanEdit || _edit?.IsEdgeSlide == true || Tool != PointerTool.Select || (_pose != null && !CanPose)) return -1;
         var world = CanPose ? JointWorld() : _edit != null
             ? _edit.Pivot + _edits!.Offset(_selection!) + (_valid ? _edit.Shift : default)
             : ModelPivot ?? (GeometryTransform.Center(_selection!, VertexMode ? Vertices : null) + _edits!.Offset(_selection!));

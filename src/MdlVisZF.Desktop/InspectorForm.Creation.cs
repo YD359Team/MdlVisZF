@@ -56,6 +56,7 @@ internal sealed partial class SceneEditor
             {
                 Command("Edge loop · Shift+L",()=>TraceEdges(false),_edgeLoop.IsEnabled);
                 Command("Edge ring · Shift+R",()=>TraceEdges(true),_edgeRing.IsEnabled);
+                Command("Edge slide · G G",()=>_view.StartEdgeSlide(),_edgeSlide.IsEnabled);
                 Command("Cut seam · Y",()=>VertexCommand(Key.Y),_cutSeam.IsEnabled);
             }
             if (_view.Mode3D == WireView.Element.Face)
