@@ -79,40 +79,50 @@ public sealed partial class MdxMotion
     public Dictionary<int, Matrix4x4> Pose(int clipIndex, long milliseconds, bool wrap = true, PoseOverride? preview = null)
     {
         var clip = Clips[clipIndex];
-        long length = clip.End - clip.Start;
-        long local = Math.Max(0, milliseconds);
-        local = wrap && clip.Loop && length > 0 ? local % length : Math.Min(local, length);
+        long local = LocalTime(clip, milliseconds, wrap);
         var pose = new Dictionary<int, Matrix4x4>(Nodes.Count);
-        foreach (var node in Nodes)
+        foreach (var node in _nodes)
         {
-            var translation = Vector3.Zero;
-            var scale = Vector3.One;
-            var rotation = Quaternion.Identity;
-            foreach (var track in _tracks[node.Id])
-            {
-                var value = track.Sample(clip, track.Global >= 0 ? Math.Max(0, milliseconds) : local,
-                    _durations, track.Tag == "KGSC" ? Vector4.One : Vector4.Zero);
-                if (track.Tag == "KGRT") rotation = Rotation(value);
-                if (track.Tag == "KGSC") scale = new(value.X, value.Y, value.Z);
-                if (track.Tag == "KGTR") translation = new(value.X, value.Y, value.Z);
-            }
-            // Replace one local component before inheriting the parent transform.
-            if (preview is { } edit && edit.Bone == node.Id)
-            {
-                var v = edit.Value;
-                switch (edit.Channel)
-                {
-                    case PoseChannel.Move: translation = new(v.X, v.Y, v.Z); break;
-                    case PoseChannel.Rotate: rotation = Rotation(v); break;
-                    case PoseChannel.Scale: scale = new(v.X, v.Y, v.Z); break;
-                }
-            }
-            var matrix = Matrix4x4.CreateTranslation(-node.Pivot) * Matrix4x4.CreateScale(scale) *
-                Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(node.Pivot + translation);
+            var matrix = LocalMatrix(node, clip, milliseconds, local, preview);
             if (pose.TryGetValue(node.Parent, out var parent)) matrix *= parent;
             pose.Add(node.Id, matrix);
         }
         return pose;
+    }
+
+    private static long LocalTime(MotionClip clip, long milliseconds, bool wrap)
+    {
+        long length = clip.End - clip.Start;
+        long local = Math.Max(0, milliseconds);
+        return wrap && clip.Loop && length > 0 ? local % length : Math.Min(local, length);
+    }
+
+    private Matrix4x4 LocalMatrix(RigNode node, MotionClip clip, long milliseconds, long local, PoseOverride? preview)
+    {
+        var translation = Vector3.Zero;
+        var scale = Vector3.One;
+        var rotation = Quaternion.Identity;
+        foreach (var track in _tracks[node.Id])
+        {
+            var value = track.Sample(clip, track.Global >= 0 ? Math.Max(0, milliseconds) : local,
+                _durations, track.Tag == "KGSC" ? Vector4.One : Vector4.Zero);
+            if (track.Tag == "KGRT") rotation = Rotation(value);
+            if (track.Tag == "KGSC") scale = new(value.X, value.Y, value.Z);
+            if (track.Tag == "KGTR") translation = new(value.X, value.Y, value.Z);
+        }
+        // Replace one local component before inheriting the parent transform.
+        if (preview is { } edit && edit.Bone == node.Id)
+        {
+            var v = edit.Value;
+            switch (edit.Channel)
+            {
+                case PoseChannel.Move: translation = new(v.X, v.Y, v.Z); break;
+                case PoseChannel.Rotate: rotation = Rotation(v); break;
+                case PoseChannel.Scale: scale = new(v.X, v.Y, v.Z); break;
+            }
+        }
+        return Matrix4x4.CreateTranslation(-node.Pivot) * Matrix4x4.CreateScale(scale) *
+            Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(node.Pivot + translation);
     }
 
     public static MdxMotion Read(Stream stream, MdxIndex index)

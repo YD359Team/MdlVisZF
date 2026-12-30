@@ -314,6 +314,7 @@ internal static class GeometryChecks
         pose[301] = pose[1];
         pose.Remove(1);
         var wide = Parse(Fixture(1800, skin: true))[0];
+        PlaybackChecks.Run(Parse(Fixture(800))[0], skinned, wide);
         if (wide.Deform(0, Vector3.Zero, pose) != new Vector3(1, 2, 0) || wide.UV.Length != 6)
             throw new Exception("Wide bone IDs or UV offset lost.");
         foreach (uint revision in new uint[] { 800, 1100, 1800 })

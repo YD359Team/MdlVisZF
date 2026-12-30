@@ -24,7 +24,17 @@ internal sealed partial class WireView
     private bool _overlay;
     private int _sequence, _run;
     private long _position = -1;
-    private Dictionary<int, Matrix4x4>? _pose;
+    private MdxMotion.Playback? _pose, _playback;
+
+    private void SetMotion(MdxMotion? motion)
+    {
+        Motion = motion;
+        _pose = _playback = null;
+        _ribbonSamples.Clear();
+        _ribbonTimes.Clear();
+    }
+
+    private MdxMotion.Playback Playback => _playback ??= new(Motion!);
     private ModelDocument? _edits;
     private double _x, _y, _z, _radius = 1;
     public MdxMotion? Motion { get; private set; }
@@ -43,7 +53,7 @@ internal sealed partial class WireView
     public void UpdateKeys(MdxMotion motion, long ms)
     {
         Pause();
-        Motion = motion;
+        SetMotion(motion);
         _timeline.Keys = motion.KeyTimes(_sequence);
         BindSheet();
         Seek(ms);
@@ -112,8 +122,7 @@ internal sealed partial class WireView
         FrameChanged = null;
         SetPoseTarget(null);
         Pause();
-        Motion = motion;
-        _pose = null;
+        SetMotion(motion);
         _position = -1;
         _sequence = 0;
         _overlay = false;
@@ -157,7 +166,7 @@ internal sealed partial class WireView
         _position = position < 0 ? -1 : shown;
         _fxClock = loop ? position : shown;
         if (_sheet.IsVisible) _sheet.Show(_operation, _position);
-        _pose = position < 0 ? null : Motion.Pose(_sequence, playing ? position : shown, wrap: playing);
+        _pose = position < 0 ? null : Playback.Sample(_sequence, playing ? position : shown, wrap: playing);
         _sync = true;
         try { _timeline.Value = shown; }
         finally { _sync = false; }
@@ -181,7 +190,7 @@ internal sealed partial class WireView
             for (int i = 0; i < points.Length; i++)
             {
                 var p = source[i] + offset;
-                points[i] = NormalizePosition(_pose == null ? p : mesh.Deform(i, p, _pose));
+                points[i] = NormalizePosition(_pose == null ? p : mesh.DeformSample(i, p, _pose));
                 maxSquared = Math.Max(maxSquared,points[i].LengthSquared());
             }
         }
