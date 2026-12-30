@@ -23,6 +23,11 @@ Rotate uses local XYZ degrees, with quaternion interpolation during playback.
 Use intermediate keys less than 180° apart for a full turn. Edits across X, Y
 and Z stay in the preview until **Apply keys**, with one undo for the entire edit.
 
+**Transform pivot** next to Position controls rotation and scale. Use the
+selection center, mesh center or model origin. Pin a vertex or edge center,
+then select the moving part to rotate around the hinge. **Set coordinates…**
+accepts a point in model units.
+
 The public demo and stable downloads below are still on 0.2.1.
 
 ### What’s new in 0.2.1

@@ -84,6 +84,7 @@ internal sealed partial class SceneEditor
         }
 
         _coordinates.Children.Add(_coordinateMode);
+        SetupPivot();
         _coordinates.Children.Add(_coordinateInfo);
         StyleToolbar(_coordinates);
         var fields = new[] { x, y, z };

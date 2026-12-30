@@ -192,8 +192,17 @@ Enter an exact distance after choosing a move axis, degrees for rotation or a
 factor for scale. Enter or left click confirms. Esc or right click cancels.
 Changing focus also cancels a preview. Handle drags confirm on release.
 
-Use the center of the selection bounds for a stable pivot across duplicated
-seams. Always sample from rest geometry, so a displayed pose is never baked.
+The default rotation and scale pivot is the selection bounds center, which
+stays stable across duplicated seams. **Transform pivot** beside Position
+offers the whole mesh center and the model origin. To make a hinge, select a
+vertex or an edge and choose **Pin selection center**. Then select the part to
+rotate. **Set coordinates…** accepts a fixed point in model units. Check the
+amber ring in Rotate or Scale. A pinned point stays fixed when the mesh moves.
+
+Changing this tool setting leaves the Position fields, Move tool and bone
+pivots alone. Each split pane has its own setting. Loading a model resets it.
+Choose Selection center again to restore the default. Always sample from
+rest geometry, so a displayed pose is never baked.
 A committed transform is a single undo entry. Check G X 3, R Z 90 and S Z 2
 on a cube and a subset. Repeat with zoom, orbit and pan. Verify that changing
 focus while previewing leaves the export unchanged. Compare normals and

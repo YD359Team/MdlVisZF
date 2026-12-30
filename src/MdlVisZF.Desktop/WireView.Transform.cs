@@ -10,6 +10,27 @@ namespace MdlVisZF.Desktop;
 internal sealed partial class WireView
 {
     public enum Operation { Move, Rotate, Scale }
+    internal enum PivotKind { Selection, Mesh, Origin, Pinned }
+    internal PivotKind PivotMode { get; private set; }
+    internal Vector3 PinnedPoint { get; private set; }
+
+    internal void SetPivot(PivotKind mode, Vector3 point = default)
+    {
+        FinishTransform(false);
+        PivotMode = mode;
+        PinnedPoint = point;
+        InvalidateVisual();
+    }
+
+    // Only the geometry rotation and scale tools use a pivot override.
+    private Vector3? ModelPivot => _operation == Operation.Move ? null : PivotMode switch
+    {
+        PivotKind.Mesh => GeometryTransform.Center(_selection!, null) + _edits!.Offset(_selection!),
+        PivotKind.Origin => Vector3.Zero,
+        PivotKind.Pinned => PinnedPoint,
+        _ => null
+    };
+
     private Operation _operation;
     internal int MirrorAxis { get; set; } = -1;
     private GeometryTransform? _edit;
@@ -82,7 +103,14 @@ internal sealed partial class WireView
             int id = 0;
             while (id < document.Meshes.Count && !ReferenceEquals(document.Meshes[id], _selection)) id++;
             if (id == document.Meshes.Count) return;
-            _edit = document.BeginTransform(id, VertexMode ? Vertices : null,VertexMode ? MirrorAxis : -1);
+            var rows = VertexMode ? Vertices : null;
+            int mirror = VertexMode ? MirrorAxis : -1;
+            try
+            {
+                _edit = ModelPivot is { } pivot ? document.BeginTransformAt(id,pivot,rows,mirror)
+                    : document.BeginTransform(id,rows,mirror);
+            }
+            catch (InvalidOperationException ex) { TransformStatus?.Invoke(ex.Message); return; }
             SetTransformCenter(_edit.Pivot + _edits!.Offset(_selection!));
         }
         _start = _cursor;

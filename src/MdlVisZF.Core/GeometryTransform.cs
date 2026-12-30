@@ -18,12 +18,15 @@ public sealed class GeometryTransform
     public Vector3 Shift { get; private set; }
     public bool Valid { get; private set; }
 
-    internal GeometryTransform(int id, Geoset source, Vector3 offset, IEnumerable<int>? selected, int mirror)
+    internal GeometryTransform(int id, Geoset source, Vector3 offset, IEnumerable<int>? selected, int mirror, Vector3? modelPivot = null)
     {
         (Id, Source, Offset) = (id, source, offset);
         _indices = selected?.Distinct().ToArray();
         _preview = source.Positions.ToArray();
-        Pivot = Center(source, _indices);
+        var center = Center(source, _indices);
+        Pivot = modelPivot - offset ?? center;
+        if (!float.IsFinite(Pivot.X) || !float.IsFinite(Pivot.Y) || !float.IsFinite(Pivot.Z))
+            throw new InvalidOperationException("Pivot is outside the model coordinate range.");
         _mirror = mirror;
         if (mirror == -1 || _indices == null) return;
         if ((uint)mirror > 2) throw new ArgumentOutOfRangeException(nameof(mirror));
@@ -87,6 +90,10 @@ public sealed partial class ModelDocument
 {
     public GeometryTransform BeginTransform(int id, IEnumerable<int>? selected = null, int mirrorAxis = -1) =>
         new(id, Meshes[id], Offset(Meshes[id]), selected, mirrorAxis);
+
+    /// <summary>Rotate and scale about a fixed model-space point. Position offsets are already included.</summary>
+    public GeometryTransform BeginTransformAt(int id, Vector3 modelPivot, IEnumerable<int>? selected = null, int mirrorAxis = -1) =>
+        new(id, Meshes[id], Offset(Meshes[id]), selected, mirrorAxis, modelPivot);
 
     public bool ApplyTransform(GeometryTransform edit)
     {

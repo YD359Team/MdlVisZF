@@ -935,6 +935,27 @@ try {
     console.log("Verified keyboard transforms, axis constraints, Escape and undo");
     // Locate the blue Z shaft by its rendered pixels, independent of dock widths.
     await click(/^Object$/);
+    await click(/^Transform pivot$/);
+    await choose(2);
+    const atOrigin = await transform("s","x","2","Enter");
+    if (Math.abs(atOrigin.readFloatLE(pos)-2*baseline.readFloatLE(pos))>.0001)
+        throw new Error("Origin scale used selection center");
+    await click(/^Undo$/);
+    await click(/^Transform pivot$/);
+    await choose(-1);
+    const pinField = await page.getByRole("textbox",{name:/^Pivot X$/}).boundingBox({timeout:5000});
+    await page.mouse.click(pinField.x+12,pinField.y+pinField.height/2);
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("2");
+    await click(/^Pin pivot$/);
+    const atPin = await transform("s","x","2","Enter");
+    if (Math.abs(atPin.readFloatLE(pos)-(2*baseline.readFloatLE(pos)-2))>.0001)
+        throw new Error("Pinned pivot lost model-space coordinates");
+    await click(/^Undo$/);
+    await click(/^Transform pivot$/);
+    await choose(0);
+    if (!(await transform()).equals(baseline)) throw new Error("Pivot changes polluted undo");
+    console.log("Verified model origin, custom pivot, scale and undo");
     await click(/^Move G$/);
     async function dragZ() {
         await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
