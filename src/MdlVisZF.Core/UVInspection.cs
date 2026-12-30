@@ -44,7 +44,8 @@ public static class UVInspection
     public static float[] StretchRatios(Geoset mesh, int width = 1, int height = 1)
     {
         if (mesh.UV.IsEmpty) throw new InvalidOperationException("No UV coordinates.");
-        if (width <= 0 || height <= 0) throw new ArgumentOutOfRangeException(nameof(width));
+        if (width <= 0) throw new ArgumentOutOfRangeException(nameof(width));
+        if (height <= 0) throw new ArgumentOutOfRangeException(nameof(height));
         var p = mesh.Positions.Span;
         var uv = mesh.UV.Span;
         var indices = mesh.Indices.Span;
@@ -52,18 +53,18 @@ public static class UVInspection
         for (int f=0;f<result.Length;f++)
         {
             int a=indices[3*f], b=indices[3*f+1], c=indices[3*f+2];
-            double x=(double)p[b].X-p[a].X, y=(double)p[b].Y-p[a].Y, z=(double)p[b].Z-p[a].Z;
-            double X=(double)p[c].X-p[a].X, Y=(double)p[c].Y-p[a].Y, Z=(double)p[c].Z-p[a].Z;
-            double u=((double)uv[b].X-uv[a].X)*width, v=((double)uv[b].Y-uv[a].Y)*height;
-            double U=((double)uv[c].X-uv[a].X)*width, V=((double)uv[c].Y-uv[a].Y)*height;
-            double nx=y*Z-z*Y, ny=z*X-x*Z, nz=x*Y-y*X;
-            double areaProduct = Math.Sqrt(nx*nx+ny*ny+nz*nz)*Math.Abs(u*V-v*U);
+            double x1=(double)p[b].X-p[a].X, y1=(double)p[b].Y-p[a].Y, z1=(double)p[b].Z-p[a].Z;
+            double x2=(double)p[c].X-p[a].X, y2=(double)p[c].Y-p[a].Y, z2=(double)p[c].Z-p[a].Z;
+            double u1=((double)uv[b].X-uv[a].X)*width, v1=((double)uv[b].Y-uv[a].Y)*height;
+            double u2=((double)uv[c].X-uv[a].X)*width, v2=((double)uv[c].Y-uv[a].Y)*height;
+            double nx=y1*z2-z1*y2, ny=z1*x2-x1*z2, nz=x1*y2-y1*x2;
+            double areaProduct = Math.Sqrt(nx*nx+ny*ny+nz*nz)*Math.Abs(u1*v2-v1*u2);
             if (areaProduct == 0) { result[f] = float.PositiveInfinity; continue; }
 
             // The trace divided by twice the determinant magnitude gives (r+1/r)/2
             // for the two singular values' ratio r. A uniform rescale cancels out.
-            double trace = (x*x+y*y+z*z)*(U*U+V*V) + (X*X+Y*Y+Z*Z)*(u*u+v*v)
-                - 2*(x*X+y*Y+z*Z)*(u*U+v*V);
+            double trace = (x1*x1+y1*y1+z1*z1)*(u2*u2+v2*v2) + (x2*x2+y2*y2+z2*z2)*(u1*u1+v1*v1)
+                - 2*(x1*x2+y1*y2+z1*z2)*(u1*u2+v1*v2);
             double t = Math.Max(1,trace/(2*areaProduct));
             result[f]=(float)(t+Math.Sqrt((t-1)*(t+1)));
         }

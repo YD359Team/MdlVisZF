@@ -77,7 +77,7 @@ Follow the [interaction design guide](interaction.md) when evaluating editor wor
 1. **Formats**. Add MDL parsing and version-specific readers for skin weights, tangents, materials and bind poses. Track import, display, editing and export separately per version. Check repeated TEXS chunks and duplicate names.
 2. **Animation and UVs**. Compare workflows with objedut.pas, unTex.pas and mdlDraw.pas. Use Blender as a reference for selection and transforms. Evaluate shortcuts against animation and UV editing tasks.
 3. **C# extensions**. The [0.2.0 API](plugins.md) covers startup, toolbar buttons, dropdown menus, forms, mesh and UV updates, and exporters. Next add per-plugin management and typed rig and effect commands.
-4. **Topology and curves**. Extend planar cuts to curved strips with interpolated attributes. Add multi-key value drags and quaternion-aware rotation editing to Graph.
+4. **Topology and curves**. Extend planar cuts to curved strips with interpolated attributes. Add spline tangents and key alignment to Graph.
 5. **Animated layers**. Follow TXAN and opacity preview with keyed bitmap swaps, per-layer compositing and authoring of material tracks.
 
 Format references for future verification include [war3-model](https://classic.yarnpkg.com/en/package/war3-model) and the [MDX layout notes](https://github.com/Lyraedan/openwarcraft3/blob/main/games/warcraft-3/docs/file-formats/mdx.md).
@@ -90,6 +90,6 @@ and validation on rigs with helper chains and Reforged bind poses.
 
 ## Unit effects and texture authoring
 
-- Extend PRE2 head sprites with tails, local node transforms and bursts. Add RIBB trails, then legacy PREM and Reforged CORN diagnostics.
+- Extend PRE2 head sprites with tails, local node transforms and bursts. Expand RIBB trail editing, then add legacy PREM and Reforged CORN diagnostics.
 - Transfer an effect between scenes with explicit parent bone, texture remapping, clip matching, conflict preview and a single undo step. Keep missing dependencies visible.
 - Pair UV paint with a surface brush using the frontmost triangle and perspective-correct UVs. Preview mirrored UV overlap, bridge seams and keep colour and mask layers separate. Support full-resolution sources before production texture export.
