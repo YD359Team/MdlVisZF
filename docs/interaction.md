@@ -589,3 +589,27 @@ and bone weights are inherited from the original corners.
   layer previews translation, Z rotation, scale and opacity. Rest restores UV0.
   The browser uses software rendering for these animated frames. Blending between
   translucent surfaces, arbitrary layer stacks and keyed bitmap swaps remain limited.
+
+## Linked selection, UV layout and the weight brush
+
+Warcraft uses one index for all attributes of a corner. **L** starts at the
+selection so a click on a toolbar or the UV tab cannot move the seed under
+the mouse. Coincident positions can represent distinct normals or weights.
+Choose face mode for a single surface. The face context menu and toolbar
+provide the same split and planar projection commands as **Y** and **U**.
+
+1. Open the animated cube, choose Top, then Face. Select one triangle and
+   press L. Delete should remove only the two top triangles. Undo.
+2. Select one triangle and split it. Check 26 rows and 12 triangles. Move
+   it away, undo twice and confirm 24 rows. Planar unwrap of the same
+   triangle should separate its diagonal and remap UV0 in one undo step.
+3. In object mode open UV and click inside the stacked squares twice.
+   Check the highlighted side changes in 3D. Drag and undo. Use UV layout
+   to return to object mode and pack the islands. Expect six separate squares.
+4. Select the top face pair. Enable Selection mask and paint across the left
+   edge in X-ray. Only two of the twelve coincident projected rows should
+   change. Undo and confirm that the empty mask cannot paint the whole mesh.
+
+A split changes actual MDX vertex records and can affect later transforms.
+Packing and projection edit the UV coordinates only on their declared scope.
+Check shading separately on a real model with normal maps.

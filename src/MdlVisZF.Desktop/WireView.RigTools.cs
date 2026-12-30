@@ -14,6 +14,8 @@ internal sealed partial class WireView
     private Action<IReadOnlyDictionary<int,float>>? _painted;
     private readonly Dictionary<int,float> _stroke = [];
     internal bool SoftBrush { get; set; }
+    internal bool MaskBrush { get; set; }
+    private bool BrushIncludes(int row) => !MaskBrush || VertexMode && Vertices.Contains(row);
     internal bool VisibleBrush { get; set; }
     private Vector2? _brushLast;
     private int _brushRadius = 32;
@@ -129,6 +131,7 @@ internal sealed partial class WireView
         // Test the swept disk, including all coincident UV seam vertices.
         for (int i = 0; i < mesh.Screen.Length; i++)
         {
+            if (!BrushIncludes(i)) continue;
             var p = mesh.Screen[i];
             var v = new Vector2(p.X,p.Y)-a;
             float t = length == 0 ? 0 : Math.Clamp(Vector2.Dot(v,segment)/length,0,1);
@@ -171,6 +174,7 @@ internal sealed partial class WireView
         if (mesh.Mesh == null) return;
         for (int i = 0; i < mesh.Screen.Length; i++)
         {
+            if (!BrushIncludes(i)) continue;
             var p = mesh.Screen[i];
             if (!BrushVisible(p,mesh.Points[i])) continue;
             float w = mesh.Mesh.Weight(i,bone);

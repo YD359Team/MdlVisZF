@@ -20,19 +20,32 @@ internal sealed class UVCanvas : InteractiveControl
         return _surface;
     }
     private Point[] _points = [];
+    private ushort[] _selectedIndices = [];
     private Point? _start;
     private Vector2 _delta;
     private bool _editable, _canPick, _extend;
     public event Action<Vector2,bool>? Picked;
     public event Action<Vector2>? Moved;
 
-    public void Bind(Geoset? mesh, PreviewTexture? texture, HashSet<int>? selected, bool editable, bool canPick)
+    public void Bind(Geoset? mesh, PreviewTexture? texture, HashSet<int>? selected, bool editable, bool canPick, HashSet<int> faces)
     {
         if (_start != null) Cancel();
         _mesh = mesh;
         _selected = selected;
         _editable = editable;
         _canPick = canPick;
+        if (mesh == null || mesh.UV.IsEmpty || faces.Count == 0) _selectedIndices = [];
+        else
+        {
+            if (_selectedIndices.Length != faces.Count * 3)
+                _selectedIndices = new ushort[faces.Count * 3];
+            int i = 0;
+            foreach (int face in faces)
+            {
+                mesh.Indices.Span.Slice(face * 3, 3).CopyTo(_selectedIndices.AsSpan(i));
+                i += 3;
+            }
+        }
         if (texture==null) _surface=null;
         else SurfaceFor(texture);
         InvalidateVisual();
@@ -65,6 +78,8 @@ internal sealed class UVCanvas : InteractiveControl
             points[i] = new Point(x + side*Math.Clamp(uv.X,-4,5), y + side*Math.Clamp(uv.Y,-4,5));
         }
         g.DrawWireframe(points,mesh.Indices.Span,new Color(228,237,247),1);
+        if (_selectedIndices.Length > 0)
+            g.DrawWireframe(points, _selectedIndices, new Color(255,182,68), 2);
         Span<Rectangle> markers = stackalloc Rectangle[128];
         int count=0;
         var tint=new Color(255,182,68);

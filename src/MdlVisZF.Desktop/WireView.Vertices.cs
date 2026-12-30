@@ -20,6 +20,7 @@ internal sealed partial class WireView
         EndRigTool();
         if (VertexMode != enabled) _frameDirty = true;
         VertexMode = enabled;
+        if (!enabled) MaskBrush = false;
         ClearElements();
         Mode3D = Element.Vertex;
         if (enabled)

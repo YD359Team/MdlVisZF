@@ -107,9 +107,9 @@ internal sealed partial class SceneEditor
         _uvScope.Text = mesh == null ? "Select a geoset in 3D View" :
             mesh.UV.IsEmpty ? "No UV coordinates" : _document == null ? "Read only" :
             selection?.Count == 0 ? "Click an island or select in 3D" :
-            $"G{_activeMesh} · {(selection == null ? "Whole mesh" : $"{selection.Count} vertices")} · Click island / drag to move";
+            $"G{_activeMesh} · {(selection == null ? "Whole mesh" : $"{selection.Count} vertices")} · Click island / drag";
         int texture = mesh == null ? -1 : _assets?.PreviewTextureId(mesh.MaterialId) ?? -1;
         RefreshBrush(texture);
-        _uv.Bind(mesh, _images.GetValueOrDefault(texture), selection, _canEditUV, _layoutUV.IsEnabled);
+        _uv.Bind(mesh, _images.GetValueOrDefault(texture), selection, _canEditUV, _layoutUV.IsEnabled, _view.Faces);
     }
 }

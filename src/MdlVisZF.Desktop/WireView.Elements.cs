@@ -22,6 +22,7 @@ internal sealed partial class WireView
 
     internal void SelectMode(Element mode)
     {
+        EndRigTool();
         ClearElements();
         Mode3D = mode;
         Focus();
@@ -29,6 +30,7 @@ internal sealed partial class WireView
 
     internal void SelectFaces(Geoset mesh, int[] faces, bool toggle = false)
     {
+        EndRigTool();
         if (!VertexMode) SetVertexMode(true);
         if (!toggle || Mode3D != Element.Face) SelectMode(Element.Face);
         if (toggle && faces.All(Faces.Contains)) Faces.ExceptWith(faces);

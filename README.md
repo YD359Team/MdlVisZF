@@ -11,6 +11,14 @@ The demo opens a synthetic crystal model.
 Click a crystal to inspect its material, try **Next LOD**, or choose **Open MDX** for a local file.
 **More → Reload demo** brings back the example. Browser files stay local and the browser host does not load DLLs.
 
+### 0.3.0 development
+
+Select a connected part with **L**, split faces in place with **Y**, or unwrap
+a patch with **U**. [UV layout](#assign-materials-and-edit-uvs) adds island picking,
+box projection and packing. In Weight Paint, **Selection mask** protects
+overlapping parts. These tools are in development builds. The public demo
+and stable downloads below are still on 0.2.1.
+
 ### What’s new in 0.2.1
 
 ZeppelinForms 0.22.2 supplies indexed wireframes in both the viewport and
@@ -258,6 +266,12 @@ selected vertices always follow the direct transform.
 Shift-click toggles. A box selects through the mesh using edge midpoints or
 triangle centers. Transform tools operate on the selected vertex records.
 
+- **Select linked** or **L** expands the current selection in vertex, edge or face mode.
+  It follows shared MDX vertex indices. A coincident corner can seed several parts in
+  vertex mode. Pick a triangle in face mode to stay on one side of a seam.
+- **Split faces** or **Y** separates selected triangles from the rest of the geoset.
+  Only shared rows are duplicated. The faces stay selected, so press **G** to move
+  the patch. Positions, existing UVs and weights are unchanged until you edit them.
 - **Shift+D** duplicates vertices or selected faces in place. Press **G** to move the copy.
 - **F** builds one triangle from three distinct corners in vertex mode.
 - **M** merges selected rows at their bounding center. The lowest index supplies
@@ -317,7 +331,10 @@ Select a mesh and use **Weight Paint** in Properties to choose a bone.
 the scene depth buffer in Solid or Textured mode. SKIN meshes also offer
 **Soft** falloff based on the closest approach of the brush during a stroke.
 Wheel changes radius. Mint marks pending changes, blue to orange shows
-existing influence. Release to commit one stroke or press Esc to cancel.
+existing influence. In component mode, enable **Selection mask** beside **X-ray**
+to paint only the selected vertex records. This also protects coincident corners on
+other UV islands. With the mask on, an empty selection disables painting.
+Returning to object mode turns the mask off. Release to commit one stroke or press Esc to cancel.
 Object mode assigns 100%. Choose a percentage in Vertices for blending.
 
 In **Vertices**, select points, choose a percentage and use **Bind vertices**
@@ -481,8 +498,29 @@ Undo restores the old binding and removes the added records. An unsupported shad
 material starts a fresh draft and leaves the original intact. Move up brings a layer toward the top, Move down toward the base.
 
 Open **UV** to see UV0 over the preview image or grid. In object mode, drag
-to move the whole layout. In vertex mode, select points in the 3D view first.
-Orange points mark the affected UVs. Right-click during a drag to cancel.
+to move the whole layout. In component mode, drag to move the selected rows.
+Click a UV triangle to select its connected island in both views. Click again to cycle
+overlapping islands, or Shift-click to toggle an island. Orange marks the selection.
+An island consists of triangles linked by shared vertex records, even if they
+touch at just one row. Matching coordinates alone do not link separate records.
+
+Use **UV layout** next to **Paint** for these operations.
+
+- **Planar unwrap** (**U** in face mode) projects a patch along its average
+  normal, separating its boundary in the same undo step. Folded selections can
+  be rejected. Use a smaller patch or box projection instead.
+- **Box unwrap** projects by the dominant signed axis of each face and splits
+  rows where directions change. It works on selected faces or an entire object.
+- **Pack islands** in object mode moves existing islands into the unit tile with
+  1% spacing. It uses bounding rectangles and one common scale. It leaves
+  loose vertices unchanged and does not resolve overlaps within an island.
+
+Unwrap fits the selected islands to the tile. Other faces retain their UVs and
+can overlap the new patch. Pack the whole mesh afterward if needed. These tools
+require UV0. They do not repaint textures or regenerate tangents. Use Undo
+to check the original appearance.
+
+Right-click during a drag to cancel.
 **Flip U**, **Flip V**, **90°**, **½** and **2×** operate around the center of
 the unit tile. Values outside 0–1 are allowed. **Done** returns to Properties.
 Each operation is one undo step. **Export MDX copy** saves assignments and UVs.
