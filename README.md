@@ -28,6 +28,10 @@ selection center, mesh center or model origin. Pin a vertex or edge center,
 then select the moving part to rotate around the hinge. **Set coordinates…**
 accepts a point in model units.
 
+In [Effects](#effects-and-paint), add a particle tail or trigger a burst at the
+moment a weapon connects. **FX keys** puts the selected channel above the
+timeline. Weapon trails also follow animated width, opacity, color and atlas tiles.
+
 The public demo and stable downloads below are still on 0.2.1.
 
 ### What’s new in 0.2.1
@@ -503,6 +507,25 @@ Select an existing PRE2 under **Effects** to edit base parameters. **Play FX**
 isolates the base emitter. Play a clip to see textured PRE2 particles and animated
 parameters. Creation needs a texture slot and an empty or absent BPOS table.
 
+To time a flash to a hit, choose **Both** for a sprite with a tail and switch
+**Stream** to **Burst**. Set **Tail (s)** and a whole **Burst count**, then
+choose **Apply FX**. Select the attack clip, open **FX keys** and choose
+**Burst count**. Scrub or type a clip-relative time in milliseconds and click
+**Go**. Enter a count and use **Set FX key**. Step between purple markers
+with **‹** and **›**. **Delete key** removes the key under the playhead.
+**Base fields** returns to the static settings.
+
+The same panel edits visibility (0–1), speed, variation, latitude, gravity,
+length and width. A new visibility or burst channel uses steps. Other new
+channels use linear interpolation. Existing local step and linear channels
+keep their interpolation. Global and spline channels are preview-only.
+Unrecognized or ambiguous channel data disables key editing.
+
+In a clip, a burst uses the parameters at its rate key. Without a rate track,
+the preview fires once at clip start. With a rate track, a clip without rate
+keys stays quiet. Preview resets at clip boundaries and limits live particles to
+256 per emitter and 2,048 per view. The MDX retains the authored counts.
+
 Choose **Style…** for birth, middle and end colors, alpha (0–255) and size.
 Middle time is a fraction of lifetime. Try **Embers**, **Frost** or **Smoke**, then adjust
 the colors with the pickers. **Original** resets the draft. **Apply style** records one
@@ -515,7 +538,9 @@ lifetime, gravity, emission rate and atlas grid or tile. **Apply ribbon** commit
 Creation requires a material and no populated BPOS table. Play or scrub a clip with motion
 across the ribbon width. A stationary pivot or movement parallel to the width can produce no visible area.
 The editor approximates trails from parent transforms and the diffuse map in the software renderer.
-It preserves emitter-local tracks without evaluating them. Sampling is bounded and resets at clip start.
+Animated visibility, upper and lower height, opacity, color and texture slot
+are sampled along the trail. The inspector changes the base values. Emitter
+node transforms are preserved without playback. Sampling is bounded and resets at clip start.
 Verify timing, orientation, color and blend behavior in game.
 
 Open **UV → Paint** on a textured mesh for a dedicated painting window.

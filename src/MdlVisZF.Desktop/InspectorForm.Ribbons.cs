@@ -44,7 +44,8 @@ internal sealed partial class SceneEditor
         var reset=new Button { Text="Reset fields" };
         _properties.Children.Add(new StackPanel { Orientation=Orientation.Horizontal,Spacing=4,Children={apply,reset} });
         _properties.Children.Add(new Label { Text=$"Parent #{r.Parent} · Play a clip to see the trail" });
-        if (r.Animated) _properties.Children.Add(new Label { Text="Base values only · Tracks preserved" });
+        if (r.Animated) _properties.Children.Add(new Label { Text=r.ChannelCount==0 ? "Node animation preserved" :
+            $"Clip preview · {r.ChannelCount} channels · Edit base values" });
         TextBox Field(string title,object value)
         {
             var input=new TextBox { Width=104,Text=Convert.ToString(value,CultureInfo.InvariantCulture),AccessibleName="Ribbon "+title };

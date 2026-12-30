@@ -451,7 +451,21 @@ holes in both Canvas and WebGL2. Verify legacy HD shaders and animated
 Reforged units on real game assets manually. GPU speed is hardware-dependent.
 
 ### Effects
-Select a bone, mesh or texture and choose More → Add particle emitter. The selected bone becomes the parent. A mesh supplies its centre and preview texture. The fallback is origin and T0. Effects in Outline exposes PRE2 base fields. Apply FX commits one undoable edit. Play FX previews approximate trajectories for the selected emitter without starting the animation clip. Play or scrub a clip to see all emitters with visibility, rate, speed, variation, latitude, gravity and area tracks. Textured view samples head sprites and age ramps, with soft discs for missing images. The bounded preview approximates blending and uses the current parent pose throughout a particle’s lifetime. Tail geometry, emitter-local transforms, squirt bursts, ribbons and popcorn playback are pending. Existing tracks stay in the file. Creation requires a texture slot and no populated bind table.
+Select a bone, mesh or texture and choose More → Add particle emitter. The selected bone becomes the parent. A mesh supplies its centre and preview texture. The fallback is origin and T0. Effects in Outline exposes PRE2 base fields. Apply FX commits one undoable edit. Play FX previews approximate trajectories for the selected emitter without starting the animation clip. Play or scrub a clip to see all emitters with visibility, rate, speed, variation, latitude, gravity and area tracks. Textured view samples separate head and tail atlas intervals. A tail follows the velocity including gravity. The bounded preview approximates blending and uses the current parent pose throughout a particle’s lifetime. Creation requires a texture slot and no populated bind table.
+
+Switch Head to Tail or Both and Stream to Burst, then use Apply FX. The first
+switch to tails suggests 0.12 s for a zero duration. Play FX repeats an isolated
+base burst. Use an animation clip for timing. FX keys pauses at the playhead
+or starts at frame zero from Rest. Purple marks above the playhead track belong
+to the selected property. The amber bone marks below stay visible for alignment.
+Go accepts local milliseconds. MDX shows the corresponding file time.
+
+Set FX key inserts or updates one key. Delete key removes it, including the
+track header if this was the last key in the file. Every action can be undone.
+A rate key in Burst mode emits a count once. Hidden births are skipped and
+older particles can finish their lifetime. Continuous preview uses the current
+rate. Spline and global channels are preserved read-only. Overlapping clip
+frames cannot be keyed. Emitter-local node transforms are still pending.
 
 ### Texture paint
 
@@ -579,10 +593,13 @@ Shift adds a second rectangle and A selects editable keys in all three rows.
 ### Ribbon emitters
 
 Select a bone near the weapon tip and choose More → Add ribbon to bone.
-The emitter starts at the bone pivot. The strip spans local Z. Choose a clip
+The emitter starts at the bone pivot. The strip spans local Y. Choose a clip
 that moves the pivot across the blade path. Scrub forward and back to compare
 the same frame. The trail is reconstructed from earlier poses in the current clip.
-Apply ribbon saves the static fields together. Reset fields discards the current draft.
+Each sampled edge uses the visibility and heights at its birth. Hidden edges break
+the strip. Color, opacity and atlas cells are evaluated per segment. Animated
+channels remain read-only. Apply ribbon saves the static fields together.
+Reset fields discards the current draft.
 Ribbon creation and field changes are separate undo steps.
 
 ### Inset and extrude

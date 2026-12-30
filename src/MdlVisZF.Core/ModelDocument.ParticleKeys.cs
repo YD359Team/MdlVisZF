@@ -32,6 +32,39 @@ public sealed partial class ModelDocument
             .Select(k=>new ParticleKey(k.Time-(int)clip.Start,k.Value.X)).ToArray();
     }
 
+    public float ParticleValue(int index,ParticleChannel channel,int clipIndex,long milliseconds)
+    {
+        var fx=_particles[index];
+        var clip=Motion.Clips[clipIndex];
+        var track=EditableTrack(fx,ParticleTag(channel));
+        float fallback=channel switch
+        {
+            ParticleChannel.Rate=>fx.Rate, ParticleChannel.Visibility=>1,
+            ParticleChannel.Speed=>fx.Speed, ParticleChannel.Variation=>fx.Variation,
+            ParticleChannel.Latitude=>fx.Latitude, ParticleChannel.Gravity=>fx.Gravity,
+            ParticleChannel.Length=>fx.Length, _=>fx.Width
+        };
+        // Burst counts are discrete, even when the file uses linear interpolation.
+        if (channel==ParticleChannel.Rate && fx.Squirt)
+        {
+            long time=clip.Start+milliseconds;
+            if (track!=null)
+            {
+                int lo=0,hi=track.Keys.Length;
+                while (lo<hi)
+                {
+                    int mid=(lo+hi)/2;
+                    var key=track.Keys[mid];
+                    if (key.Time==time) return key.Value.X;
+                    if (key.Time<time) lo=mid+1;
+                    else hi=mid;
+                }
+            }
+            return fallback;
+        }
+        return track==null ? fallback : track.Sample(clip,milliseconds,[],new(fallback,0,0,0)).X;
+    }
+
     public void SetParticleKey(int index,ParticleChannel channel,int clipIndex,long milliseconds,float? value)
     {
         var source=_particles[index];

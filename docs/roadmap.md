@@ -12,7 +12,7 @@ must also work in the browser.
 | UV editing | Island selection, seam paths, projection, packing, overlap and collapse checks, stretch overlay and UV corner picking | Box selection and UV alignment |
 | Weight painting | Selection mask, X-ray, visible-only, soft strokes, HD smoothing and normalization | Find unweighted vertices and inspect missing bone references |
 | Animation | Timeline, key sheet and multi-key Move, Rotate and Scale curves with numeric offsets | Tangent editing for spline channels |
-| Effects | Particle heads and ribbon trails | Tails, burst timing and animated emitter properties |
+| Effects | Textured particle heads and tails, timed bursts, eight PRE2 key channels and animated ribbon playback | Emitter node transforms, ribbon key editing and event markers |
 | MDL | Binary MDX remains the editable source | Text parser and diagnostics, then loss-aware export and round trips |
 
 ## Priorities from modelling practice
@@ -90,6 +90,6 @@ and validation on rigs with helper chains and Reforged bind poses.
 
 ## Unit effects and texture authoring
 
-- Extend PRE2 head sprites with tails, local node transforms and bursts. Expand RIBB trail editing, then add legacy PREM and Reforged CORN diagnostics.
+- Evaluate emitter node transforms and sample parent poses at birth. Add RIBB key editing, EVTS markers and legacy PREM and Reforged CORN diagnostics.
 - Transfer an effect between scenes with explicit parent bone, texture remapping, clip matching, conflict preview and a single undo step. Keep missing dependencies visible.
 - Pair UV paint with a surface brush using the frontmost triangle and perspective-correct UVs. Preview mirrored UV overlap, bridge seams and keep colour and mask layers separate. Support full-resolution sources before production texture export.

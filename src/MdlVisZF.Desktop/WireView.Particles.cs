@@ -30,6 +30,7 @@ internal sealed partial class WireView
     {
         int generation = ++_fxGeneration;
         _solo = index ?? -1;
+        if (index==null) MarkEffectKeys([]);
         _soloClock = play ? 0 : -1;
         _frameDirty = true;
         InvalidateVisual();

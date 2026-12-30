@@ -120,9 +120,11 @@ public sealed partial class MdxMotion
         }
         int remaining=256;
         var keys=track.Keys;
+        if (keys.Length==0 || period!=0 && keys[0].Time>period) yield break;
+        var visibility=source.Tracks.Find("KP2V");
         long elapsed=0;
         // Bound both rendered particles and scanned events, including zero/hidden keys.
-        for (int pass=0;pass<256 && remaining>0 && keys.Length!=0;pass++)
+        for (int pass=0;pass<256 && remaining>0;pass++)
         {
             int lo=0,hi=keys.Length;
             while (lo<hi)
@@ -137,8 +139,11 @@ public sealed partial class MdxMotion
                 if (age>local || age*.001>=source.Life || --remaining<0) yield break;
                 int count=BurstSize(keys[i].Value.X);
                 if (count==0) continue;
-                var birth=SampleEmitter(source,clipIndex,local-age,Math.Max(0,clock-age));
-                if (birth.Rate>0) yield return new(count,age*.001f,birth);
+                long birthClock=Math.Max(0,clock-age);
+                if (visibility!=null && !(visibility.Sample(clip,visibility.Global>=0 ? birthClock : local-age,
+                    _durations,Vector4.UnitX).X>0)) continue;
+                var birth=SampleEmitter(source,clipIndex,local-age,birthClock);
+                yield return new(count,age*.001f,birth);
             }
             if (period==0) yield break;
             elapsed+=cursor;

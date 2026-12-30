@@ -11,6 +11,8 @@ namespace MdlVisZF.Desktop;
 internal sealed partial class SceneEditor
 {
     private readonly List<TreeNode> _fxNodes = [];
+    private bool _showParticleKeys;
+    private ParticleChannel _particleChannel;
 
     private void AddEmitter()
     {
@@ -78,17 +80,36 @@ internal sealed partial class SceneEditor
         };
         _properties.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4,
             Children = { apply, play, style } });
-        _properties.Children.Add(new Label { Text = fx.Animated ? "Play clip for animated fields" :
-            $"Emitter · parent {fx.Parent}" });
+        var mode=fx.Display;
+        bool squirt=fx.Squirt;
+        var shape=new Button { ToolTip="Head, Tail or Both · Apply FX to save" };
+        var flow=new Button { ToolTip="Stream per second or burst at each rate key · Apply FX to save" };
+        var keys=new Button { Text="FX keys", ToolTip="Edit this emitter at the playhead", IsEnabled=_view.Motion?.Clips.Count>0 };
+        var modes=ToolGroup();
+        modes.Children.Add(shape);
+        modes.Children.Add(flow);
+        modes.Children.Add(keys);
+        _properties.Children.Add(modes);
+        var keyPanel=new StackPanel { Spacing=5,IsVisible=false };
+        var fields=new StackPanel { Spacing=5 };
+        _properties.Children.Add(keyPanel);
+        _properties.Children.Add(fields);
+        var hint=new Label();
+        fields.Children.Add(hint);
+        var rateLabel=new Label { Width=102 };
         TextBox Field(string title,float v)
         {
-            var input = new TextBox { Text = v.ToString("R",CultureInfo.InvariantCulture), Width = 96 };
-            _properties.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4,
-                Children = { new Label { Text = title, Width = 102 }, input } });
+            var input = new TextBox { Text = v.ToString("R",CultureInfo.InvariantCulture), Width = 96,
+                AccessibleName="Particle "+title };
+            var row=ToolGroup();
+            row.Children.Add(title=="Rate" ? rateLabel : new Label { Text=title, Width=102 });
+            row.Children.Add(input);
+            fields.Children.Add(row);
             return input;
         }
+        var tail = Field("Tail (s)",fx.TailLength);
+        var rate = Field("Rate",fx.Rate);
         var speed = Field("Speed",fx.Speed);
-        var rate = Field("Rate / s",fx.Rate);
         var life = Field("Life (s)",fx.Life);
         var gravity = Field("Gravity",fx.Gravity);
         var angle = Field("Latitude",fx.Latitude);
@@ -97,16 +118,56 @@ internal sealed partial class SceneEditor
         var width = Field("Width",fx.Width);
         var texture = Field("Texture ID",fx.Texture);
         static float Read(TextBox box) => float.Parse((box.Text ?? "").Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture);
+        void RefreshModes()
+        {
+            shape.Text=mode+" ›";
+            flow.Text=squirt?"Burst ›":"Stream ›";
+            rateLabel.Text=squirt?"Burst count":"Rate / s";
+            bool pending=mode!=fx.Display || squirt!=fx.Squirt;
+            keys.IsEnabled=!pending && _view.Motion?.Clips.Count>0;
+            hint.Text=pending ? "Apply FX to save the mode" :
+                fx.Animated ? "Play a clip for animated fields" : $"Emitter · parent {fx.Parent}";
+        }
+        shape.Click+=(_,_)=>{
+            mode=mode switch { ParticleDisplay.Head=>ParticleDisplay.Tail,ParticleDisplay.Tail=>ParticleDisplay.Both,_=>ParticleDisplay.Head };
+            if (mode!=ParticleDisplay.Head && tail.Text=="0") tail.Text="0.12";
+            RefreshModes();
+        };
+        flow.Click+=(_,_)=>{ squirt=!squirt; RefreshModes(); };
+        RefreshModes();
+        void ShowKeys(bool show)
+        {
+            _showParticleKeys=keyPanel.IsVisible=show;
+            fields.IsVisible=shape.IsVisible=flow.IsVisible=play.IsVisible=apply.IsVisible=!show;
+            keys.Text=show?"Base fields":"FX keys";
+            if (!show)
+            {
+                _view.FrameChanged=null;
+                _view.MarkEffectKeys([]);
+                RefreshModes();
+                return;
+            }
+            running=false;
+            play.Text="Play FX";
+            _view.PreviewParticle(index);
+            _view.Pause();
+            if (_view.FrameMs<0) _view.JumpTo(0);
+            keyPanel.Children.Clear();
+            ParticleKeyPanel(doc,index,keyPanel,()=>fx=doc.Particles[index]);
+        }
+        keys.Click+=(_,_)=>ShowKeys(!keyPanel.IsVisible);
+        if (_showParticleKeys && keys.IsEnabled && _view.FrameMs>=0) ShowKeys(true);
         apply.Click += (_,_) =>
         {
             if (_document != doc) return;
             try
             {
-                doc.EditParticle(index,fx with { Speed=Read(speed), Rate=Read(rate), Life=Read(life),
+                doc.EditParticle(index,fx with { Display=mode,TailLength=Read(tail),Squirt=squirt,Speed=Read(speed), Rate=Read(rate), Life=Read(life),
                     Gravity=Read(gravity), Latitude=Read(angle), Variation=Read(variation),
                     Length=Read(length), Width=Read(width), Texture=int.Parse(texture.Text ?? "",CultureInfo.InvariantCulture) });
                 fx = doc.Particles[index];
                 RefreshParticleTextures();
+                RefreshModes();
                 _view.PreviewParticle(index,running);
                 UpdateEditBar();
                 _editStatus.Text = "Emitter updated";

@@ -1253,6 +1253,32 @@ try {
     await click(/^Undo$/);
     if (!(await transform()).equals(particle)) throw new Error("Style undo failed");
     console.log("Verified particle lifetime preset and undo");
+    await click(/^Rest$/);
+    await click(/^Head ›$/);
+    await click(/^Tail ›$/);
+    await click(/^Stream ›$/);
+    await click(/^Apply FX$/);
+    const burstBase=await transform();
+    const fxFields=burstBase.indexOf("PRE2")+108;
+    if (burstBase.readUInt32LE(fxFields+44)!==2 || burstBase.readFloatLE(fxFields+48)<=0 ||
+        burstBase.readUInt32LE(fxFields+159)!==1) throw new Error("Missing tail or squirt fields");
+    await click(/^FX keys$/);
+    await click(/^\+40 ms$/);
+    await click(/^Set FX key$/);
+    const keyedBurst=await transform();
+    const rateKey=keyedBurst.indexOf("KP2E");
+    if (rateKey<0 || keyedBurst.length!==burstBase.length+24 || keyedBurst.readInt32LE(rateKey+4)!==1 ||
+        keyedBurst.readInt32LE(rateKey+8)!==0 || keyedBurst.readFloatLE(rateKey+20)!==20)
+        throw new Error("Missing burst key");
+    await click(/^Delete key$/);
+    if (!(await transform()).equals(burstBase)) throw new Error("Burst key deletion changed base fields");
+    await click(/^Base fields$/);
+    await click(/^Undo$/);
+    if (!(await transform()).equals(keyedBurst)) throw new Error("Burst key undo failed");
+    await click(/^Undo$/);
+    await click(/^Undo$/);
+    if (!(await transform()).equals(particle)) throw new Error("Burst mode undo failed");
+    console.log("Verified PRE2 tail, burst key authoring, deletion and undo");
     if (particle.indexOf("PRE2") < 0 || particle.readUInt32LE(particle.indexOf("PRE2")+4)!==271) throw new Error("Missing PRE2");
     await click(/^Undo$/);
     if (!(await transform()).equals(clipBase)) throw new Error("Particle undo failed");
