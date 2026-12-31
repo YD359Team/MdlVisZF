@@ -16,11 +16,17 @@ internal sealed partial class WireView
     // Use identical projected strokes for drawing and hit testing.
     private int Gizmo(Graphics? g, Vector2 mouse)
     {
-        if (!CanEdit || Tool != PointerTool.Select || (_pose != null && !CanPose)) return -1;
-        var pivot = CanPose ? default : _edit != null ? _edit.Pivot + (_valid ? _edit.Shift : default) :
-            GeometryTransform.Center(_selection!, VertexMode ? Vertices : null);
-        var center = PivotPixel(CanPose ? JointWorld() : pivot + _edits!.Offset(_selection!));
+        if (!CanEdit || _edit?.IsEdgeSlide == true || Tool != PointerTool.Select || (_pose != null && !CanPose)) return -1;
+        var world = CanPose ? JointWorld() : _edit != null
+            ? _edit.Pivot + _edits!.Offset(_selection!) + (_valid ? _edit.Shift : default)
+            : ModelPivot ?? (GeometryTransform.Center(_selection!, VertexMode ? Vertices : null) + _edits!.Offset(_selection!));
+        var center = PivotPixel(world);
         if (!float.IsFinite(center.LengthSquared())) return -1;
+        if (!CanPose && PivotMode != PivotKind.Selection && _operation != Operation.Move)
+        {
+            g?.DrawEllipse(Marker(center,5),new Color(22,28,38),4);
+            g?.DrawEllipse(Marker(center,5),new Color(255,201,97),2);
+        }
         float best = 7;
         int hit = -1;
         for (int i = 0; i < 3; i++)

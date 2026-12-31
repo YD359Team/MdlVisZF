@@ -88,79 +88,92 @@ internal sealed partial class WireView
                 else Array.Clear(_mask);
                 selection = _mask;
             }
-            Array.Fill(depth, float.PositiveInfinity);
-            var lens = Lens;
-            int budget = 16_000_000;
-            bool gpu = false;
-#if ZF_WEBGL
-            if ((_animatedLayers==null || _position<0) && _paint == null && !HasParticles && !HasRibbons) gpu = DrawGpu(rotation,rect,scale,cx,cy,w,h,selection);
-#endif
-            if (!gpu) foreach (var (mesh, points, _, indices) in _meshes)
-            {
-                _materials.TryGetValue(mesh.MaterialId, out var material);
-                var texture = Mode == Shading.Textured && !mesh.UV.IsEmpty ? material.Image : null;
-                if (_projection.Length < points.Length) _projection = new Vector3[points.Length];
-                var projected = _projection;
-                for (int i = 0; i < points.Length; i++)
-                {
-                    var p = lens.Project(Vector3.Transform(points[i], rotation));
-                    projected[i] = new((cx + scale * p.X) * w / rect.Width,
-                        (cy - scale * p.Z) * h / rect.Height, p.Y);
-                }
-                var uv = mesh.UV.Span;
-                float opacity=1;
-                if (texture!=null && _animatedLayers!=null && _position>=0 && Motion!=null && _sequence<Motion.Clips.Count)
-                {
-                    var layerFrame=_animatedLayers.SampleMaterial(mesh.MaterialId,Motion.Clips[_sequence],_position);
-                    opacity=layerFrame.Alpha;
-                    if (!layerFrame.UV.IsIdentity)
-                    {
-                        if (_animatedUv.Length<uv.Length) _animatedUv=new Vector2[uv.Length];
-                        for (int j=0;j<uv.Length;j++) _animatedUv[j]=Vector2.Transform(uv[j],layerFrame.UV);
-                        uv=_animatedUv.AsSpan(0,uv.Length);
-                    }
-                }
-                var faces = indices.Span;
-                for (int i = 0; i < faces.Length; i += 3)
-                {
-                    int a = faces[i], b = faces[i + 1], c = faces[i + 2];
-                    byte shade = 0;
-                    var edge = Vector3.TransformNormal(points[b]-points[a],rotation);
-                    var other = Vector3.TransformNormal(points[c]-points[a],rotation);
-                    if (Vector3.Cross(edge,other).LengthSquared() == 0) continue;
-                    var lighting = Lighting.Face(edge,other,uv.IsEmpty ? default : uv[b]-uv[a],
-                        uv.IsEmpty ? default : uv[c]-uv[a],texture != null && material.Normal != null);
-                    if (texture == null)
-                    {
-                        var normal = lighting.Normal;
-                        float light = -.42f * normal.X - .62f * normal.Y + .65f * normal.Z;
-                        // Strong key, soft sky fill and a glancing rim on untextured faces.
-                        float rim = MathF.Pow(1 - Math.Clamp(-normal.Y,0,1), 3);
-                        shade = (byte)Math.Clamp(72 + 145*Math.Max(light,0) + 18*normal.Z + 38*rim, 59, 232);
-                    }
-                    Raster(lens,projected[a], projected[b], projected[c],
-                        uv.IsEmpty ? default : uv[a], uv.IsEmpty ? default : uv[b], uv.IsEmpty ? default : uv[c],
-                        texture, material.Flags, shade, w, h, pixels, depth, ref budget, material.Opaque, selection, ReferenceEquals(mesh, _selection),material,lighting,StudioEnabled,opacity:opacity);
-                    if (budget < 0) break;
-                }
-                if (budget < 0)
-                {
-                    _drawn.Clear();
-                    Array.Clear(pixels);
-                    break;
-                }
-                _drawn.Add(mesh);
-            }
-            if (selection != null && budget >= 0) Outline(pixels,selection,w,h);
-            if (StudioEnabled && budget >= 0 && _grid != GridPlane.Off && _camera.Pitch < -.04f)
-                ContactShadow(rotation,scale,cx,cy,rect,w,h);
-            if (budget>=0) PaintRibbons(rotation,scale,cx,cy,rect,w,h);
-            if (budget>=0) PaintParticles(rotation,scale,cx,cy,rect,w,h);
+            RenderModel(rotation,scale,cx,cy,rect,new(w,h,pixels,depth,Mode==Shading.Textured,false),selection);
             _bitmap.UpdatePixels(pixels);
             _frame = frame;
             _frameDirty = false;
         }
         g.DrawImage(rect, _bitmap.Image);
+    }
+
+    private readonly record struct ModelTarget(int Width,int Height,byte[] Pixels,float[] Depth,bool Textured,bool Capture);
+
+    // A capture has its own color and depth buffers. Leave the interactive bitmap,
+    // WebGL state, picking mask and visible-mesh cache intact.
+    private void RenderModel(Matrix4x4 rotation,float scale,float cx,float cy,Rectangle rect,ModelTarget target,bool[]? selection)
+    {
+        int w=target.Width,h=target.Height;
+        var pixels=target.Pixels;
+        var depth=target.Depth;
+        Array.Fill(depth, float.PositiveInfinity);
+        var lens = Lens;
+        int budget = target.Capture ? 96_000_000 : 16_000_000;
+        bool gpu = false;
+#if ZF_WEBGL
+        if (!target.Capture && (_animatedLayers==null || _position<0) && _paint == null && !HasParticles && !HasRibbons) gpu = DrawGpu(rotation,rect,scale,cx,cy,w,h,selection);
+#endif
+        if (!gpu) foreach (var (mesh, points, _, indices) in _meshes)
+        {
+            _materials.TryGetValue(mesh.MaterialId, out var material);
+            var texture = target.Textured && !mesh.UV.IsEmpty ? material.Image : null;
+            if (_projection.Length < points.Length) _projection = new Vector3[points.Length];
+            var projected = _projection;
+            for (int i = 0; i < points.Length; i++)
+            {
+                var p = lens.Project(Vector3.Transform(points[i], rotation));
+                projected[i] = new((cx + scale * p.X) * w / rect.Width,
+                    (cy - scale * p.Z) * h / rect.Height, p.Y);
+            }
+            var uv = mesh.UV.Span;
+            float opacity=1;
+            if (texture!=null && _animatedLayers!=null && _position>=0 && Motion!=null && _sequence<Motion.Clips.Count)
+            {
+                var layerFrame=_animatedLayers.SampleMaterial(mesh.MaterialId,Motion.Clips[_sequence],_position);
+                opacity=layerFrame.Alpha;
+                if (!layerFrame.UV.IsIdentity)
+                {
+                    if (_animatedUv.Length<uv.Length) _animatedUv=new Vector2[uv.Length];
+                    for (int j=0;j<uv.Length;j++) _animatedUv[j]=Vector2.Transform(uv[j],layerFrame.UV);
+                    uv=_animatedUv.AsSpan(0,uv.Length);
+                }
+            }
+            var faces = indices.Span;
+            for (int i = 0; i < faces.Length; i += 3)
+            {
+                int a = faces[i], b = faces[i + 1], c = faces[i + 2];
+                byte shade = 0;
+                var edge = Vector3.TransformNormal(points[b]-points[a],rotation);
+                var other = Vector3.TransformNormal(points[c]-points[a],rotation);
+                if (Vector3.Cross(edge,other).LengthSquared() == 0) continue;
+                var lighting = Lighting.Face(edge,other,uv.IsEmpty ? default : uv[b]-uv[a],
+                    uv.IsEmpty ? default : uv[c]-uv[a],texture != null && material.Normal != null);
+                if (texture == null)
+                {
+                    var normal = lighting.Normal;
+                    float light = -.42f * normal.X - .62f * normal.Y + .65f * normal.Z;
+                    // Strong key, soft sky fill and a glancing rim on untextured faces.
+                    float rim = MathF.Pow(1 - Math.Clamp(-normal.Y,0,1), 3);
+                    shade = (byte)Math.Clamp(72 + 145*Math.Max(light,0) + 18*normal.Z + 38*rim, 59, 232);
+                }
+                Raster(lens,projected[a], projected[b], projected[c],
+                    uv.IsEmpty ? default : uv[a], uv.IsEmpty ? default : uv[b], uv.IsEmpty ? default : uv[c],
+                    texture, material.Flags, shade, w, h, pixels, depth, ref budget, material.Opaque, selection, ReferenceEquals(mesh, _selection),material,lighting,StudioEnabled,opacity:opacity,straight:target.Capture);
+                if (budget < 0) break;
+            }
+            if (budget < 0)
+            {
+                if (target.Capture) throw new InvalidOperationException("Model exceeds the screenshot budget. Zoom out and try again.");
+                _drawn.Clear();
+                Array.Clear(pixels);
+                break;
+            }
+            if (!target.Capture) _drawn.Add(mesh);
+        }
+        if (selection != null && budget >= 0) Outline(pixels,selection,w,h);
+        if (!target.Capture && StudioEnabled && budget >= 0 && _grid != GridPlane.Off && _camera.Pitch < -.04f)
+            ContactShadow(rotation,scale,cx,cy,rect,w,h);
+        if (budget>=0) PaintRibbons(rotation,scale,cx,cy,rect,target);
+        if (budget>=0) PaintParticles(rotation,scale,cx,cy,rect,target);
     }
 
     // Use the nearest visible fragment, including texture cutouts. No back edges
@@ -190,7 +203,7 @@ internal sealed partial class WireView
 
     private static void Raster(ViewProjection lens, Vector3 a, Vector3 b, Vector3 c, Vector2 ta, Vector2 tb, Vector2 tc,
         PreviewTexture? texture, uint flags, byte shade, int w, int h, byte[] pixels, float[] depth, ref int budget, bool opaque = false,
-        bool[]? selection = null, bool selected = false, Maps maps = default, Lighting lighting = default, bool studio = false,Vector4? ribbon=null,float opacity=1)
+        bool[]? selection = null, bool selected = false, Maps maps = default, Lighting lighting = default, bool studio = false,Vector4? ribbon=null,float opacity=1,bool straight=false)
     {
         if (opacity<=0) return;
         Vector3 ab = b - a, ac = c - a;
@@ -260,7 +273,7 @@ internal sealed partial class WireView
                 if (selection != null) selection[p] = selected;
                 if (studio) lighting.Shade(maps,uv,source.Slice(index,3),pixels.AsSpan(p*4));
                 else source.Slice(index,3).CopyTo(pixels.AsSpan(p*4));
-                if (opacity<1) for (int k=p*4;k<p*4+3;k++) pixels[k]=(byte)(pixels[k]*opacity+.5f);
+                if (!straight && opacity<1) for (int k=p*4;k<p*4+3;k++) pixels[k]=(byte)(pixels[k]*opacity+.5f);
                 pixels[p * 4 + 3] = (byte)(255*opacity+.5f);
             }
     }

@@ -21,10 +21,11 @@ public sealed class EditorDelegate : NSApplicationDelegate
 
     private static string? Pick(string extension)
     {
-        if (extension.StartsWith("plugin-save:",StringComparison.Ordinal))
+        if (extension.StartsWith("plugin-save:",StringComparison.Ordinal) ||
+            extension.StartsWith("screenshot:",StringComparison.Ordinal))
         {
             using var target=NSSavePanel.SavePanel;
-            target.NameFieldStringValue=extension["plugin-save:".Length..];
+            target.NameFieldStringValue=extension[(extension.IndexOf(':')+1)..];
             return target.RunModal()==1 ? target.Url?.Path : null;
         }
         if (extension is "export" or "png" or "tga" or "blp" or "fbx")

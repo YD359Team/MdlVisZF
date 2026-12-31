@@ -10,6 +10,27 @@ namespace MdlVisZF.Desktop;
 internal sealed partial class WireView
 {
     public enum Operation { Move, Rotate, Scale }
+    internal enum PivotKind { Selection, Mesh, Origin, Pinned }
+    internal PivotKind PivotMode { get; private set; }
+    internal Vector3 PinnedPoint { get; private set; }
+
+    internal void SetPivot(PivotKind mode, Vector3 point = default)
+    {
+        FinishTransform(false);
+        PivotMode = mode;
+        PinnedPoint = point;
+        InvalidateVisual();
+    }
+
+    // Only the geometry rotation and scale tools use a pivot override.
+    private Vector3? ModelPivot => _operation == Operation.Move ? null : PivotMode switch
+    {
+        PivotKind.Mesh => GeometryTransform.Center(_selection!, null) + _edits!.Offset(_selection!),
+        PivotKind.Origin => Vector3.Zero,
+        PivotKind.Pinned => PinnedPoint,
+        _ => null
+    };
+
     private Operation _operation;
     internal int MirrorAxis { get; set; } = -1;
     private GeometryTransform? _edit;
@@ -82,7 +103,14 @@ internal sealed partial class WireView
             int id = 0;
             while (id < document.Meshes.Count && !ReferenceEquals(document.Meshes[id], _selection)) id++;
             if (id == document.Meshes.Count) return;
-            _edit = document.BeginTransform(id, VertexMode ? Vertices : null,VertexMode ? MirrorAxis : -1);
+            var rows = VertexMode ? Vertices : null;
+            int mirror = VertexMode ? MirrorAxis : -1;
+            try
+            {
+                _edit = ModelPivot is { } pivot ? document.BeginTransformAt(id,pivot,rows,mirror)
+                    : document.BeginTransform(id,rows,mirror);
+            }
+            catch (InvalidOperationException ex) { TransformStatus?.Invoke(ex.Message); return; }
             SetTransformCenter(_edit.Pivot + _edits!.Offset(_selection!));
         }
         _start = _cursor;
@@ -91,6 +119,36 @@ internal sealed partial class WireView
         _fromHandle = handle;
         if (handle) CaptureMouse();
         UpdateTransform();
+    }
+
+    private bool _waitForSlidePointer;
+
+    internal void StartEdgeSlide(bool fromMenu = true)
+    {
+        if (!CanEdit || CanPose || !VertexMode || Mode3D != Element.Edge || _drag.HasValue ||
+            _edits is not { } doc || _selection == null) return;
+        ChooseOperation(Operation.Move);
+        int id = 0;
+        while (id < doc.Meshes.Count && !ReferenceEquals(doc.Meshes[id], _selection)) id++;
+        if (id == doc.Meshes.Count) return;
+        try
+        {
+            _edit = doc.BeginEdgeSlide(id, Edges);
+            _start = _cursor;
+            _waitForSlidePointer = fromMenu;
+            _axis = -1;
+            _number = "";
+            _fromHandle = false;
+            UpdateTransform();
+        }
+        catch (InvalidOperationException ex) { TransformStatus?.Invoke(ex.Message); }
+    }
+
+    private void SlidePointer()
+    {
+        if (_edit?.IsEdgeSlide != true || !_waitForSlidePointer) return;
+        _waitForSlidePointer = false;
+        _start = _cursor;
     }
 
     private void UpdateTransform()
@@ -102,10 +160,22 @@ internal sealed partial class WireView
         if (typed && (!float.TryParse(_number, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
             || !float.IsFinite(value)))
         {
-            TransformStatus?.Invoke($"{_operation}  {_number}…   ·   Esc cancels");
+            string tool = _edit?.IsEdgeSlide == true ? "Slide" : _operation.ToString();
+            TransformStatus?.Invoke($"{tool}  {_number}…   ·   Esc cancels");
             return;
         }
 
+        if (_edit?.IsEdgeSlide == true)
+        {
+            float percent = typed ? value : Math.Clamp((_cursor.X-_start.X)*.5f,_edit.CanSlideBack ? -99 : 0,99);
+            _valid = _edit.PreviewSlide(percent/100);
+            ApplyPose();
+            string slideHint = _edit.CanSlideBack ? "Drag left or right" : "Drag right · border";
+            TransformStatus?.Invoke(_valid
+                ? $"Slide  {percent:G5}%  ·  {slideHint} or type %  ·  Enter applies  ·  Esc cancels"
+                : "Invalid slide · Stay below 100% and avoid flipped faces · Esc cancels");
+            return;
+        }
         var inverse = Matrix4x4.Transpose(CameraRotation);
         Vector3 axis = _axis < 0 ? Vector3.TransformNormal(Vector3.UnitY, inverse) : Axis(_axis);
         var delta = _cursor - _start;
@@ -236,12 +306,20 @@ internal sealed partial class WireView
             StartTransform(e.Key == Key.G ? Operation.Move : e.Key == Key.R ? Operation.Rotate : Operation.Scale, -1, false);
             return true;
         }
+        if (e.Key == Key.G && !e.IsRepeat && e.Modifiers == KeyModifiers.None &&
+            !_fromHandle && _edit?.IsEdgeSlide == false && _operation == Operation.Move && _axis < 0 &&
+            _number.Length == 0 && VertexMode && Mode3D == Element.Edge)
+        {
+            StartEdgeSlide(false);
+            return true;
+        }
         if (e.Key == Key.Escape) FinishTransform(false);
         else if (e.Key == Key.Enter) FinishTransform(true);
         else if (!_fromHandle)
         {
             if (e.Key is Key.X or Key.Y or Key.Z)
             {
+                if (_edit?.IsEdgeSlide == true) return true;
                 int axis = (int)e.Key - (int)Key.X;
                 if (!e.IsRepeat) _axis = _axis == axis ? -1 : axis;
             }

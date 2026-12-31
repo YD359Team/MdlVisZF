@@ -1,0 +1,44 @@
+name: macOS preview
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS runner image
+        type: choice
+        options: [macos-15, macos-26]
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'tests/Checks/**'
+      - 'samples/ChunkStats/**'
+      - 'assets/**'
+      - 'Directory.Build.props'
+      - 'global.json'
+      - '.github/actions/archive-readers/**'
+      - '.github/workflows/mac-*.yml'
+      - 'tools/build-archives.py'
+      - 'tools/TexturePack/Archive.cs'
+  push:
+    branches: [main, 'DEV_*']
+    paths:
+      - 'src/MdlVisZF.Mac/**'
+      - 'src/SharedUI.props'
+      - 'assets/*.icns'
+      - 'Directory.Build.props'
+      - 'global.json'
+      - '.github/actions/archive-readers/**'
+      - '.github/workflows/mac-*.yml'
+      - 'tools/build-archives.py'
+permissions:
+  contents: read
+jobs:
+  mac:
+    # A release has its own tagged build. A later push must never cancel a preview.
+    if: >-
+      github.event_name != 'push' || github.ref != 'refs/heads/main' ||
+      !(startsWith(github.event.head_commit.message, 'Release MdlVisZF ') ||
+        startsWith(github.event.head_commit.message, 'Recover macOS '))
+    uses: ./.github/workflows/mac-build.yml
+    with:
+      commit: ${{ github.sha }}
+      runner: ${{ inputs.runner || 'macos-15' }}

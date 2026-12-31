@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 using ZeppelinForms;
 using ZeppelinForms.Linux;
 
-var platform = LinuxPlatform.Create();
+IPlatform platform = args.Contains("--headless") ? new ZeppelinForms.Headless.HeadlessPlatform() : LinuxPlatform.Create();
 var form = new InspectorForm(null);
 var app = new App(platform) { MainForm = form, StartupTheme = InspectorForm.EditorTheme };
 var demo = File.ReadAllBytes(args[0]);
@@ -12,6 +12,9 @@ form.Shown += async (_, _) =>
 {
     try
     {
+        WireView.CheckParticleRendering();
+        WireView.CheckScreenshots();
+        if (platform is ZeppelinForms.Headless.HeadlessPlatform) form.CheckParticleControls();
         await form.CheckReplacements(demo);
         Environment.Exit(0);
     }
@@ -28,6 +31,8 @@ namespace MdlVisZF.Desktop
 {
     internal sealed partial class InspectorForm
     {
+        internal void CheckParticleControls()=>_left.CheckParticleControls();
+
         internal async Task CheckReplacements(byte[] demo)
         {
             var watched = new List<(string Kind, WeakReference Reference)>();

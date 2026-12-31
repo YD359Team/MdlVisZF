@@ -55,7 +55,7 @@ jobs:
     uses: ./.github/workflows/mac-build.yml
     with:
       commit: ${{ needs.resolve.outputs.commit }}
-      runner: ${{ inputs.runner || 'macos-15' }}
+      runner: ${{ inputs.runner || 'macos-26' }}
 
   attach:
     needs: [resolve, build]

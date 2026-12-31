@@ -72,6 +72,30 @@ try {
         for (let i=0; i<index; i++) await page.keyboard.press("ArrowDown");
         await page.keyboard.press("Enter");
     }
+    async function capture(index,ext) {
+        await click(/^Model screenshot$/);
+        const [file]=await Promise.all([page.waitForEvent("download",{timeout:12000}),choose(index)]);
+        if (!file.suggestedFilename().endsWith("-view."+ext)) throw new Error("Unexpected screenshot filename");
+        const bytes=await readFile(await file.path());
+        if (ext==="webp" && bytes.toString("ascii",8,16)!=="WEBPVP8L") throw new Error("Expected lossless WebP");
+        return page.evaluate(async ({ext,base64})=>{
+            const image=await createImageBitmap(await (await fetch("data:image/"+ext+";base64,"+base64)).blob());
+            const {width,height}=image;
+            const ctx=new OffscreenCanvas(width,height).getContext("2d");
+            ctx.drawImage(image,0,0);
+            const data=ctx.getImageData(0,0,width,height).data;
+            let visible=0;
+            for(let i=3;i<data.length;i+=4) if(data[i]>0) visible++;
+            return {width,height,visible,corner:data[3]};
+        },{ext,base64:bytes.toString("base64")});
+    }
+    const cutout=await capture(0,"png");
+    const whole=await capture(-1,"webp");
+    if (cutout.corner || whole.corner || cutout.visible<500 || cutout.visible!==whole.visible ||
+        cutout.width*cutout.height>=whole.width*whole.height)
+        throw new Error("Screenshot bounds or transparency "+JSON.stringify({cutout,whole}));
+    console.log("Verified transparent PNG and WebP screenshots",cutout,whole);
+
     async function more(index) {
         await click(/^More ›$/);
         await choose(index);
@@ -263,6 +287,55 @@ try {
     if (!rigMdx.includes("SKIN") || !rigMdx.includes("Cube") || rigMdx.readUInt32LE(12)!==1100)
         throw new Error("Missing FBX rig in saved MDX");
     console.log("Verified rigged FBX import, export and SKIN");
+    // Reopen the two-bone cube with alternating rigid rows and deliberately low totals.
+    const lowWeights = Buffer.from(rigMdx);
+    const skinStart = lowWeights.indexOf("SKIN")+8;
+    const skinEnd = skinStart+lowWeights.readUInt32LE(skinStart-4);
+    for (let i=skinStart; i<skinEnd; i+=8) {
+        lowWeights[i] = ((i-skinStart)/8)%2;
+        lowWeights[i+4] = 60;
+    }
+    const [skinPicker] = await Promise.all([page.waitForEvent("filechooser",{timeout:15000}),click(/Open MDX/)]);
+    await Promise.all([oneMesh(),skinPicker.setFiles({name:"Weights.mdx",mimeType:"application/octet-stream",buffer:lowWeights})]);
+    await click(/^Vertices$/);
+    await click(/^Object$/);
+    await click(/^Normalize$/);
+    const normalized = await transform();
+    for (let i=skinStart; i<skinEnd; i+=8)
+        if (normalized[i]!==lowWeights[i] || normalized[i+4]!==255) throw new Error("Normalize changed a bone or missed a row");
+    await click(/^Weight Paint ›$/);
+    await choose(0);
+    await page.getByRole("button",{name:/^Stop painting$/}).waitFor({state:"attached",timeout:5000});
+    await page.mouse.move(230,185);
+    await page.keyboard.down("Shift");
+    await page.mouse.down();
+    await page.keyboard.up("Shift");
+    for (let row=0; row<10; row++) {
+        const x = row%2 ? 230 : 770;
+        await page.mouse.move(x,185+row*48);
+        await page.mouse.move(x,233+row*48);
+    }
+    await page.mouse.up();
+    await page.keyboard.press("Escape");
+    const smoothed = await transform();
+    let blendedRows = 0;
+    for (let i=skinStart; i<skinEnd; i+=8) {
+        if (smoothed[i+4]+smoothed[i+5]!==255) throw new Error("Invalid weight sum after smoothing");
+        if (smoothed[i+5]>0) blendedRows++;
+    }
+    if (!blendedRows) throw new Error("Shift-drag did not blend neighboring weights");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(normalized)) throw new Error("HD smoothing undo changed normalized skin");
+    await click(/^Undo$/);
+    // A reopened local MDX disables export as soon as its last edit is undone.
+    const cleanFile = () => page.getByRole("button",{name:/Export MDX copy/,disabled:true})
+        .waitFor({state:"attached",timeout:5000});
+    await cleanFile();
+    await click(/^Redo$/);
+    if (!(await transform()).equals(normalized)) throw new Error("Normalization redo changed the exported SKIN");
+    await click(/^Undo$/);
+    await cleanFile();
+    console.log("Verified HD normalization, Shift-drag smoothing, export, undo to clean and byte-exact redo");
     await Promise.all([oneMesh(), more(0)]);
     const [fbxFile]=await Promise.all([page.waitForEvent("download",{timeout:10000}),fbxMenu("export",0)]);
     const fbx=await readFile(await fbxFile.path());
@@ -430,10 +503,96 @@ try {
         if (n!==vertices || t!==triangles) throw new Error("Expected " + vertices + "/" + triangles +
             " but exported " + n + "/" + t);
     }
+    const edgeReady = disabled => page.getByRole("button",{name:/^Edge loop$/,disabled})
+        .waitFor({state:"attached",timeout:5000});
+    await page.mouse.click(cx,cy);
+    await click(/^Shrink selection$/);
+    await page.getByRole("button",{name:/^Cut seam$/,disabled:true}).waitFor({state:"attached",timeout:5000});
+    await page.mouse.click(cx,cy);
+    await click(/^Cut seam$/);
+    await checkMesh(26,12);
+    await click(/^Undo$/);
+    if (!(await transform()).equals(cube)) throw new Error("Seam changed the original cube after Undo");
+    // Pick a side near its midpoint, not a coincident corner or the interior diagonal.
+    await page.mouse.click(brushX,cy);
+    await edgeReady(false);
+    await click(/^Edge slide$/);
+    if (!(await transform("2","5","Escape")).equals(cube)) throw new Error("Cancelling slide changed the cube");
+    await page.mouse.click(brushX,cy);
+    const slid = await transform("g","g","2","5","Enter");
+    const cornerTable = slid.indexOf("VRTX")+8;
+    let slideCount = 0;
+    for (let i=0;i<24*3;i++) {
+        const offset = cornerTable+i*4;
+        const distance = Math.abs(slid.readFloatLE(offset)-cube.readFloatLE(offset));
+        if (distance!==0 && distance!==8) throw new Error("Slide did not follow the side of the quad");
+        if (distance) slideCount++;
+    }
+    if (slideCount!==2) throw new Error("Expected two moved edge endpoints, got "+slideCount);
+    await click(/^Undo$/);
+    if (!(await transform()).equals(cube)) throw new Error("Slide undo changed mesh data");
+    console.log("Verified edge slide shortcut, numeric percentage, cancel and undo");
+    await page.mouse.click(brushX,cy);
+    await edgeReady(false);
+    await page.keyboard.press("Shift+r");
+    await edgeReady(true);
+    await page.keyboard.press("Delete");
+    await checkMesh(24,10);
+    await click(/^Undo$/);
+    await page.mouse.click(brushX,cy);
+    await edgeReady(false);
+    await click(/^Edge loop$/);
+    await edgeReady(true);
+    await page.keyboard.press("Delete");
+    await checkMesh(24,10);
+    await click(/^Undo$/);
+    console.log("Verified edge loop, ring, shrink and seam undo");
     await page.mouse.click(cx,cy);
     await page.keyboard.press("Delete");
     await checkMesh(24,10);
     await click(/^Undo$/);
+    await click(/3 Face/);
+    await page.mouse.click(cx+52,cy+48);
+    await page.keyboard.press("]");
+    await page.keyboard.press("Delete");
+    await checkMesh(24,10);
+    await click(/^Undo$/);
+    console.log("Verified one-step face growth across the indexed diagonal");
+    await page.mouse.click(cx+52,cy+48);
+    await page.keyboard.press("l");
+    await page.keyboard.press("Delete");
+    await checkMesh(24,10);
+    await click(/^Undo$/);
+    await page.mouse.click(cx+52,cy+48);
+    await click(/^Split faces Y$/);
+    await checkMesh(26,12);
+    await click(/^Undo$/);
+    await page.mouse.click(cx+52,cy+48);
+    await page.keyboard.press("u");
+    await checkMesh(26,12);
+    await click(/^Undo$/);
+    await click(/^Done$/);
+    if (!(await transform()).equals(cube)) throw new Error("UV seam did not undo in one step");
+    console.log("Verified linked face selection, boundary split and planar UV projection");
+    await page.mouse.click(cx+52,cy+48);
+    await click(/^Select linked L$/);
+    await click(/^Selection mask$/);
+    await click(/^Weight Paint ›$/);
+    await choose(0);
+    await page.getByRole("button",{name:/^Stop painting$/}).waitFor({state:"attached",timeout:5000});
+    await page.mouse.move(brushX,cy-(rail.y-cy)*0.85);
+    await page.mouse.down();
+    await page.mouse.move(brushX,cy+(rail.y-cy)*0.85,{steps:5});
+    await page.mouse.up();
+    await page.keyboard.press("Escape");
+    const masked = await transform();
+    const maskStart = masked.indexOf("GNDX")+8;
+    const paintedRows = masked.subarray(maskStart,maskStart+24).filter(v=>v!==0);
+    if (paintedRows.length !== 2) throw new Error("Expected two selected corners, got "+paintedRows.length);
+    await click(/^Undo$/);
+    await click(/^Selection mask$/);
+    if (!(await transform()).equals(cube)) throw new Error("Weight paint mask history");
+    console.log("Verified X-ray weight brush constrained to the linked top face");
     await click(/3 Face/);
     await page.mouse.click(cx+52,cy+48);
     await page.keyboard.down("Shift");
@@ -482,6 +641,74 @@ try {
     await click(/^Undo$/);
     if (!(await transform()).equals(cube)) throw new Error("Mesh edits did not undo to original cube");
     await click(/^Object$/);
+    await click(/^UV$/);
+    await click(/^UV corners$/);
+    await click(/^UV stretch$/);
+    const uvDock = await page.getByRole("button",{name:/^Done$/}).boundingBox();
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const corner = await page.evaluate(async ({base64,dock})=>{
+        const bmp=await createImageBitmap(await (await fetch("data:image/png;base64,"+base64)).blob());
+        const ctx=new OffscreenCanvas(bmp.width,bmp.height).getContext("2d");
+        ctx.drawImage(bmp,0,0);
+        const data=ctx.getImageData(0,0,bmp.width,bmp.height).data;
+        let green=0, found;
+        for (let y=Math.ceil(dock.y+dock.height+16);y<bmp.height-20;y++) {
+            for (let x=Math.floor(dock.x);x<bmp.width;x++) {
+                const i=4*(y*bmp.width+x);
+                if (data[i]<60 && data[i+1]>130 && data[i+2]<155) green++;
+                if (!found && data[i]===90 && data[i+1]===220 && data[i+2]===246) found={x,y};
+            }
+        }
+        return {...found,green};
+    },{base64:(await page.screenshot()).toString("base64"),dock:uvDock});
+    if (!corner.x || corner.green<1000) throw new Error("Missing UV corner or stretch display "+JSON.stringify(corner));
+    await page.mouse.move(corner.x+2,corner.y+2);
+    await page.mouse.down();
+    await page.mouse.move(corner.x+14,corner.y+2,{steps:4});
+    await page.mouse.up();
+    const cornerEdit = await transform();
+    const uvOffset = cube.indexOf("UVBS")+8;
+    let changedRows = 0;
+    for (let i=0;i<24;i++) {
+        const pos=uvOffset+8*i;
+        if (cornerEdit.readFloatLE(pos)!==cube.readFloatLE(pos)) changedRows++;
+    }
+    if (changedRows!==1) throw new Error("UV drag crossed a seam or missed a corner: "+changedRows);
+    await click(/^Undo$/);
+    await click(/^UV stretch$/);
+    await click(/^UV corners$/);
+    await click(/^Object$/);
+    if (!(await transform()).equals(cube)) throw new Error("Corner undo changed source data");
+    console.log("Verified UV stretch overlay and isolated corner drag on stacked islands");
+    await click(/^UV layout$/);
+    await choose(0);
+    const atlas = await transform();
+    const tex0 = atlas.indexOf("UVBS")+8;
+    if (atlas.readFloatLE(tex0) < .009 || atlas.readFloatLE(tex0+8) > .34)
+        throw new Error("Cube islands were not packed");
+    await click(/^Undo$/);
+    await click(/^UV layout$/);
+    await choose(-1);
+    await page.getByRole("button",{name:/^• 3 Face$/}).waitFor({state:"attached",timeout:5000});
+    const overlapMove = await transform("g","x","1","Enter");
+    const startXYZ = overlapMove.indexOf("VRTX")+8;
+    for (let i=0; i<24; i++) {
+        const pos = startXYZ+12*i;
+        if (overlapMove.readFloatLE(pos) !== cube.readFloatLE(pos)+1)
+            throw new Error("Overlap inspection missed a stacked cube face");
+    }
+    await click(/^Undo$/);
+    console.log("Verified selection of overlapping UV faces on all six sides");
+    const layout = await page.getByRole("button",{name:/^UV layout$/}).boundingBox();
+    await page.mouse.click(layout.x + 30,layout.y + 120);
+    await page.getByRole("button",{name:/^• 3 Face$/}).waitFor({state:"attached",timeout:5000});
+    await page.keyboard.press("Delete");
+    await checkMesh(24,10);
+    await click(/^Undo$/);
+    await click(/^Done$/);
+    await click(/^Object$/);
+    if (!(await transform()).equals(cube)) throw new Error("Island selection changed source UVs");
+    console.log("Verified UV packing and island selection synchronized with the viewport");
     await click(/^Top ›$/);
     await click(/^Clips$/);
     console.log("Verified orthographic views, edge deletion, face picking, extrusion, duplication and merge");
@@ -788,6 +1015,29 @@ try {
     console.log("Verified keyboard transforms, axis constraints, Escape and undo");
     // Locate the blue Z shaft by its rendered pixels, independent of dock widths.
     await click(/^Object$/);
+    await click(/^Transform pivot$/);
+    await choose(2);
+    const atOrigin = await transform("s","x","2","Enter");
+    if (Math.abs(atOrigin.readFloatLE(pos)-2*baseline.readFloatLE(pos))>.0001)
+        throw new Error("Origin scale used selection center");
+    await click(/^Undo$/);
+    await click(/^Transform pivot$/);
+    await choose(-1);
+    const pinField = await page.getByRole("textbox",{name:/^Pivot X$/}).boundingBox({timeout:5000});
+    await page.mouse.click(pinField.x+12,pinField.y+pinField.height/2);
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("2");
+    await click(/^Pin pivot$/);
+    // The modal form closes before the owner is reactivated and the viewport regains focus.
+    await page.waitForFunction(()=>/Pivot · Pinned\s+2\s+0\s+0/.test(document.body.textContent),null,{timeout:5000});
+    const atPin = await transform("s","x","2","Enter");
+    if (Math.abs(atPin.readFloatLE(pos)-(2*baseline.readFloatLE(pos)-2))>.0001)
+        throw new Error("Pinned pivot lost model-space coordinates: "+JSON.stringify({x:atPin.readFloatLE(pos),start:baseline.readFloatLE(pos)}));
+    await click(/^Undo$/);
+    await click(/^Transform pivot$/);
+    await choose(0);
+    if (!(await transform()).equals(baseline)) throw new Error("Pivot changes polluted undo");
+    console.log("Verified model origin, custom pivot, scale and undo");
     await click(/^Move G$/);
     async function dragZ() {
         await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -842,11 +1092,28 @@ try {
         throw new Error("Missing local translation key at 40 ms");
     await click(/^Graph$/);
     await page.mouse.click(720,490);
-    await click(/^Apply key$/);
-    if ((await transform()).equals(keyed)) throw new Error("Graph did not insert a key");
+    await click(/^Apply keys$/);
+    const inserted = await transform();
+    if (inserted.readInt32LE(added+96)!==2) throw new Error("Graph did not insert a key");
+    await click(/^Graph$/);
+    await click(/^All keys$/);
+    // Grab the key at the same plot X. Both values should move by the same delta.
+    await page.mouse.move(720,490);
+    await page.mouse.down();
+    await page.mouse.move(720,540,{steps:4});
+    await page.mouse.up();
+    await click(/^Apply keys$/);
+    const offsetCurve = await transform();
+    const delta0 = offsetCurve.readFloatLE(added+112)-inserted.readFloatLE(added+112);
+    const delta1 = offsetCurve.readFloatLE(added+128)-inserted.readFloatLE(added+128);
+    if (delta0>=0 || Math.abs(delta0-delta1)>.00001 || offsetCurve.readInt32LE(added+96)!==2 ||
+        offsetCurve.readInt32LE(added+108)!==40 || offsetCurve.readInt32LE(added+124)!==inserted.readInt32LE(added+124))
+        throw new Error("Graph group drag changed the wrong keys or times");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(inserted)) throw new Error("Multi-key graph undo was not atomic");
     await click(/^Undo$/);
     if (!(await transform()).equals(keyed)) throw new Error("Graph undo failed");
-    console.log("Verified graph edit and undo");
+    console.log("Verified graph insertion, multi-key value drag and byte-exact undo");
     const poseRail = await page.getByRole("slider").first().boundingBox();
     const keyX = poseRail.x + 7 + (poseRail.width-14)*40/1600;
     const keyY = poseRail.y + poseRail.height + 11;
@@ -871,6 +1138,21 @@ try {
     if (spinKey.toString("ascii",added+92,added+96) !== "KGRT" ||
         Math.abs(spinKey.readFloatLE(added+120)-Math.SQRT1_2) > 0.0001)
         throw new Error("Auto Key rotation failed");
+    await click(/^Graph$/);
+    await click(/^Z$/);
+    await click(/^All keys$/);
+    const curveField = await page.getByRole("textbox",{name:/^Curve value$/}).boundingBox({timeout:5000});
+    await page.mouse.click(curveField.x+12,curveField.y+curveField.height/2);
+    await page.keyboard.type("30,0");
+    await click(/^Offset$/);
+    await click(/^Apply keys$/);
+    const turn = await transform();
+    if (Math.abs(turn.readFloatLE(added+120)-Math.sqrt(3)/2)>.0001 ||
+        Math.abs(turn.readFloatLE(added+124)-.5)>.0001 || turn.readInt32LE(added+108)!==spinKey.readInt32LE(added+108))
+        throw new Error("Graph numeric offset did not rotate from 90 to 120 degrees");
+    await click(/^Undo$/);
+    if (!(await transform()).equals(spinKey)) throw new Error("Rotation undo changed the original key");
+    console.log("Verified rotation graph, decimal comma offset and exact undo");
     await click(/^Undo$/);
     await click(/^Scale S$/);
     if (!(await transform("s","x","2","Escape")).equals(unkeyed)) throw new Error("Scale cancel failed");
@@ -995,6 +1277,32 @@ try {
     await click(/^Undo$/);
     if (!(await transform()).equals(particle)) throw new Error("Style undo failed");
     console.log("Verified particle lifetime preset and undo");
+    await click(/^Rest$/);
+    await click(/^Head ›$/);
+    await click(/^Tail ›$/);
+    await click(/^Stream ›$/);
+    await click(/^Apply FX$/);
+    const burstBase=await transform();
+    const fxFields=burstBase.indexOf("PRE2")+108;
+    if (burstBase.readUInt32LE(fxFields+44)!==2 || burstBase.readFloatLE(fxFields+48)<=0 ||
+        burstBase.readUInt32LE(fxFields+159)!==1) throw new Error("Missing tail or squirt fields");
+    await click(/^FX keys$/);
+    await click(/^\+40 ms$/);
+    await click(/^Set FX key$/);
+    const keyedBurst=await transform();
+    const rateKey=keyedBurst.indexOf("KP2E");
+    if (rateKey<0 || keyedBurst.length!==burstBase.length+24 || keyedBurst.readInt32LE(rateKey+4)!==1 ||
+        keyedBurst.readInt32LE(rateKey+8)!==0 || keyedBurst.readFloatLE(rateKey+20)!==20)
+        throw new Error("Missing burst key");
+    await click(/^Delete key$/);
+    if (!(await transform()).equals(burstBase)) throw new Error("Burst key deletion changed base fields");
+    await click(/^Base fields$/);
+    await click(/^Undo$/);
+    if (!(await transform()).equals(keyedBurst)) throw new Error("Burst key undo failed");
+    await click(/^Undo$/);
+    await click(/^Undo$/);
+    if (!(await transform()).equals(particle)) throw new Error("Burst mode undo failed");
+    console.log("Verified PRE2 tail, burst key authoring, deletion and undo");
     if (particle.indexOf("PRE2") < 0 || particle.readUInt32LE(particle.indexOf("PRE2")+4)!==271) throw new Error("Missing PRE2");
     await click(/^Undo$/);
     if (!(await transform()).equals(clipBase)) throw new Error("Particle undo failed");

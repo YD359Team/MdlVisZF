@@ -9,18 +9,19 @@ internal sealed partial class WireView
     private readonly Dictionary<long, int> _ribbonTimes = [];
     private readonly List<MdxMotion.Playback> _ribbonSamples = [];
 
-    private bool HasRibbons=>_position>0 && _solo<0 && _edits is { Ribbons.Count:>0 } &&
+    private bool HasRibbons=>_position>0 && _soloClock<0 && _edits is { Ribbons.Count:>0 } &&
         Motion!=null && (uint)_sequence<Motion.Clips.Count;
 
     // Sample backwards from the playhead rather than accumulating trail points
     // across frames. Seeking backwards produces the same geometry as playback.
-    private void PaintRibbons(Matrix4x4 rotation,float scale,float cx,float cy,Rectangle rect,int w,int h)
+    private void PaintRibbons(Matrix4x4 rotation,float scale,float cx,float cy,Rectangle rect,ModelTarget target)
     {
         if (!HasRibbons) return;
+        int w=target.Width,h=target.Height;
         var motion=Motion!;
         _ribbonTimes.Clear();
         int poseLimit=Math.Clamp(32768/Math.Max(1,motion.Nodes.Count),4,64);
-        int budget=2_000_000;
+        int budget=target.Capture?24_000_000:2_000_000;
         var lens=Lens;
         Vector3 Project(Vector3 p)
         {
@@ -31,20 +32,24 @@ internal sealed partial class WireView
         }
         foreach (var r in _edits!.Ribbons.Take(64))
         {
-            if (r.Rate<=0 || !(r.Alpha>0 && r.Alpha<=1) || !(r.Life>0) ||
-                r.Rows is <1 or >1024 || r.Columns is <1 or >1024 || (uint)r.Tile>=r.Rows*r.Columns ||
-                !float.IsFinite(r.Color.LengthSquared())) continue;
+            if (r.Rate<=0 || !(r.Life>0) || !float.IsFinite(r.Life) ||
+                r.Rows is <1 or >1024 || r.Columns is <1 or >1024) continue;
             float length=Math.Min(_position*.001f,r.Life);
             int steps=(int)Math.Clamp(Math.Ceiling((double)length*r.Rate),1,poseLimit-1);
-            var tint=new Vector4(Vector3.Clamp(r.Color,Vector3.Zero,Vector3.One),r.Alpha);
-            var texture=Mode==Shading.Textured ? _materials.GetValueOrDefault((uint)r.Material).Image : null;
-            float v=(float)(r.Tile/r.Columns)/r.Rows,vEnd=v+1f/r.Rows;
+            var texture=target.Textured ? _materials.GetValueOrDefault((uint)r.Material).Image : null;
             Vector3 top=default,bottom=default;
-            float u=0;
+            bool connected=false;
             for (int i=0;i<=steps;i++)
             {
                 float age=length*i/steps;
                 long time=Math.Max(0,_position-(long)Math.Round(age*1000));
+                var edge=motion.SampleRibbon(r,_sequence,time,_fxClock-_position+time);
+                if (!edge.Visible || !(edge.Alpha>0 && edge.Alpha<=1) || (uint)edge.Tile>=r.Rows*r.Columns ||
+                    !float.IsFinite(edge.Color.LengthSquared()) || !float.IsFinite(edge.Above+edge.Below))
+                {
+                    connected=false;
+                    continue;
+                }
                 if (!_ribbonTimes.TryGetValue(time,out int slot))
                 {
                     slot = _ribbonTimes.Count;
@@ -55,18 +60,23 @@ internal sealed partial class WireView
                 }
                 var frame = _ribbonSamples[slot].TryGetValue(r.Parent, out var matrix) ? matrix : Matrix4x4.Identity;
                 var drop=Vector3.UnitZ*(.5f*r.Gravity*age*age);
-                var a=Project(Vector3.Transform(r.Pivot+Vector3.UnitZ*r.Above,frame)-drop);
-                var b=Project(Vector3.Transform(r.Pivot-Vector3.UnitZ*r.Below,frame)-drop);
-                float next=(r.Tile%r.Columns+(float)i/steps)/r.Columns;
-                if (i>0)
+                var a=Project(Vector3.Transform(r.Pivot+Vector3.UnitY*edge.Above,frame)-drop);
+                var b=Project(Vector3.Transform(r.Pivot-Vector3.UnitY*edge.Below,frame)-drop);
+                if (connected)
                 {
+                    // Both ends of the segment must use the same atlas cell.
+                    var tint=new Vector4(Vector3.Clamp(edge.Color,Vector3.Zero,Vector3.One),edge.Alpha);
+                    float v=(float)(edge.Tile/r.Columns)/r.Rows,vEnd=v+1f/r.Rows;
+                    float u=(edge.Tile%r.Columns+length*(i-1)/steps/r.Life)/r.Columns;
+                    float next=(edge.Tile%r.Columns+age/r.Life)/r.Columns;
                     Raster(lens,top,bottom,b,new(u,v),new(u,vEnd),new(next,vEnd),
-                        texture,0,0,w,h,_rgba,_depth,ref budget,ribbon:tint);
+                        texture,0,0,w,h,target.Pixels,target.Depth,ref budget,ribbon:tint);
                     Raster(lens,top,b,a,new(u,v),new(next,vEnd),new(next,v),
-                        texture,0,0,w,h,_rgba,_depth,ref budget,ribbon:tint);
+                        texture,0,0,w,h,target.Pixels,target.Depth,ref budget,ribbon:tint);
+                    if (budget<0 && target.Capture) throw new InvalidOperationException("Trail overdraw limit reached. Zoom out and try again.");
                     if (budget<0) return;
                 }
-                top=a; bottom=b; u=next;
+                top=a; bottom=b; connected=true;
             }
         }
     }

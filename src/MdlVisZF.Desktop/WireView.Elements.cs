@@ -22,18 +22,60 @@ internal sealed partial class WireView
 
     internal void SelectMode(Element mode)
     {
+        EndRigTool();
         ClearElements();
         Mode3D = mode;
         Focus();
     }
 
-    internal void SelectEverything(Geoset mesh)
+    internal void SelectFaces(Geoset mesh, int[] faces, bool toggle = false)
     {
+        EndRigTool();
+        if (!VertexMode) SetVertexMode(true);
+        if (!toggle || Mode3D != Element.Face) SelectMode(Element.Face);
+        if (toggle && faces.All(Faces.Contains)) Faces.ExceptWith(faces);
+        else Faces.UnionWith(faces);
+        CollectVertices(mesh);
+        InvalidateVisual();
+    }
+
+    internal void SelectEdges(Geoset mesh, HashSet<MeshEdge> edges)
+    {
+        SelectMode(Element.Edge);
+        Edges.UnionWith(edges);
+        CollectVertices(mesh);
+    }
+
+    internal void StepSelection(Geoset mesh, bool grow)
+    {
+        EndRigTool();
+        switch (Mode3D)
+        {
+            case Element.Vertex:
+                var vertices = MeshSelection.StepVertices(mesh, Vertices, grow);
+                Vertices.Clear();
+                Vertices.UnionWith(vertices);
+                break;
+            case Element.Edge:
+                SelectEdges(mesh, MeshSelection.StepEdges(mesh, Edges, grow));
+                break;
+            case Element.Face:
+                SelectFaces(mesh, MeshSelection.StepFaces(mesh, Faces, grow).ToArray());
+                break;
+        }
+        InvalidateVisual();
+    }
+
+    internal void SelectEverything(Geoset mesh, bool linkedOnly = false)
+    {
+        var linked = linkedOnly ? MeshIslands.LinkedVertices(mesh, Vertices).ToHashSet() : null;
         var t = mesh.Indices.Span;
-        if (Mode3D == Element.Vertex) Vertices.UnionWith(Enumerable.Range(0,mesh.Positions.Length));
+        if (Mode3D == Element.Vertex) Vertices.UnionWith(linked ?? Enumerable.Range(0,mesh.Positions.Length));
         else
         {
             for (int i = 0; i < t.Length; i += 3)
+            {
+                if (linked != null && !linked.Contains(t[i])) continue;
                 if (Mode3D == Element.Face) Faces.Add(i/3);
                 else
                 {
@@ -41,6 +83,7 @@ internal sealed partial class WireView
                     Edges.Add(new(t[i+1],t[i+2]));
                     Edges.Add(new(t[i+2],t[i]));
                 }
+            }
             CollectVertices(mesh);
         }
     }
@@ -125,10 +168,27 @@ internal sealed partial class WireView
         CollectVertices(mesh);
     }
 
+    internal static void DrawEdges(Graphics g, ReadOnlySpan<Point> points, HashSet<MeshEdge> edges, float width)
+    {
+        if (edges.Count == 0) return;
+        Span<Point> lines = stackalloc Point[256];
+        int i = 0;
+        var color = new Color(255,185,65);
+        foreach (var edge in edges)
+        {
+            lines[i++] = points[edge.A];
+            lines[i++] = points[edge.B];
+            if (i != lines.Length) continue;
+            g.DrawLines(lines, color, width);
+            i = 0;
+        }
+        if (i > 0) g.DrawLines(lines[..i], color, width);
+    }
+
     private void DrawElements(Graphics g, Point[] screen)
     {
         var selected = new Color(255,185,65);
-        foreach (var edge in Edges) g.DrawLine(screen[edge.A],screen[edge.B],selected,3);
+        DrawEdges(g, screen, Edges, 3);
         Span<Point> tri = stackalloc Point[3];
         foreach (int f in Faces)
         {

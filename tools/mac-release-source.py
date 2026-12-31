@@ -37,16 +37,25 @@ def api(resource):
         ["gh", "api", "repos/" + os.environ["GITHUB_REPOSITORY"] + "/" + resource]))
 
 
+def eligible_preview(run, source):
+    # Never promote a PR merge ref or a ZIP from an unrelated workflow.
+    if (run["head_sha"] != source or run["conclusion"] != "success"
+            or (run.get("head_repository") or {}).get("full_name") != os.environ["GITHUB_REPOSITORY"]):
+        return False
+    if run.get("path") == ".github/workflows/mac-preview.yml":
+        return run["event"] in ("push", "workflow_dispatch")
+    return run.get("path") == ".github/workflows/ci.yml" and run["event"] == "push"
+
+
 def find_run(commit):
     for source in candidates(commit):
-        runs = api("actions/workflows/ci.yml/runs?event=push&status=success&head_sha=" + source)
+        runs = api("actions/runs?status=success&per_page=100&head_sha=" + source)
         for run in runs["workflow_runs"]:
-            if (run["head_sha"] != source or run["event"] != "push" or run["conclusion"] != "success"
-                    or run["head_repository"]["full_name"] != os.environ["GITHUB_REPOSITORY"]):
+            if not eligible_preview(run, source):
                 continue
             artifacts = api(f"actions/runs/{run['id']}/artifacts")["artifacts"]
             if any(a["name"] == "MdlVisZF-mac-universal" and not a["expired"] for a in artifacts):
-                print(f"Reusable macOS archive from {source}, CI run {run['id']}")
+                print(f"Reusable macOS archive from {source}, run {run['id']}")
                 return run["id"]
     return ""
 

@@ -1,4 +1,4 @@
-# Desktop C# plugins · 0.2.1
+# Desktop C# plugins · 0.3.0
 
 Build the [sample](../samples/ChunkStats/MeshTools.cs) with `dotnet build samples/ChunkStats -c Release`.
 In the desktop editor choose **More → Load plugin DLL…** and select

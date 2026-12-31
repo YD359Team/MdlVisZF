@@ -11,27 +11,44 @@ The demo opens a synthetic crystal model.
 Click a crystal to inspect its material, try **Next LOD**, or choose **Open MDX** for a local file.
 **More → Reload demo** brings back the example. Browser files stay local and the browser host does not load DLLs.
 
-### What’s new in 0.2.1
+### What’s new in 0.3.0
 
-ZeppelinForms 0.22.2 supplies indexed wireframes in both the viewport and
-UV editor. Texture painting and undo share a display bitmap with the UV
-panel. The browser handles interrupted strokes and button combinations.
-Playback reuses bone matrices, including in ribbon effects and split-view animation previews.
-See [build and rendering checks](docs/platforms.md).
+Grow or shrink a selection with **]** or **[**. Use **Shift+L** for an edge loop
+and **Shift+R** for a ring. Press **G** twice to slide an edge path.
+**Y** cuts a seam in Edge mode or splits a patch
+in Face mode. [UV layout](#assign-materials-and-edit-uvs) can find overlapping
+or collapsed faces before painting. In Weight Paint, **Shift+drag** smooths
+HD weights. In **Pose → Graph**, Shift+click to select multiple keys and
+drag them vertically. **Offset** adds a value and **Set value** replaces it.
+Rotate uses local XYZ degrees, with quaternion interpolation during playback.
+Use intermediate keys less than 180° apart for a full turn. Edits across X, Y
+and Z stay in the preview until **Apply keys**, with one undo for the entire edit.
 
-## [Download 0.2.1](https://github.com/YD359Team/MdlVisZF/releases/tag/v0.2.1)
+**Transform pivot** next to Position controls rotation and scale. Use the
+selection center, mesh center or model origin. Pin a vertex or edge center,
+then select the moving part to rotate around the hinge. **Set coordinates…**
+accepts a point in model units.
 
-For development snapshots see [desktop CI](https://github.com/YD359Team/MdlVisZF/actions/workflows/ci.yml) or [Browser preview](https://github.com/YD359Team/MdlVisZF/actions/workflows/browser.yml).
+Use the **camera** in either viewport or the desktop asset preview to save
+a [transparent PNG or lossless WebP](#model-screenshots).
+
+In [Effects](#effects-and-paint), add a particle tail or trigger a burst at the
+moment a weapon connects. **FX keys** puts the selected channel above the
+timeline. Weapon trails also follow animated width, opacity, color and atlas tiles.
+
+## [Download 0.3.0](https://github.com/YD359Team/MdlVisZF/releases/tag/v0.3.0)
+
+For development snapshots see [Windows and Linux CI](https://github.com/YD359Team/MdlVisZF/actions/workflows/ci.yml), [macOS preview](https://github.com/YD359Team/MdlVisZF/actions/workflows/mac-preview.yml) or [Browser preview](https://github.com/YD359Team/MdlVisZF/actions/workflows/browser.yml).
 Each build includes GeometryDemo.mdx. See [Build and run](docs/platforms.md) for dependencies and limitations.
 
 | Host | Launch |
 | --- | --- |
 | Windows x64 | Extract the ZIP and start MdlVisZF.Desktop.exe |
 | Linux x64 | Extract the tar.gz and run `./MdlVisZF.Linux` |
-| macOS 15+ (Intel and Apple Silicon, experimental) | Unpack the ZIP and open MdlVisZF.app |
+| macOS 15+ (Intel and Apple Silicon, experimental) | Unpack the separately published universal ZIP and open MdlVisZF.app |
 | Browser (WebAssembly) | Serve the extracted files over HTTP and open index.html |
 
-See [0.2.1 changes](docs/releases/0.2.1.md) and [Loop Cut, Graph and animated materials](docs/interaction.md#loop-cut-graph-and-animated-materials).
+See [0.3.0 changes](docs/releases/0.3.0.md) and the [interaction guide](docs/interaction.md).
 
 ## Start a model
 
@@ -258,6 +275,33 @@ selected vertices always follow the direct transform.
 Shift-click toggles. A box selects through the mesh using edge midpoints or
 triangle centers. Transform tools operate on the selected vertex records.
 
+- **Grow selection** (` ] `) and **Shrink selection** (` [ `) move one step per press.
+  Ctrl + Numpad +/− also works. Vertices share an edge, edges meet at a vertex,
+  and faces share a consistently wound edge. Open space outside a border does
+  not count as a neighbor.
+- **Edge loop** (Shift+L) follows the boundary or crosses regular four-quad vertices.
+  **Edge ring** (Shift+R) walks across opposite sides. Select one edge first.
+  MDX only stores triangles. The editor infers a quad when two triangles
+  agree on a clear longest side and form a convex, gently folded pair.
+  Ambiguous paths stop. Inspect the orange selection before editing.
+- **Edge slide** (**G** twice in edge mode) moves one edge or a continuous
+  path along neighboring sides of inferred quads. Move the pointer horizontally
+  or type a percentage such as 25. Negative values choose the other side when
+  available. At a border, slide inward with a positive value. Stay below 100%
+  to preserve the faces. Enter or left click confirms and Esc cancels.
+  UVs, weights and normals stay attached to their original vertex records.
+  Check the preview at seams since coincident unselected rows stay in place.
+- **Cut seam** (**Y** in edge mode) separates a path by copying shared vertex
+  records, retaining all original coordinates, weights and UV channels.
+  Select a diagonal on a plane or a closed loop on a shell. Both sides stay
+  selected. Choose Face mode and **L** to work on one disconnected patch.
+  Undo rejoins the seam in one step.
+- **Select linked** or **L** expands the current selection in vertex, edge or face mode.
+  It follows shared MDX vertex indices. A coincident corner can seed several parts in
+  vertex mode. Pick a triangle in face mode to stay on one side of a seam.
+- **Split faces** or **Y** separates selected triangles from the rest of the geoset.
+  Only shared rows are duplicated. The faces stay selected, so press **G** to move
+  the patch. Positions, existing UVs and weights are unchanged until you edit them.
 - **Shift+D** duplicates vertices or selected faces in place. Press **G** to move the copy.
 - **F** builds one triangle from three distinct corners in vertex mode.
 - **M** merges selected rows at their bounding center. The lowest index supplies
@@ -317,8 +361,23 @@ Select a mesh and use **Weight Paint** in Properties to choose a bone.
 the scene depth buffer in Solid or Textured mode. SKIN meshes also offer
 **Soft** falloff based on the closest approach of the brush during a stroke.
 Wheel changes radius. Mint marks pending changes, blue to orange shows
-existing influence. Release to commit one stroke or press Esc to cancel.
+existing influence. In component mode, enable **Selection mask** beside **X-ray**
+to paint only the selected vertex records. This also protects coincident corners on
+other UV islands. With the mask on, an empty selection disables painting.
+Returning to object mode turns the mask off. Release to commit one stroke or press Esc to cancel.
 Object mode assigns 100%. Choose a percentage in Vertices for blending.
+
+For HD meshes, hold **Shift** when starting a stroke or toggle **Smooth**
+for several strokes. The amber ring means smoothing is active. The chosen bone
+controls the color display. Smoothing blends all influences using each vertex
+and its direct neighbors from the start of the stroke. It respects visibility,
+falloff and the selection mask. Neighbors outside the mask can contribute
+without being edited. Separate indices on opposite sides of a seam stay separate.
+
+**Normalize** fixes weight totals on the selected vertices or the whole mesh
+in Object mode. Both tools keep up to four influences per vertex with a total
+of 255. Bind any unweighted vertices and fix missing bones first. One undo
+restores the original weights for the entire operation.
 
 In **Vertices**, select points, choose a percentage and use **Bind vertices**
 to pick the target bone. Classic supports 100% and a 50/50 split with one
@@ -435,12 +494,49 @@ are preserved without recomputation. Use **More → Model diagnostics** for samp
 This can cause culling or animation mismatches in game. The exported bytes are
 reparsed before writing. Only synthetic files have been tested.
 
+### Model screenshots
+
+Choose the camera icon in **3D View** or **Preview**. Pick **PNG** or
+**WebP** and one of two frames.
+
+- **Trimmed** removes transparent margins, leaving up to two pixels around the model.
+- **Full view** keeps the viewport aspect and framing for comparison or compositing.
+
+The image uses the current pose, visible meshes, LOD, camera, team color and
+visible particle and ribbon effects. Guides, selection, floor shadow and UI stay
+out of the file. Solid mode keeps solid shading. Wire mode captures textured
+surfaces. Use **Fit view** first if part of the model is outside the frame.
+
+The software renderer caps the longer edge at 2,048 pixels and uses four samples
+per pixel up to 1,048,576 output pixels. The browser downloads the image locally.
+Desktop asks for a new file. Saving a screenshot leaves the document and undo
+history untouched.
+
 ### Effects and paint
 
 Use **More → Add particle emitter** to attach sparks to the selected bone.
 Select an existing PRE2 under **Effects** to edit base parameters. **Play FX**
 isolates the base emitter. Play a clip to see textured PRE2 particles and animated
 parameters. Creation needs a texture slot and an empty or absent BPOS table.
+
+To time a flash to a hit, choose **Both** for a sprite with a tail and switch
+**Stream** to **Burst**. Set **Tail (s)** and a whole **Burst count**, then
+choose **Apply FX**. Select the attack clip, open **FX keys** and choose
+**Burst count**. Scrub or type a clip-relative time in milliseconds and click
+**Go**. Enter a count and use **Set FX key**. Step between purple markers
+with **‹** and **›**. **Delete key** removes the key under the playhead.
+**Base fields** returns to the static settings.
+
+The same panel edits visibility (0–1), speed, variation, latitude, gravity,
+length and width. A new visibility or burst channel uses steps. Other new
+channels use linear interpolation. Existing local step and linear channels
+keep their interpolation. Global and spline channels are preview-only.
+Unrecognized or ambiguous channel data disables key editing.
+
+In a clip, a burst uses the parameters at its rate key. Without a rate track,
+the preview fires once at clip start. With a rate track, a clip without rate
+keys stays quiet. Preview resets at clip boundaries and limits live particles to
+256 per emitter and 2,048 per view. The MDX retains the authored counts.
 
 Choose **Style…** for birth, middle and end colors, alpha (0–255) and size.
 Middle time is a fraction of lifetime. Try **Embers**, **Frost** or **Smoke**, then adjust
@@ -454,7 +550,9 @@ lifetime, gravity, emission rate and atlas grid or tile. **Apply ribbon** commit
 Creation requires a material and no populated BPOS table. Play or scrub a clip with motion
 across the ribbon width. A stationary pivot or movement parallel to the width can produce no visible area.
 The editor approximates trails from parent transforms and the diffuse map in the software renderer.
-It preserves emitter-local tracks without evaluating them. Sampling is bounded and resets at clip start.
+Animated visibility, upper and lower height, opacity, color and texture slot
+are sampled along the trail. The inspector changes the base values. Emitter
+node transforms are preserved without playback. Sampling is bounded and resets at clip start.
 Verify timing, orientation, color and blend behavior in game.
 
 Open **UV → Paint** on a textured mesh for a dedicated painting window.
@@ -481,8 +579,46 @@ Undo restores the old binding and removes the added records. An unsupported shad
 material starts a fresh draft and leaves the original intact. Move up brings a layer toward the top, Move down toward the base.
 
 Open **UV** to see UV0 over the preview image or grid. In object mode, drag
-to move the whole layout. In vertex mode, select points in the 3D view first.
-Orange points mark the affected UVs. Right-click during a drag to cancel.
+to move the whole layout. In component mode, drag to move the selected rows.
+Click a UV triangle to select its connected island in both views. Click again to cycle
+overlapping islands, or Shift-click to toggle an island. Orange marks the selection.
+An island consists of triangles linked by shared vertex records, even if they
+touch at just one row. Matching coordinates alone do not link separate records.
+
+**UV corners** switches from island selection to individual UV0 records.
+Click again to cycle through stacked corners. Shift-click toggles a corner.
+Drag a selected corner to move the group. To move a corner shared by two
+faces independently, cut a seam first.
+
+**UV stretch** compares maximum and minimum texel density within each
+triangle. Green means a ratio below 1.25, amber below 2 and red 2 or above.
+The overlay accounts for texture width and height when loaded and assumes
+a square texture otherwise. A mirrored island can still be green. Use
+**Select collapsed faces** for zero-area UVs. Shading updates on release.
+
+Use **UV layout** next to **Paint** for these operations.
+
+- **Select overlapping faces** finds triangles that share positive area on UV0
+  within the geoset, including intentionally stacked or mirrored parts.
+  Touching edges and corners are allowed. **Select collapsed faces** finds
+  triangles with zero UV area. Both commands keep the current selection on
+  a clean result. The overlap check stops after eight million candidate pairs
+  and reports an incomplete inspection without applying partial results.
+- **Planar unwrap** (**U** in face mode) projects a patch along its average
+  normal, separating its boundary in the same undo step. Folded selections can
+  be rejected. Use a smaller patch or box projection instead.
+- **Box unwrap** projects by the dominant signed axis of each face and splits
+  rows where directions change. It works on selected faces or an entire object.
+- **Pack islands** in object mode moves existing islands into the unit tile with
+  1% spacing. It uses bounding rectangles and one common scale. It leaves
+  loose vertices unchanged and does not resolve overlaps within an island.
+
+Unwrap fits the selected islands to the tile. Other faces retain their UVs and
+can overlap the new patch. Pack the whole mesh afterward if needed. These tools
+require UV0. They do not repaint textures or regenerate tangents. Use Undo
+to check the original appearance.
+
+Right-click during a drag to cancel.
 **Flip U**, **Flip V**, **90°**, **½** and **2×** operate around the center of
 the unit tile. Values outside 0–1 are allowed. **Done** returns to Properties.
 Each operation is one undo step. **Export MDX copy** saves assignments and UVs.
@@ -535,8 +671,8 @@ Only synthetic files have been tested so far.
 
 The inspector checks the MDLX signature, chunk boundaries and a single four-byte VERS.
 It accepts unknown version numbers and repeated opaque chunks. A successful scan says
-nothing about the validity of geometry, animation or materials. MDL text import,
-material creation and animation editing are pending.
+nothing about the validity of geometry, animation or materials. MDL text import
+and material creation are pending.
 
 ## Checks
 
@@ -545,6 +681,14 @@ dotnet run --project tests/Checks -c Release
 ```
 
 The checks use synthetic containers. Game files and the Delphi sources are excluded.
+To check particle controls, rendered atlas pixels, depth, reverse scrubbing and
+scene replacement without a display server, run these commands from the repository root.
+
+```sh
+dotnet build samples/ChunkStats -c Release
+dotnet run --project tests/Checks -c Release -- samples/ChunkStats/bin/Release/net10.0/ChunkStats.dll GeometryDemo.mdx
+dotnet run --project tests/SceneChecks -c Release -- GeometryDemo.mdx --headless
+```
 
 [Interaction design](docs/interaction.md) · [Design notes and roadmap](docs/roadmap.md) · [MIT](LICENSE)
 

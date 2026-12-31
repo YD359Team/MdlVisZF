@@ -102,8 +102,16 @@ internal sealed partial class WireView
         finally { _sync = false; BindSheet(); }
     }
 
+    internal void MarkEffectKeys(int[] times)=>_timeline.EffectKeys=times;
+
     private sealed class Timeline : TrackBar
     {
+        internal int[] EffectKeys
+        {
+            get;
+            set { field = value; InvalidateVisual(); }
+        } = [];
+
         internal int[] Keys
         {
             get;
@@ -138,6 +146,14 @@ internal sealed partial class WireView
                 if (x - last < 2) continue;
                 g.DrawLine(new Point(x, y + 10), new Point(x, y + 15), new Color(239, 185, 97), 2);
                 last = x;
+            }
+            last=-3;
+            foreach (int key in EffectKeys)
+            {
+                float x=7+width*(key/Maximum);
+                if (x-last<3) continue;
+                g.DrawLine(new Point(x,y-7),new Point(x,y-2),new Color(208,149,255),3);
+                last=x;
             }
             float head = 7 + width * (Value / Maximum);
             g.DrawLine(new Point(head, y + 6), new Point(head, LocalBounds.Height), FillColor, 2);

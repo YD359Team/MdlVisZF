@@ -5,7 +5,42 @@ using System.Text;
 namespace MdlVisZF.Core;
 
 public sealed record RibbonSource(string Name,int Id,int Parent,Vector3 Pivot,float Above,float Below,
-    float Alpha,Vector3 Color,float Life,int Tile,int Rate,int Rows,int Columns,int Material,float Gravity,bool Animated);
+    float Alpha,Vector3 Color,float Life,int Tile,int Rate,int Rows,int Columns,int Material,float Gravity,bool Animated)
+{
+    internal EffectTracks Tracks { get; init; } = EffectTracks.Empty;
+    public int ChannelCount=>Tracks.Items.Length;
+}
+
+public readonly record struct RibbonFrame(float Above,float Below,float Alpha,Vector3 Color,int Tile,bool Visible);
+
+public sealed partial class MdxMotion
+{
+    public RibbonFrame SampleRibbon(RibbonSource source,int clipIndex,long milliseconds,long? globalTime=null)
+    {
+        var frame=new RibbonFrame(source.Above,source.Below,source.Alpha,source.Color,source.Tile,true);
+        if ((uint)clipIndex>=Clips.Count || milliseconds<0) return frame;
+        var clip=Clips[clipIndex];
+        long local=LocalTime(clip,milliseconds,milliseconds>clip.End-clip.Start);
+        foreach (var track in source.Tracks.Items)
+        {
+            long time=track.Global>=0 ? globalTime ?? milliseconds : local;
+            float Scalar(float fallback)=>track.Sample(clip,time,_durations,new(fallback,0,0,0)).X;
+            switch (track.Tag)
+            {
+                case "KRVS": frame=frame with { Visible=Scalar(1)>0 }; break;
+                case "KRHA": frame=frame with { Above=Scalar(source.Above) }; break;
+                case "KRHB": frame=frame with { Below=Scalar(source.Below) }; break;
+                case "KRAL": frame=frame with { Alpha=Math.Clamp(Scalar(source.Alpha),0,1) }; break;
+                case "KRCO":
+                    var rgb=track.Sample(clip,time,_durations,new(source.Color,0));
+                    frame=frame with { Color=Vector3.Clamp(new(rgb.X,rgb.Y,rgb.Z),Vector3.Zero,Vector3.One) };
+                    break;
+                case "KRTX": frame=frame with { Tile=(int)Scalar(source.Tile) }; break;
+            }
+        }
+        return frame;
+    }
+}
 
 public sealed partial class ModelDocument
 {
@@ -34,7 +69,7 @@ public sealed partial class ModelDocument
                 stream.Position=chunk.DataOffset;
                 for (int i=0;i<chunk.Size/12;i++) pivots.Add(Vector());
             }
-            int ordinal=0;
+            int ordinal=0,budget=EffectTracks.KeyLimit;
             foreach (var chunk in _index.Chunks.Where(c=>c.Tag=="RIBB"))
             {
                 stream.Position=chunk.DataOffset;
@@ -53,7 +88,8 @@ public sealed partial class ModelDocument
                     var value=new RibbonSource(name,id,parent,id<pivots.Count ? pivots[id] : default,
                         reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle(),Vector(),reader.ReadSingle(),
                         reader.ReadInt32(),reader.ReadInt32(),reader.ReadInt32(),reader.ReadInt32(),reader.ReadInt32(),
-                        reader.ReadSingle(),node+96!=data || data+52!=limit);
+                        reader.ReadSingle(),node+96!=data || data+52!=limit)
+                    { Tracks=EffectTracks.Read(reader,limit,ref budget,ribbon:true) };
                     _initialRibbons.Add((ordinal,(int)(data-chunk.DataOffset),value));
                     _ribbons.Add(value);
                     stream.Position=limit;
@@ -110,7 +146,7 @@ public sealed partial class ModelDocument
     {
         var old=_ribbons[index];
         if (value.Name!=old.Name || value.Id!=old.Id || value.Parent!=old.Parent ||
-            value.Pivot!=old.Pivot || value.Animated!=old.Animated)
+            value.Pivot!=old.Pivot || value.Animated!=old.Animated || value.Tracks!=old.Tracks)
             throw new InvalidOperationException("Ribbon node identity is read-only.");
         ChangeRibbon(index,old,value);
     }

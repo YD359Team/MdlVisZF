@@ -4,6 +4,17 @@ Each stage should leave a usable workflow and an exported file that can be
 opened again. Keep the desktop game library optional. Shared document tools
 must also work in the browser.
 
+## 0.3.0 and next steps
+
+| Area | Available in 0.3.0 | Next milestone |
+| --- | --- | --- |
+| Mesh editing | Linked selection, face splits, edge loops and rings, grow and shrink, transform pivots and edge slide | Optional UV correction during slides |
+| UV editing | Island selection, seam paths, projection, packing, overlap and collapse checks, stretch overlay and UV corner picking | Box selection and UV alignment |
+| Weight painting | Selection mask, X-ray, visible-only, soft strokes, HD smoothing and normalization | Find unweighted vertices and inspect missing bone references |
+| Animation | Timeline, key sheet and multi-key Move, Rotate and Scale curves with numeric offsets | Tangent editing for spline channels |
+| Effects | Textured particle heads and tails, timed bursts, eight PRE2 key channels and animated ribbon playback | Emitter node transforms, ribbon key editing and event markers |
+| MDL | Binary MDX remains the editable source | Text parser and diagnostics, then loss-aware export and round trips |
+
 ## Priorities from modelling practice
 
 Use the [workflow scenarios and acceptance tests](modelling-workflows.md)
@@ -38,16 +49,16 @@ New model starts empty. Add inserts a cube, sphere, plane or cylinder. More incl
 Geosets and vertices support interactive translation, rotation and scaling,
 axis constraints, numeric entry, undo, redo and copy export. Edge and face
 selection, triangle creation, merge, duplicate and face extrusion are available.
-Next add more primitives and configurable pivots. Update extents, normals and skin bindings when
+Transform pivots can be pinned per view. Next add more primitives. Update extents, normals and skin bindings when
 geometry changes. The UV dock edits the first channel and Properties assigns existing materials.
-Next add seam-aware point picking, UV island selection, splitting, and creation
-of texture references and material layers. Validate exports in an independent
+The UV editor can pick indexed islands and isolate faces on projection.
+UV corners and stretch shading help inspect stacked or distorted faces. Validate exports in an independent
 reader and in game. Preserve unknown chunks and warn before lossy changes.
 
 ## 4. Author rigs and animation
 
 The editor supports bone creation, pivot edits, safe reparenting and normalized
-weights on selected vertices. Local step and linear keys support insertion, replacement, deletion and retiming. Pose gizmos and a single-bone dope sheet support direct edits. Clip management, multi-key edits and named transfer of poses and local bone clips are available. Weight painting, explicit retarget links and indexed bind matrix overrides are available. Next add multibone selection, curves and bind pose evaluation. Provide a Warcraft-specific export
+weights on selected vertices. Local step and linear keys support insertion, replacement, deletion and retiming. Pose gizmos and a single-bone dope sheet support direct edits. Clip management, multi-key edits and named transfer of poses and local bone clips are available. Weight painting, explicit retarget links and indexed bind matrix overrides are available. Next add multibone selection, tangent editing and bind pose evaluation. Provide a Warcraft-specific export
 report for missing textures, unsupported tracks, invalid weights and bounds.
 
 ## Initial review of rel1.40
@@ -66,7 +77,7 @@ Follow the [interaction design guide](interaction.md) when evaluating editor wor
 1. **Formats**. Add MDL parsing and version-specific readers for skin weights, tangents, materials and bind poses. Track import, display, editing and export separately per version. Check repeated TEXS chunks and duplicate names.
 2. **Animation and UVs**. Compare workflows with objedut.pas, unTex.pas and mdlDraw.pas. Use Blender as a reference for selection and transforms. Evaluate shortcuts against animation and UV editing tasks.
 3. **C# extensions**. The [0.2.0 API](plugins.md) covers startup, toolbar buttons, dropdown menus, forms, mesh and UV updates, and exporters. Next add per-plugin management and typed rig and effect commands.
-4. **Topology and curves**. Extend planar cuts to curved strips with interpolated attributes. Add multi-key value drags and quaternion-aware rotation editing to Graph.
+4. **Topology and curves**. Extend planar cuts to curved strips with interpolated attributes. Add spline tangents and key alignment to Graph.
 5. **Animated layers**. Follow TXAN and opacity preview with keyed bitmap swaps, per-layer compositing and authoring of material tracks.
 
 Format references for future verification include [war3-model](https://classic.yarnpkg.com/en/package/war3-model) and the [MDX layout notes](https://github.com/Lyraedan/openwarcraft3/blob/main/games/warcraft-3/docs/file-formats/mdx.md).
@@ -79,6 +90,6 @@ and validation on rigs with helper chains and Reforged bind poses.
 
 ## Unit effects and texture authoring
 
-- Extend PRE2 head sprites with tails, local node transforms and bursts. Add RIBB trails, then legacy PREM and Reforged CORN diagnostics.
+- Evaluate emitter node transforms and sample parent poses at birth. Add RIBB key editing, EVTS markers and legacy PREM and Reforged CORN diagnostics.
 - Transfer an effect between scenes with explicit parent bone, texture remapping, clip matching, conflict preview and a single undo step. Keep missing dependencies visible.
 - Pair UV paint with a surface brush using the frontmost triangle and perspective-correct UVs. Preview mirrored UV overlap, bridge seams and keep colour and mask layers separate. Support full-resolution sources before production texture export.

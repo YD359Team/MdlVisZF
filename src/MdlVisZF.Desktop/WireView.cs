@@ -105,6 +105,24 @@ internal sealed partial class WireView : InteractiveControl
 
     protected override Size MeasureOverride(Size availableSize) => ResolveSize(new Size(560, 400), availableSize);
 
+    private static void ProjectVertices(Vector3[] points, Point[] screen, Matrix4x4 rotation,
+        ViewProjection lens, float scale, float cx, float cy)
+    {
+        for (int i = 0; i < points.Length; i++)
+        {
+            var v = lens.Project(Vector3.Transform(points[i], rotation));
+            screen[i] = new(cx + v.X * scale, cy - v.Z * scale);
+        }
+    }
+
+    private (Matrix4x4 Rotation,float Scale,float X,float Y) CameraFrame(Rectangle rect)
+    {
+        float halfWidth=rect.Width/2,halfHeight=rect.Height/2;
+        var rotation=Matrix4x4.CreateRotationZ(_camera.Yaw)*Matrix4x4.CreateRotationX(-_camera.Pitch);
+        return (rotation,Math.Min(halfWidth,halfHeight)*.93f*_camera.Zoom,
+            halfWidth+_camera.Offset.X,halfHeight+_camera.Offset.Y);
+    }
+
     protected override void DrawContent(Graphics g)
     {
         var rect = LocalBounds;
@@ -113,11 +131,7 @@ internal sealed partial class WireView : InteractiveControl
         g.ClipRect(rect);
         g.FillRadialGradient(rect, default, Studio,
             new Point(rect.Width*.48f, rect.Height*.38f), Math.Max(rect.Width,rect.Height)*.72f);
-        float cx = rect.Width / 2f, cy = rect.Height / 2f;
-        float scale = Math.Min(cx, cy) * 0.93f * _camera.Zoom;
-        cx += _camera.Offset.X;
-        cy += _camera.Offset.Y;
-        var rotation = Matrix4x4.CreateRotationZ(_camera.Yaw) * Matrix4x4.CreateRotationX(-_camera.Pitch);
+        var (rotation,scale,cx,cy)=CameraFrame(rect);
         var lens = Lens;
         Point Project(Vector3 p)
         {
@@ -135,7 +149,7 @@ internal sealed partial class WireView : InteractiveControl
             if (Mode != Shading.Wire && !(selected && (VertexMode || _paint != null)) && _drawn.Contains(mesh)) continue;
             if (selected && (VertexMode || _paint != null)) color = new Color(75, 186, 206);
             float width = selected && !VertexMode ? 2 : 1;
-            for (int i = 0; i < points.Length; i++) screen[i] = Project(points[i]);
+            ProjectVertices(points, screen, rotation, lens, scale, cx, cy);
             g.DrawWireframe(screen,indices.Span,color,width);
         }
         DrawDiagnostics(g, Project);
@@ -198,7 +212,7 @@ internal sealed partial class WireView : InteractiveControl
             int view = Compass(null, _cursor);
             if (view != 0) { e.Handled = true; AlignView(view); return; }
         }
-        if (RigDown(e.Button)) { e.Handled = true; return; }
+        if (RigDown(e.Button, e.Modifiers.HasFlag(KeyModifiers.Shift))) { e.Handled = true; return; }
         if (e.Button == MouseButton.Right && AddMenu != null)
         {
             _hitMenu = null;
@@ -231,7 +245,7 @@ internal sealed partial class WireView : InteractiveControl
     {
         _cursor = At(e.Location);
         if (RigTool) { ExtendStroke(); InvalidateVisual(); }
-        if (Transforming) { UpdateTransform(); return; }
+        if (Transforming) { SlidePointer(); UpdateTransform(); return; }
         if (!_drag.HasValue) return;
         if (_anchor != null) { _last = Local(e.Location); InvalidateVisual(); return; }
         Vector2 delta = new(e.Location.X - _last.X, e.Location.Y - _last.Y);

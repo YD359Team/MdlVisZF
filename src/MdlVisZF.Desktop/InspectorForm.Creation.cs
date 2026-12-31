@@ -49,6 +49,21 @@ internal sealed partial class SceneEditor
         if (_view.VertexMode)
         {
             Command("Select all",()=>VertexCommand(Key.A));
+            Command("Select linked · L",()=>VertexCommand(Key.L),_linked.IsEnabled);
+            Command("Grow selection · ]",()=>StepSelection(true),_grow.IsEnabled);
+            Command("Shrink selection · [",()=>StepSelection(false),_shrink.IsEnabled);
+            if (_view.Mode3D == WireView.Element.Edge)
+            {
+                Command("Edge loop · Shift+L",()=>TraceEdges(false),_edgeLoop.IsEnabled);
+                Command("Edge ring · Shift+R",()=>TraceEdges(true),_edgeRing.IsEnabled);
+                Command("Edge slide · G G",()=>_view.StartEdgeSlide(),_edgeSlide.IsEnabled);
+                Command("Cut seam · Y",()=>VertexCommand(Key.Y),_cutSeam.IsEnabled);
+            }
+            if (_view.Mode3D == WireView.Element.Face)
+            {
+                Command("Split faces · Y",()=>VertexCommand(Key.Y),_splitFaces.IsEnabled);
+                Command("Planar unwrap · U",()=>VertexCommand(Key.U),_projectFaces.IsEnabled);
+            }
             Command("Copy selection",()=>VertexCommand(Key.C),_copy.IsEnabled);
             Command("Cut selection",()=>VertexCommand(Key.X),_cut.IsEnabled);
         }

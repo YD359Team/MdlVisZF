@@ -16,6 +16,9 @@ internal sealed partial class SceneEditor
         Docking = Dock.Top, Orientation = Orientation.Horizontal, Spacing = 4,
         Margin = new(8, 2), OverflowX = Overflow.Auto, IsVisible = false
     };
+    private readonly Button _linked = new();
+    private readonly Button _splitFaces = new();
+    private readonly Button _projectFaces = new();
     private readonly Button _duplicate = new() { Text = "Duplicate" };
     private readonly Button _merge = new() { Text = "Merge M" };
     private readonly Button _fill = new() { Text = "Face F" };
@@ -33,6 +36,15 @@ internal sealed partial class SceneEditor
 
     private void SetupTopology()
     {
+        EditorIcons.Set(_linked, "M9 15L15 9 M7 11L4 14C0 18 6 24 10 20L13 17 M11 7L14 4C18 0 24 6 20 10L17 13",
+            "Select linked L", "Select connected rows up to seams · L");
+        _linked.Click += (_,_) => VertexCommand(Key.L);
+        EditorIcons.Set(_splitFaces, "M2 3H10L2 20Z M22 21H14L22 4Z M8 12H16 M10 10L8 12L10 14 M14 10L16 12L14 14",
+            "Split faces Y", "Separate faces in place · Y");
+        _splitFaces.Click += (_,_) => VertexCommand(Key.Y);
+        EditorIcons.Set(_projectFaces, "M2 4L9 2L15 5L22 3V20L15 22L9 19L2 21Z M9 2V19 M15 5V22",
+            "Planar unwrap U", "Project selected faces and split their boundary · U");
+        _projectFaces.Click += (_,_) => VertexCommand(Key.U);
         EditorIcons.Set(_duplicate, EditorIcons.Copy, "Duplicate", "Duplicate · Shift+D");
         EditorIcons.Set(_merge, EditorIcons.Merge, "Merge M", "Merge · M");
         EditorIcons.Set(_fill, EditorIcons.Fill, "Face F", "Create face · F");
@@ -85,6 +97,9 @@ internal sealed partial class SceneEditor
             Popup(_inset,items);
         };
         _topology.Children.Add(_inset);
+        _topology.Children.Add(_splitFaces);
+        _topology.Children.Add(_projectFaces);
+        SetupSelection();
         _loopCut.Click+=(_,_)=>{
             List<MenuItem> options=[];
             foreach (int percent in new[]{25,50,75})
@@ -128,6 +143,13 @@ internal sealed partial class SceneEditor
             EditorIcons.Active(button, item == mode);
         }
         int n = _view.Vertices.Count;
+        _grow.IsEnabled = _shrink.IsEnabled = _linked.IsEnabled = n > 0;
+        _edgeLoop.IsVisible = _edgeRing.IsVisible = _edgeSlide.IsVisible = _cutSeam.IsVisible = mode == Element.Edge;
+        _edgeLoop.IsEnabled = _edgeRing.IsEnabled = _view.Edges.Count == 1;
+        _edgeSlide.IsEnabled = _cutSeam.IsEnabled = _view.Edges.Count > 0;
+        _splitFaces.IsVisible = _projectFaces.IsVisible = mode == Element.Face;
+        _splitFaces.IsEnabled = _view.Faces.Count > 0;
+        _projectFaces.IsEnabled = _splitFaces.IsEnabled && _activeMesh >= 0 && !_meshes[_activeMesh].UV.IsEmpty;
         _merge.IsVisible = _fill.IsVisible = mode == Element.Vertex;
         _inset.IsVisible = _extrude.IsVisible = mode == Element.Face;
         _loopCut.IsVisible=mode==Element.Edge;
@@ -143,7 +165,7 @@ internal sealed partial class SceneEditor
         {
             _copy.IsEnabled = _cut.IsEnabled = false;
             _selectedCount.Text = $"G{_activeMesh} · {_view.Edges.Count} edges";
-            _editStatus.Text = "Delete removes adjacent triangles · G R S transforms endpoints";
+            _editStatus.Text = "G G slides · G R S transforms endpoints · Delete removes adjacent triangles";
         }
         if (mode == Element.Face)
         {
@@ -173,6 +195,21 @@ internal sealed partial class SceneEditor
         }
         switch (key)
         {
+            case Key.L:
+                _view.SelectEverything(_meshes[id], linkedOnly: true);
+                break;
+            case Key.Y when mode == Element.Edge:
+                var sides = doc.CutSeam(id, _view.Edges);
+                _view.SelectEdges(doc.Meshes[id], sides);
+                RevealMove(id);
+                break;
+            case Key.Y when mode == Element.Face:
+                if (doc.SplitFaces(id, faces) > 0)
+                {
+                    _view.SelectFaces(doc.Meshes[id], faces.ToArray());
+                    RevealMove(id);
+                }
+                break;
             case Key.D when mode != Element.Edge:
                 SelectResult(doc.DuplicateVertices(id, vertices, mode == Element.Face ? faces : null));
                 break;

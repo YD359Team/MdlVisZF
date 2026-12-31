@@ -77,10 +77,13 @@ Keep distinct concepts in one timeline.
 | EVTS | Place markers for sound, footprints or splats. Inspect event IDs without requiring game audio. |
 | GEOA and material alpha | Animate mesh and layer visibility separately from emitter activity and editor-only hide/solo. |
 
-**Today.** PRE2 head sprites and scalar channels are previewed. Play FX
-isolates base settings. The current estimator uses the present rate, parent
-pose and visibility. It does not reconstruct prior emissions. Clip timing
-edits are conservatively restricted when other animation tracks may be present.
+**Today.** PRE2 heads and tails use separate texture intervals. FX keys edits
+eight local scalar channels and shows the clip time and absolute MDX time.
+Burst preview reconstructs recent events from the current clip, sampling
+visibility and speed at birth. Play FX isolates the base settings. Continuous
+emission still uses the current rate and visibility. Both approximations use
+the current parent pose. RIBB trails sample earlier poses and six animated
+channels. Timing edits are guarded while effect tracks are present.
 
 **Proposed acceptance.** Author one flash and one sound in a non-looping
 Death clip starting at a nonzero MDX time. Show local milliseconds alongside

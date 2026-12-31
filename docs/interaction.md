@@ -11,6 +11,19 @@ Start with the task a model author is trying to complete. Check how Blender hand
 - Next LOD keeps the camera and the same reference bounds, including geometry on hidden levels. This makes a misplaced shoulder pad visible even when it changes the silhouette. A remote outlier can make the initial framing loose.
 - Manual check with GeometryDemo.mdx — zoom toward the right octahedron, pan, rotate, cycle twice. The octahedron should return to the same screen location. Release outside the viewport and return to check for stuck drags.
 
+## Transparent screenshots
+
+The camera button belongs to its own viewport. Capture from scene B or from
+the game preview without replacing scene A. Pick the format and framing at
+the moment to capture. Pause or scrub first for exact timing. The renderer
+freezes the image before the save dialog opens. Cancel or save should preserve
+the playhead, selection and history.
+
+Try the same frame with a mesh selected and then deselected. The silhouette
+and colors should match. Trimmed bounds include visible effects. Full view
+retains transparent padding for comparing poses. In Wire mode, capture the
+textured surfaces so the editing wire overlay stays out of the image.
+
 ## Selection checks
 
 1. Open GeometryDemo.mdx and click a crystal after zooming and panning. Check the gold outline, selected tree node and eight triangles in Properties.
@@ -192,8 +205,17 @@ Enter an exact distance after choosing a move axis, degrees for rotation or a
 factor for scale. Enter or left click confirms. Esc or right click cancels.
 Changing focus also cancels a preview. Handle drags confirm on release.
 
-Use the center of the selection bounds for a stable pivot across duplicated
-seams. Always sample from rest geometry, so a displayed pose is never baked.
+The default rotation and scale pivot is the selection bounds center, which
+stays stable across duplicated seams. **Transform pivot** beside Position
+offers the whole mesh center and the model origin. To make a hinge, select a
+vertex or an edge and choose **Pin selection center**. Then select the part to
+rotate. **Set coordinates…** accepts a fixed point in model units. Check the
+amber ring in Rotate or Scale. A pinned point stays fixed when the mesh moves.
+
+Changing this tool setting leaves the Position fields, Move tool and bone
+pivots alone. Each split pane has its own setting. Loading a model resets it.
+Choose Selection center again to restore the default. Always sample from
+rest geometry, so a displayed pose is never baked.
 A committed transform is a single undo entry. Check G X 3, R Z 90 and S Z 2
 on a cube and a subset. Repeat with zoom, orbit and pan. Verify that changing
 focus while previewing leaves the export unchanged. Compare normals and
@@ -217,6 +239,20 @@ are indexed by MDX rows inside one geoset. Selection does not weld coincident
 UV seams. Click selects the nearest projected triangle or edge. Shift toggles.
 A box includes triangle centers or edge midpoints through the mesh. Switching
 component type clears selection to avoid silently expanding the next edit.
+
+Select one straight edge or a continuous loop beside a strip of inferred quads.
+Use **Edge slide**, the context menu or **G G**. The second G switches from
+free movement to sliding. Pointer travel controls a signed percentage of each
+neighboring edge. A value of 25 moves the selection one quarter of the way
+along those edges. Preview the direction before confirming. Positive goes
+inward at a boundary. A negative value needs a second continuous strip.
+The operation only changes positions on the chosen path. Mirror and the
+transform pivot apply to ordinary G/R/S tools. A branch, isolated diagonal
+or disconnected ring should be refused without changing history.
+
+On the animated cube, slide a border by 25%. Check two moved endpoints and
+a distance of 8. Undo once. Try both signs on a vertical cylinder edge.
+Check for texture stretch and inspect separate seam rows on the actual model.
 
 On the animated cube sample go to Top and choose Edge. Delete the diagonal. Only the two top
 triangles disappear. Undo, choose Face and Shift-select both triangles. With
@@ -428,7 +464,21 @@ holes in both Canvas and WebGL2. Verify legacy HD shaders and animated
 Reforged units on real game assets manually. GPU speed is hardware-dependent.
 
 ### Effects
-Select a bone, mesh or texture and choose More → Add particle emitter. The selected bone becomes the parent. A mesh supplies its centre and preview texture. The fallback is origin and T0. Effects in Outline exposes PRE2 base fields. Apply FX commits one undoable edit. Play FX previews approximate trajectories for the selected emitter without starting the animation clip. Play or scrub a clip to see all emitters with visibility, rate, speed, variation, latitude, gravity and area tracks. Textured view samples head sprites and age ramps, with soft discs for missing images. The bounded preview approximates blending and uses the current parent pose throughout a particle’s lifetime. Tail geometry, emitter-local transforms, squirt bursts, ribbons and popcorn playback are pending. Existing tracks stay in the file. Creation requires a texture slot and no populated bind table.
+Select a bone, mesh or texture and choose More → Add particle emitter. The selected bone becomes the parent. A mesh supplies its centre and preview texture. The fallback is origin and T0. Effects in Outline exposes PRE2 base fields. Apply FX commits one undoable edit. Play FX previews approximate trajectories for the selected emitter without starting the animation clip. Play or scrub a clip to see all emitters with visibility, rate, speed, variation, latitude, gravity and area tracks. Textured view samples separate head and tail atlas intervals. A tail follows the velocity including gravity. The bounded preview approximates blending and uses the current parent pose throughout a particle’s lifetime. Creation requires a texture slot and no populated bind table.
+
+Switch Head to Tail or Both and Stream to Burst, then use Apply FX. The first
+switch to tails suggests 0.12 s for a zero duration. Play FX repeats an isolated
+base burst. Use an animation clip for timing. FX keys pauses at the playhead
+or starts at frame zero from Rest. Purple marks above the playhead track belong
+to the selected property. The amber bone marks below stay visible for alignment.
+Go accepts local milliseconds. MDX shows the corresponding file time.
+
+Set FX key inserts or updates one key. Delete key removes it, including the
+track header if this was the last key in the file. Every action can be undone.
+A rate key in Burst mode emits a count once. Hidden births are skipped and
+older particles can finish their lifetime. Continuous preview uses the current
+rate. Spline and global channels are preserved read-only. Overlapping clip
+frames cannot be keyed. Emitter-local node transforms are still pending.
 
 ### Texture paint
 
@@ -556,10 +606,13 @@ Shift adds a second rectangle and A selects editable keys in all three rows.
 ### Ribbon emitters
 
 Select a bone near the weapon tip and choose More → Add ribbon to bone.
-The emitter starts at the bone pivot. The strip spans local Z. Choose a clip
+The emitter starts at the bone pivot. The strip spans local Y. Choose a clip
 that moves the pivot across the blade path. Scrub forward and back to compare
 the same frame. The trail is reconstructed from earlier poses in the current clip.
-Apply ribbon saves the static fields together. Reset fields discards the current draft.
+Each sampled edge uses the visibility and heights at its birth. Hidden edges break
+the strip. Color, opacity and atlas cells are evaluated per segment. Animated
+channels remain read-only. Apply ribbon saves the static fields together.
+Reset fields discards the current draft.
 Ribbon creation and field changes are separate undo steps.
 
 ### Inset and extrude
@@ -580,12 +633,100 @@ and bone weights are inherited from the original corners.
   28 triangles and 12 selected rows. Move those rows, then undo twice. Percentages
   count from the lower row index. Crossings through vertices, branching edges and
   mismatched normals, weights, tangents or extra UVs are rejected.
-- Pause in Pose mode. Choose Move or Scale, open **Graph**, pick X, Y or Z and drag
-  the amber marker. The original curve stays visible. The time snaps near existing
-  keys. **Apply key** sets one value and samples the other two axes at that time.
-  Changing axis resets the draft. Cancel leaves the model unchanged. Use the key
-  sheet to move keys in time. Rotation stays in the axis-angle inspector.
+- Pause in Pose mode. Choose Move, Rotate or Scale, open **Graph** and pick X, Y or Z.
+  Click in an empty time column to insert a key at that value. The other axes
+  start with the interpolated values of the draft. The gray curve shows the
+  original and the colored curve previews the draft. Switching axes keeps edits.
+- Click a key to select it. Shift+click toggles other keys. **All keys** selects
+  the current channel in this clip. Drag a selected key vertically. Every selected
+  value should move by the same amount, preserving the timing and relative
+  differences. Use the key sheet to move keys in time.
+- **Reset** discards all three axes and keeps the dialog open. **Cancel** leaves
+  the model unchanged. **Apply keys** commits the entire graph as one undo step.
+  Check the neighboring clips after export. Global and spline tracks, duplicate
+  channels and overlapping clips remain read-only here.
+- Use **Offset** or Enter to add a signed value to the selected keys on one axis.
+  **Set value** replaces that component on each selected key. Both commands keep
+  the key times. Both decimal separators work. Verify Cancel after switching axes.
+- For Rotate, the graph shows local XYZ angles in degrees. The inspector still
+  uses axis and angle for posing. On the Cube bone in Stand Spin, check the Z
+  curve from 0 to 360, including the passage through 180. Adjust one key by
+  30 degrees. Undo should restore even the signs of the original quaternions.
+  MDX stores orientations and uses the short arc between linear rotation keys.
+  Add intermediate keys less than 180 degrees apart to author full turns.
+  Equivalent XYZ readings can change after reopening, especially near ±90° Y.
 - Scrub a textured clip with TXAN or a leading KMTA track. The selected diffuse
   layer previews translation, Z rotation, scale and opacity. Rest restores UV0.
   The browser uses software rendering for these animated frames. Blending between
   translucent surfaces, arbitrary layer stacks and keyed bitmap swaps remain limited.
+
+## Linked selection, UV layout and the weight brush
+
+Warcraft uses one index for all attributes of a corner. **L** starts at the
+selection so a click on a toolbar or the UV tab cannot move the seed under
+the mouse. Coincident positions can represent distinct normals or weights.
+Choose face mode for a single surface. The face context menu and toolbar
+provide the same split and planar projection commands as **Y** and **U**.
+
+1. Open the animated cube, choose Top, then Face. Select one triangle and
+   press L. Delete should remove only the two top triangles. Undo.
+2. Select one triangle and split it. Check 26 rows and 12 triangles. Move
+   it away, undo twice and confirm 24 rows. Planar unwrap of the same
+   triangle should separate its diagonal and remap UV0 in one undo step.
+3. In object mode open UV and click inside the stacked squares twice.
+   Check the highlighted side changes in 3D. Drag and undo. Use UV layout
+   to return to object mode and pack the islands. Expect six separate squares.
+4. Select the top face pair. Enable Selection mask and paint across the left
+   edge in X-ray. Only two of the twelve coincident projected rows should
+   change. Undo and confirm that the empty mask cannot paint the whole mesh.
+
+A split changes actual MDX vertex records and can affect later transforms.
+Packing and projection edit the UV coordinates only on their declared scope.
+Check shading separately on a real model with normal maps.
+
+## Selection paths and UV checks
+
+- Use the buttons, the viewport context menu, or brackets to grow and shrink.
+  Each step reads the original selection, so one keystroke cannot cascade through a whole mesh.
+- Select a side on the animated cube and compare **Edge ring** (two opposite sides)
+  with **Edge loop** (the four border edges). Select the diagonal and use **Cut seam**.
+  Check for 26 rows and 12 triangles. Undo should restore the original 24 rows.
+- Open UV layout on the same cube and select overlapping faces. All six sides
+  intentionally share the same texture square. Pack in object mode and repeat.
+  A clean result leaves the previous selection in place. UV inspection works
+  in raw coordinates without clipping, wrapping or texture sampling.
+- A seam is an immediate, undoable MDX topology edit. Closed cuts isolate a patch.
+  An open slit can share tips and remain part of the same island. A lone interior
+  edge with both tips still connected cannot be separated this way.
+
+## HD weight correction
+
+1. Open a rigged MDX with SKIN, choose a mesh, then choose a bone with
+   **Weight Paint**. Hold Shift as you begin to drag across a joint. Check the
+   amber ring and release Shift mid-stroke. Only the next stroke should return
+   to the regular brush. Toggle **Smooth** for repeated passes.
+2. Select a few vertices, turn on **Selection mask** and repeat. Adjacent
+   unselected vertices supply weights but must stay unchanged. Distinct indices
+   on a UV seam prevent bleeding onto a coincident surface. Esc cancels a stroke.
+3. **Normalize** acts on selected vertices in component mode even with the brush
+   mask off. Switch to Object for the entire mesh. An empty selection or missing
+   influence must leave the document intact. Check export and undo after each pass.
+
+Smoothing reads one snapshot per stroke so the order of samples cannot feed
+new weights back into the same pass. Each output keeps the four strongest
+influences. The brush percentage only applies to ordinary painting.
+
+## Inspect stretch and adjust a UV corner
+
+Open the cube in UV and enable **UV stretch**. Its six square sides should
+be green. **UV corners** switches click and drag from islands to indexed
+corners. Click a cyan marker repeatedly and compare the selected vertex in
+the viewport. Shift-click another marker to extend the selection. Drag the
+group and release to recalculate stretch. Undo should restore UV0 for all
+selected rows in one step. Unselected rows at the same spot stay in place.
+
+Stretch measures distortion within the face. Uniformly scaling an island
+keeps its color. A two-to-one texture changes the metric, so always load
+the intended diffuse texture before comparing UV proportions. In overlapping
+regions the most distorted faces draw last. Use the existing collapsed-face
+selection to diagnose zero-area triangles that have no visible interior.

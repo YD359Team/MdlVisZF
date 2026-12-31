@@ -15,6 +15,22 @@ internal sealed partial class SceneEditor
 
     private readonly Button _weight = new() { Text = "100% ›", ToolTip = "Target weight for selected vertices" };
     private int _percent = 100;
+    private readonly Button _brushMask = new();
+    private readonly StackPanel _brushTools = new()
+    {
+        Orientation = Orientation.Horizontal, Spacing = 3, OverflowX = Overflow.Auto
+    };
+
+    private void RefreshBrushMask()
+    {
+        bool on = _view.MaskBrush;
+        _brushMask.IsVisible = _view.VertexMode;
+        _brushMask.IsEnabled = on || _view.Vertices.Count > 0;
+        EditorIcons.Active(_brushMask, on);
+        _brushMask.ToolTip = on ? "Painting selected vertices only · Click to disable" :
+            "Limit weight painting to the current selection";
+        _paintButton.IsEnabled = !on || _view.Vertices.Count > 0;
+    }
 
     private void UpdateBindingTools()
     {
@@ -28,6 +44,7 @@ internal sealed partial class SceneEditor
         _weight.IsVisible = available && _view.VertexMode && selected;
         if (!_weight.IsVisible || (!_meshes[_activeMesh].HasSkin && _percent is not (50 or 100))) _percent = 100;
         _weight.Text = $"{_percent}% ›";
+        RefreshBrushMask();
     }
 
     private void SetupBones()
@@ -63,6 +80,15 @@ internal sealed partial class SceneEditor
             _tree.SelectedNode = node;
         };
         _bindBone.Click += (_, _) => ChooseBinding(false);
+        EditorIcons.Set(_brushMask, EditorIcons.Face, "Selection mask");
+        _brushMask.Click += (_,_) =>
+        {
+            _view.MaskBrush = !_view.MaskBrush;
+            RefreshBrushMask();
+            _view.RefreshVertices();
+            _editStatus.Text = _view.MaskBrush ? $"Brush mask · {_view.Vertices.Count} vertices" : "Brush mask off";
+            _view.Focus();
+        };
         _paintButton.Click += (_, _) =>
         {
             if (_view.RigTool) _view.EndRigTool();
@@ -110,26 +136,72 @@ internal sealed partial class SceneEditor
             }
         };
         Update();
-        var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3,
-            OverflowX = Overflow.Auto, Children = { depth,edge,nearest } };
-        StyleToolbar(tools);
+        _brushTools.Children.Clear();
+        foreach (var control in new[] { depth, edge, _brushMask, nearest }) _brushTools.Children.Add(control);
+        StyleToolbar(_brushTools);
+        RefreshBrushMask();
         _properties.Children.Add(_paintButton);
-        _properties.Children.Add(tools);
+        _properties.Children.Add(_brushTools);
+        if (!_meshes[id].HasSkin) return;
+        var smooth = new Button
+        {
+            Text = "Smooth",
+            ToolTip = "Average all bone weights along mesh edges · Hold Shift for one stroke"
+        };
+        var normalize = new Button
+        {
+            Text = "Normalize",
+            ToolTip = "Normalize weights to 255 · Whole object or selected vertices"
+        };
+        smooth.Click += (_,_) =>
+        {
+            _view.SmoothBrush = !_view.SmoothBrush;
+            EditorIcons.Active(smooth, _view.SmoothBrush);
+            _view.RefreshVertices();
+            _editStatus.Text = _view.SmoothBrush ? "Smooth all influences · Weight Paint chooses the display bone" :
+                "Draw weights · Shift-drag to smooth";
+            _view.Focus();
+        };
+        normalize.Click += (_,_) =>
+        {
+            if (_activeMesh != id || _document == null) return;
+            _view.EndRigTool();
+            try
+            {
+                int count = _document.NormalizeSkin(id, _view.VertexMode ? _view.Vertices : null);
+                if (count != 0) RevealMove(id);
+                _editStatus.Text = count == 0 ? "Weights already normalized" : $"Normalized {count} vertices";
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException)
+            {
+                _editStatus.Text = ex.Message;
+            }
+        };
+        var filter = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3,
+            OverflowX = Overflow.Auto, Children = { smooth, normalize } };
+        StyleToolbar(filter);
+        EditorIcons.Active(smooth, _view.SmoothBrush);
+        _properties.Children.Add(filter);
     }
 
     private void BeginPainting(ModelDocument doc, int id, RigNode joint)
     {
-        _view.PaintWeights(joint.Id,vertices =>
+        _view.PaintWeights(joint.Id,(vertices, smooth) =>
         {
             if (_document != doc || _activeMesh != id) return;
             try
             {
-                if (_view.SoftBrush && _meshes[id].HasSkin)
-                    doc.PaintSkin(id,vertices,joint.Id,_percent);
+                int count = vertices.Count;
+                if (smooth) count = doc.SmoothSkin(id, vertices);
+                else if (_view.SoftBrush && _meshes[id].HasSkin) doc.PaintSkin(id,vertices,joint.Id,_percent);
                 else doc.BindVertices(id,vertices.Keys,joint.Id,_percent);
-                RevealMove(id);
-                BeginPainting(doc,id,joint);
-                _editStatus.Text = $"{vertices.Count} vertices · {_percent}% {Clean(joint.Name)} · Esc to finish";
+                if (count > 0)
+                {
+                    RevealMove(id);
+                    BeginPainting(doc,id,joint);
+                }
+                _editStatus.Text = smooth ? $"Smoothed {count} vertices · Esc to finish" :
+                    $"{count} vertices · {_percent}% {Clean(joint.Name)} · Esc to finish";
             }
             catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException)
             {
@@ -137,7 +209,9 @@ internal sealed partial class SceneEditor
             }
         });
         _paintButton.Text = "Stop painting";
-        _editStatus.Text = $"{(_view.VisibleBrush ? "Visible" : "X-ray")} · {_percent}% {Clean(joint.Name)} · Wheel changes radius · Esc to finish";
+        string mask = _view.MaskBrush ? $"Mask {_view.Vertices.Count} · " : "";
+        string mode = _view.SmoothBrush && _meshes[id].HasSkin ? "Smooth" : $"{_percent}%";
+        _editStatus.Text = $"{mask}{(_view.VisibleBrush ? "Visible" : "X-ray")} · {mode} · {Clean(joint.Name)} · Wheel for radius · Esc to finish";
     }
 
     private void ChooseBinding(bool paint)
