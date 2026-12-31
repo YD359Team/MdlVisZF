@@ -59,10 +59,11 @@ public sealed partial class ModelDocument
                 byte old = groups[i];
                 if (!remap.TryGetValue((old,bone), out byte group))
                 {
-                    if (old >= mesh.Matrices.Length) throw new InvalidDataException("Broken matrix group.");
                     int[] ids = [bone];
                     if (percent == 50)
                     {
+                        if (old >= mesh.Matrices.Length)
+                            throw new InvalidOperationException("Use 100% to replace a broken matrix group.");
                         var other = mesh.Matrices[old].Where(v => v != bone).Distinct().ToArray();
                         if (other.Length != 1) throw new InvalidOperationException("Equal blend requires one other bone on each vertex.");
                         ids = [other[0], bone];
@@ -71,7 +72,18 @@ public sealed partial class ModelDocument
                 }
                 groups[i] = group;
             }
-            if (groups.AsSpan().SequenceEqual(mesh.Groups)) return;
+            if (table.Count == mesh.Matrices.Length)
+            {
+                if (groups.AsSpan().SequenceEqual(mesh.Groups)) return;
+            }
+            else
+            {
+                // Appending a group must not silently bind an invalid index outside the selection.
+                var repaired = new HashSet<int>(keys);
+                for (int i = 0; i < groups.Length; i++)
+                    if (groups[i] >= mesh.Matrices.Length && groups[i] < table.Count && !repaired.Contains(i))
+                        throw new InvalidOperationException("Select the other vertices referencing this missing group first.");
+            }
             changed = changed with { Groups = groups, Matrices = table.ToArray(), EditedGroups = true };
         }
         Rebuild(id, changed);

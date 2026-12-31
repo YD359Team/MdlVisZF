@@ -19,6 +19,7 @@ internal static class RigEditingChecks
         w.Write("ZZZZ"u8); w.Write(1); w.Write((byte)77);
         var original = buffer.ToArray();
         SkinFilterChecks.Run(original, bone);
+        BindingChecks.Run(original, bone);
         var doc = new ModelDocument(buffer);
         var source = new ModelDocument(new MemoryStream(StarterModel.Cube()));
         var baseline = source.ExportGeometry();

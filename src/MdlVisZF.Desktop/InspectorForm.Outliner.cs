@@ -16,6 +16,7 @@ internal sealed partial class SceneEditor
 
     private readonly TreeView _tree = new() { ItemText = node => node.Content?.ToString() ?? "" };
     private readonly List<TreeNode> _nodesById = [];
+    private TreeNode? _textureRoot;
     private readonly StackPanel _properties = new()
     {
         OverflowY = Overflow.Auto, Padding = new(10), Spacing = 7, Orientation = Orientation.Vertical
@@ -94,7 +95,7 @@ internal sealed partial class SceneEditor
                 materials.Children.Add(new TreeNode(new Entry(Kind.Material, i, $"Material M{i}")));
             _tree.Nodes.Add(materials);
             var textures = _assets.Textures;
-            var images = new TreeNode($"Textures ({textures.Count})");
+            var images = _textureRoot = new TreeNode($"Textures ({textures.Count})");
             for (int i = 0; i < textures.Count; i++)
             {
                 string name = Clean(textures[i].Name).Replace('\\', '/').Split('/')[^1];
@@ -122,6 +123,7 @@ internal sealed partial class SceneEditor
         _view.FrameChanged = null;
         _view.SetPoseTarget(null);
         _insertPoseKey = null;
+        _normalizeSkin = null;
         _properties.Children.Clear();
         _view.SetDiagnostics(null,null);
         _view.PreviewParticle(null);
@@ -198,7 +200,7 @@ internal sealed partial class SceneEditor
         }
         if (entry.Kind == Kind.Mesh && _meshes[entry.Id].UV.IsEmpty) Row("No UVs · solid preview");
         else if (target >= 0) Row(_images.TryGetValue(target, out var image)
-            ? $"T{target}   {image.Width} × {image.Height}   ·   {_gameSource.GetValueOrDefault(target, "preview only")}" : $"T{target} missing · Load texture…");
+            ? $"T{target}   {image.Width} × {image.Height}   ·   {ImageSource(target)}" : $"T{target} missing · Load texture…");
         int id = entry.Id;
         IEnumerable<TextureUse> links = _assets.Uses;
         if (entry.Kind == Kind.Mesh)

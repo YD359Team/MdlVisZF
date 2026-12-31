@@ -4,13 +4,14 @@ Each stage should leave a usable workflow and an exported file that can be
 opened again. Keep the desktop game library optional. Shared document tools
 must also work in the browser.
 
-## 0.3.0 and next steps
+## 0.4.0 in development
 
-| Area | Available in 0.3.0 | Next milestone |
+| Area | Available on the development branch | Next milestone |
 | --- | --- | --- |
 | Mesh editing | Linked selection, face splits, edge loops and rings, grow and shrink, transform pivots and edge slide | Optional UV correction during slides |
 | UV editing | Island selection, seam paths, projection, packing, overlap and collapse checks, stretch overlay and UV corner picking | Box selection and UV alignment |
-| Weight painting | Selection mask, X-ray, visible-only, soft strokes, HD smoothing and normalization | Find unweighted vertices and inspect missing bone references |
+| Export checks | Binding findings with vertex selection, texture sources and a text report with sampled bounds | Inspect material dependencies and unsupported animation tracks |
+| Weight painting | Selection mask, X-ray, visible-only, soft strokes, HD smoothing and normalization | Preview bone remapping across scenes |
 | Animation | Timeline, key sheet and multi-key Move, Rotate and Scale curves with numeric offsets | Tangent editing for spline channels |
 | Effects | Textured particle heads and tails, timed bursts, eight PRE2 key channels and animated ribbon playback | Emitter node transforms, ribbon key editing and event markers |
 | MDL | Binary MDX remains the editable source | Text parser and diagnostics, then loss-aware export and round trips |
@@ -58,8 +59,7 @@ reader and in game. Preserve unknown chunks and warn before lossy changes.
 ## 4. Author rigs and animation
 
 The editor supports bone creation, pivot edits, safe reparenting and normalized
-weights on selected vertices. Local step and linear keys support insertion, replacement, deletion and retiming. Pose gizmos and a single-bone dope sheet support direct edits. Clip management, multi-key edits and named transfer of poses and local bone clips are available. Weight painting, explicit retarget links and indexed bind matrix overrides are available. Next add multibone selection, tangent editing and bind pose evaluation. Provide a Warcraft-specific export
-report for missing textures, unsupported tracks, invalid weights and bounds.
+weights on selected vertices. Local step and linear keys support insertion, replacement, deletion and retiming. Pose gizmos and a single-bone dope sheet support direct edits. Clip management, multi-key edits and named transfer of poses and local bone clips are available. Weight painting, explicit retarget links and indexed bind matrix overrides are available. Next add multibone selection, tangent editing and bind pose evaluation. Extend [Export checks](interaction.md#export-checks) with unsupported animation tracks.
 
 ## Initial review of rel1.40
 

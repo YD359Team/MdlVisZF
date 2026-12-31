@@ -14,7 +14,7 @@ form.Shown += async (_, _) =>
     {
         WireView.CheckParticleRendering();
         WireView.CheckScreenshots();
-        if (platform is ZeppelinForms.Headless.HeadlessPlatform) form.CheckParticleControls();
+        if (platform is ZeppelinForms.Headless.HeadlessPlatform) form.CheckEditorControls(demo);
         await form.CheckReplacements(demo);
         Environment.Exit(0);
     }
@@ -31,7 +31,11 @@ namespace MdlVisZF.Desktop
 {
     internal sealed partial class InspectorForm
     {
-        internal void CheckParticleControls()=>_left.CheckParticleControls();
+        internal void CheckEditorControls(byte[] demo)
+        {
+            _left.CheckParticleControls();
+            _left.CheckExportTools(demo);
+        }
 
         internal async Task CheckReplacements(byte[] demo)
         {

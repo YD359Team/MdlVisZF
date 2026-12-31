@@ -25,6 +25,8 @@ public sealed partial class ModelDocument
         foreach (int id in ids)
         {
             var mesh=Meshes[id];
+            if (mesh.HasSkin && mesh.Skin.Length != mesh.Positions.Length * 8)
+                throw new InvalidDataException($"G{id} has incomplete SKIN data.");
             Dictionary<int,Cluster> byBone=[];
             Dictionary<int,int> weights=[];
             for (int v=0;v<mesh.Positions.Length;v++)

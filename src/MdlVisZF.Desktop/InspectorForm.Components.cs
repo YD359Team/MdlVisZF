@@ -6,7 +6,7 @@ namespace MdlVisZF.Desktop;
 
 internal sealed partial class SceneEditor
 {
-    private sealed record ImageSlot(int Id,PreviewTexture Image,bool Dirty);
+    private sealed record ImageSlot(int Id,PreviewTexture Image,bool Dirty,bool Override=false);
     private readonly Dictionary<int,List<ImageSlot>> _redoImages=[];
 
     private async Task PasteWithMaterial()
@@ -53,7 +53,7 @@ internal sealed partial class SceneEditor
             var removed=new List<ImageSlot>();
             foreach (int id in _fixedImages.Keys.Where(i=>i>=count).ToArray())
             {
-                removed.Add(new(id,_fixedImages[id],_paintDirty.Remove(id)));
+                removed.Add(new(id,_fixedImages[id],_paintDirty.Remove(id),_overrides.Remove(id)));
                 _fixedImages.Remove(id);
             }
             _strokes.ForgetFrom(count);
@@ -64,6 +64,7 @@ internal sealed partial class SceneEditor
             {
                 _fixedImages[item.Id]=item.Image;
                 if (item.Dirty) _paintDirty.Add(item.Id);
+                if (item.Override) _overrides.Add(item.Id);
             }
         ApplyPack();
     }

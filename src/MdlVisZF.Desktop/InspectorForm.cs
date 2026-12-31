@@ -70,8 +70,8 @@ internal sealed partial class SceneEditor
     public SceneEditor(InspectorForm owner, bool second, string? initialPath, Func<string, string?>? nativePicker = null, Action<string, byte[]>? download = null)
     {
         _owner = owner;
-        _screenshotPicker=nativePicker;
-        _screenshotDownload=download;
+        _savePicker=nativePicker;
+        _downloadCopy=download;
         _second = second;
         _splitButton.IsVisible = !second;
         _splitButton.Click += (_, _) => owner.ToggleSplit();
@@ -187,7 +187,7 @@ internal sealed partial class SceneEditor
         SetupTextures(nativePicker, download);
         SetupPacks(nativePicker);
         Button[] navigation = [tool, reset, _lod, _clear, _mode, _view.GridButton(), _view.ProjectionButton(), _view.ViewButton(),
-            ScreenshotButton(_view,()=>_screenshotName)];
+            ScreenshotButton(_view,()=>_modelName)];
         var viewTools = ToolGroup();
         foreach (var button in navigation) viewTools.Children.Add(button);
         var viewportTools = new WrapPanel
@@ -216,6 +216,8 @@ internal sealed partial class SceneEditor
         fx.Click += (_,_) => AddEmitter();
         var diagnostics = new MenuItem { Text = "Model diagnostics" };
         diagnostics.Click += (_,_) => ShowDiagnostics();
+        var checks = new MenuItem { Text = "Export checks" };
+        checks.Click += (_,_) => ShowExportChecks();
         var (importFbx,exportFbx)=FbxMenus(nativePicker,download);
         var component=new MenuItem { Text="Paste mesh with material" };
         component.Click += async (_,_) => await PasteWithMaterial();
@@ -236,7 +238,7 @@ internal sealed partial class SceneEditor
         Preview("Base only",null);
         var ribbon=new MenuItem { Text="Add ribbon to bone" };
         ribbon.Click+=(_,_)=>AddRibbon();
-        List<MenuItem> options = [example, zip, studio, fx, diagnostics, importFbx, exportFbx, ribbon, component, layers, MenuItem.Separator, plus, minus];
+        List<MenuItem> options = [example, zip, studio, fx, diagnostics, importFbx, exportFbx, ribbon, component, layers, checks, MenuItem.Separator, plus, minus];
         if (!OperatingSystem.IsBrowser()) options.Add(analyze);
         else if (initialPath != null)
         {
@@ -246,6 +248,7 @@ internal sealed partial class SceneEditor
         }
         more.Click += (_,_) =>
         {
+            checks.IsEnabled=_document!=null;
             component.IsEnabled=_document!=null && _owner.ClipboardMesh!=null;
             component.Text=_tree.SelectedNode?.Content is Entry { Kind:Kind.Joint }
                 ? "Paste at bone with material" : "Paste mesh with material";
@@ -350,7 +353,7 @@ internal sealed partial class SceneEditor
     private void LoadModel(string path, Stream? input = null, bool? archiveHd = null)
     {
         ReturnToEditor();
-        _screenshotName=path;
+        _modelName=path;
         _activeMesh = -1;
         _view.SetVertexMode(false);
         _view.SmoothBrush = false;
@@ -367,6 +370,7 @@ internal sealed partial class SceneEditor
         _view.PreviewParticle(null);
         _images.Clear();
         _fixedImages.Clear();
+        _overrides.Clear();
         _redoImages.Clear();
         ResetPaint();
         if (_pack != null) _packButton.Text = "ZIP active…";
@@ -382,6 +386,7 @@ internal sealed partial class SceneEditor
         _tree.SelectedNode = null;
         _tree.Nodes.Clear();
         _nodesById.Clear();
+        _textureRoot=null;
         _properties.Children.Clear();
         _assets = null;
         _loadTexture.IsVisible = false;

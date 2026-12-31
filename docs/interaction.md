@@ -505,6 +505,40 @@ Paint history stays separate from model undo because images and MDX are independ
 outputs. The scene keeps up to 64 strokes within 32 MiB. Texture export writes the current
 preview resolution. The source and game archives stay untouched.
 
+### Export checks
+
+Choose **More → Export checks** in either scene. This pauses playback and
+shows a snapshot of the editable model across all LODs. A report never writes
+to the model, changes the undo history or prevents MDX export.
+
+1. Choose **Weights**. The count is the number of flagged vertices. Hover a
+   group for its LOD, a sample vertex, the observed value and a suggested action.
+   Click it to enter Vertex mode at rest with exactly those rows selected.
+   The camera stays in place. A static mesh can be useful without a skeleton.
+2. Use **Normalize** for HD totals other than 255 or repeated active bone
+   slots. Check missing nodes and unweighted rows against the actual rig before
+   using **Bind vertices**. A full 100% rebind can replace a missing Classic
+   group index where the table is complete. If appending a group would also
+   bind unselected vertices, include those rows or cancel. Undo restores the
+   original binding bytes.
+3. Choose **Textures**. The count covers unresolved file slots requested by
+   preview. Replaceable team images and slots outside preview are separate.
+   Click a row for its texture properties. A ZIP match, game archive, local
+   preview override or painted image can make a model look complete on one
+   machine. Supply custom images separately at the paths recorded in MDX.
+   Use **Refresh** after a game folder lookup finishes.
+4. **Save report…** writes every group and texture slot across all pages.
+   Check recorded paths before sharing the text. Bounds sampling follows
+   **Model diagnostics** below. Use that panel to inspect boxes or collision
+   shapes. Reopen Export checks after a repair to verify the result.
+
+The scan examines active SKIN slots and Classic matrix groups. Each vertex
+appears once. A structural problem or unresolved node takes priority over
+a bad total. Zero-weight slots are ignored. If the rig cannot be read, node
+checks are marked unavailable. An HD slot pointing at a helper is flagged
+because the weight tools require a bone. Game-specific behavior still needs
+testing in Warcraft III.
+
 ### Model diagnostics
 
 Open More → Model diagnostics in the active pane. The panel pauses playback and

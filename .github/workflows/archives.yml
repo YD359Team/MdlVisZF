@@ -1,7 +1,7 @@
 name: Offline texture importer
 on:
   push:
-    branches: [main, DEV_0.1.0, DEV_0.2.0, DEV_0.2.1, DEV_0.3.0]
+    branches: [main, DEV_0.1.0, DEV_0.2.0, DEV_0.2.1, DEV_0.3.0, DEV_0.4.0]
     paths:
       - 'tests/Checks/GameFolderChecks.cs'
       - 'tools/TexturePack/**'

@@ -11,6 +11,16 @@ The demo opens a synthetic crystal model.
 Click a crystal to inspect its material, try **Next LOD**, or choose **Open MDX** for a local file.
 **More → Reload demo** brings back the example. Browser files stay local and the browser host does not load DLLs.
 
+### In development · 0.4.0
+
+Open **More → Export checks** in the active scene to find unweighted vertices,
+inspect broken bone references and see where preview textures came from.
+Select a finding to jump to the affected vertices, including hidden LODs.
+**Save report…** writes a UTF-8 text file with weights, recorded texture paths,
+sampled bounds and collision information. See the [walkthrough](docs/interaction.md#export-checks).
+
+The public demo and stable downloads are on 0.3.0.
+
 ### What’s new in 0.3.0
 
 Grow or shrink a selection with **]** or **[**. Use **Shift+L** for an edge loop

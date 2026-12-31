@@ -15,6 +15,7 @@ internal sealed partial class SceneEditor
 
     private readonly Button _weight = new() { Text = "100% ›", ToolTip = "Target weight for selected vertices" };
     private int _percent = 100;
+    private Button? _normalizeSkin;
     private readonly Button _brushMask = new();
     private readonly StackPanel _brushTools = new()
     {
@@ -148,7 +149,7 @@ internal sealed partial class SceneEditor
             Text = "Smooth",
             ToolTip = "Average all bone weights along mesh edges · Hold Shift for one stroke"
         };
-        var normalize = new Button
+        var normalize = _normalizeSkin = new Button
         {
             Text = "Normalize",
             ToolTip = "Normalize weights to 255 · Whole object or selected vertices"

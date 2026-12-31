@@ -50,6 +50,19 @@ internal sealed partial class SceneEditor
         ApplyPack();
     }
 
+    private readonly Func<string,string?>? _savePicker;
+    private readonly Action<string,byte[]>? _downloadCopy;
+    private string _modelName = "Model";
+
+    private Task<bool> SaveNamedCopy(string name,string suffix,string format,byte[] content)
+    {
+        string stem=Path.GetFileNameWithoutExtension(name.Replace('\\','/'));
+        stem=string.Concat(stem.Where(c=>char.IsLetterOrDigit(c) || c is '-' or '_' or ' ').Take(80)).Trim();
+        stem=(stem.Length==0 ? "Model" : stem)+suffix;
+        return SaveCopy(_owner,stem,format,()=>content,
+            _savePicker==null ? null : ext=>_savePicker($"save-copy:{stem}.{ext}"),_downloadCopy);
+    }
+
     private static Task<bool> SaveTexture(Form owner,int id,PreviewTexture texture,string format,
         Func<string,string?>? picker,Action<string,byte[]>? download) =>
         SaveCopy(owner,$"Texture-T{id}",format,()=>format switch
@@ -143,6 +156,7 @@ internal sealed partial class SceneEditor
                     throw new InvalidDataException("Texture preview budget exceeded (64 MiB).");
                 _strokes.Forget(id);
                 _paintDirty.Remove(id);
+                _overrides.Add(id);
                 _fixedImages[id] = texture;
                 ApplyPack();
                 _view.SetMode(WireView.Shading.Textured);

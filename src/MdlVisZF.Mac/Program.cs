@@ -22,7 +22,7 @@ public sealed class EditorDelegate : NSApplicationDelegate
     private static string? Pick(string extension)
     {
         if (extension.StartsWith("plugin-save:",StringComparison.Ordinal) ||
-            extension.StartsWith("screenshot:",StringComparison.Ordinal))
+            extension.StartsWith("save-copy:",StringComparison.Ordinal))
         {
             using var target=NSSavePanel.SavePanel;
             target.NameFieldStringValue=extension[(extension.IndexOf(':')+1)..];

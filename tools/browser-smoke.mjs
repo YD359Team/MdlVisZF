@@ -297,9 +297,20 @@ try {
     }
     const [skinPicker] = await Promise.all([page.waitForEvent("filechooser",{timeout:15000}),click(/Open MDX/)]);
     await Promise.all([oneMesh(),skinPicker.setFiles({name:"Weights.mdx",mimeType:"application/octet-stream",buffer:lowWeights})]);
-    await click(/^Vertices$/);
-    await click(/^Object$/);
+    async function downloadChecks() {
+        const [file]=await Promise.all([page.waitForEvent("download",{timeout:12000}),click(/^Save report…$/)]);
+        if (!file.suggestedFilename().endsWith("-checks.txt")) throw new Error("Missing check report name");
+        return readFile(await file.path(),"utf8");
+    }
+    await more(10);
+    const checksText=await downloadChecks();
+    if (!checksText.includes("G0 · ") || !checksText.includes("Sum 60 of 255") ||
+        !checksText.includes("Sampled bounds")) throw new Error("Missing binding evidence or bounds");
+    await page.getByRole("button",{name:/^Export MDX copy$/,disabled:true}).waitFor({state:"attached",timeout:5000});
+    await click(/^G0 · Weight total · /);
     await click(/^Normalize$/);
+    await click(/^Object$/);
+    console.log("Verified text report, selection of flagged weights and targeted normalization");
     const normalized = await transform();
     for (let i=skinStart; i<skinEnd; i+=8)
         if (normalized[i]!==lowWeights[i] || normalized[i+4]!==255) throw new Error("Normalize changed a bone or missed a row");
@@ -750,12 +761,24 @@ try {
     }
     await checkSolid();
     console.log("MDX 1200 rendered without embedded images");
+    await more(10);
+    const offlineReport=await downloadChecks();
+    if (!offlineReport.includes("T0 · Unresolved · Textures\\Crystal.blp") ||
+        !offlineReport.includes("T1 · Replaceable · #1 Team color"))
+        throw new Error("Missing texture or replaceable status");
+    await click(/^Textures · 1$/);
+    await click(/^T0 · Unresolved$/);
+    await page.getByRole("button",{name:/^Load texture…$/}).waitFor({state:"attached",timeout:5000});
     // Synthetic 8x8 raw BGRA JPEG BLP1 stored at textures/CRYSTAL.blp.
     const pack = Buffer.from("UEsDBBQAAAAIAIgCnF2LVBNxNgEAAAICAAAUAAAAdGV4dHVyZXMvQ1JZU1RBTC5ibHBz8gkwZIACDiiGARZGBorAP8q0M6QA8f8b/98x8Dmm5CelgvlAkdsMzgyMFIL/BxhEOICe5WBxFmTwFWSIFGTwFmT4f4RBnoGBkRWiBuYMRiZmFlY2dg5OLm6ggq0CDEyMzMxMLMysrCwsQNlaoDwDiyCrkKKhI5twYCK7UqGIUePEhRzKThsPigZd/KBinFTUxMklJi4hKaWqpq6hqWViamZuYWnl7OLq5u7h6RUcEhoWHhEZlZySmpaekZlVXFJaVl5RWdXc0trW3tHZNWnylKnTps+YOWvR4iVLly1fsXLVps1btm7bvmPnrkOHjxw9dvzEyVOXLl+5eu36jZu3Hj56/OTps+cvXr76+Onzl6/fvv/4+ev/LQY+FmcGX4ZIBm8GBnuGf9avf95f/5Jp//6u/zcBUEsBAhQDFAAAAAgAiAKcXYtUE3E2AQAAAgIAABQAAAAAAAAAAAAAAIABAAAAAHRleHR1cmVzL0NSWVNUQUwuYmxwUEsFBgAAAAABAAEAQgAAAGgBAAAAAA==","base64");
     const [packs] = await Promise.all([page.waitForEvent("filechooser",{timeout:15000}),more(1)]);
     await packs.setFiles({name:"Art.zip",mimeType:"application/zip",buffer:pack});
     await page.getByRole("button",{name:/ZIP 1\/1/}).waitFor({state:"attached",timeout:10000});
-    console.log("Resolved JPEG BLP from ZIP");
+    await more(10);
+    if (!(await downloadChecks()).includes("T0 · Texture ZIP · Textures\\Crystal.blp"))
+        throw new Error("Texture ZIP source missing");
+    await click(/^Close$/);
+    console.log("Verified texture sources, replaceable slots, outliner navigation and JPEG BLP from ZIP");
     await click(/^Detach$/);
     await checkSolid();
     await Promise.all([loaded(), more(-1)]);
