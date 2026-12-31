@@ -11,10 +11,11 @@ The demo opens a synthetic crystal model.
 Click a crystal to inspect its material, try **Next LOD**, or choose **Open MDX** for a local file.
 **More → Reload demo** brings back the example. Browser files stay local and the browser host does not load DLLs.
 
-### 0.3.0 development
+### What’s new in 0.3.0
 
 Grow or shrink a selection with **]** or **[**. Use **Shift+L** for an edge loop
-and **Shift+R** for a ring. **Y** cuts a seam in Edge mode or splits a patch
+and **Shift+R** for a ring. Press **G** twice to slide an edge path.
+**Y** cuts a seam in Edge mode or splits a patch
 in Face mode. [UV layout](#assign-materials-and-edit-uvs) can find overlapping
 or collapsed faces before painting. In Weight Paint, **Shift+drag** smooths
 HD weights. In **Pose → Graph**, Shift+click to select multiple keys and
@@ -35,17 +36,7 @@ In [Effects](#effects-and-paint), add a particle tail or trigger a burst at the
 moment a weapon connects. **FX keys** puts the selected channel above the
 timeline. Weapon trails also follow animated width, opacity, color and atlas tiles.
 
-The public demo and stable downloads below are still on 0.2.1.
-
-### What’s new in 0.2.1
-
-ZeppelinForms 0.22.2 supplies indexed wireframes in both the viewport and
-UV editor. Texture painting and undo share a display bitmap with the UV
-panel. The browser handles interrupted strokes and button combinations.
-Playback reuses bone matrices, including in ribbon effects and split-view animation previews.
-See [build and rendering checks](docs/platforms.md).
-
-## [Download 0.2.1](https://github.com/YD359Team/MdlVisZF/releases/tag/v0.2.1)
+## [Download 0.3.0](https://github.com/YD359Team/MdlVisZF/releases/tag/v0.3.0)
 
 For development snapshots see [Windows and Linux CI](https://github.com/YD359Team/MdlVisZF/actions/workflows/ci.yml), [macOS preview](https://github.com/YD359Team/MdlVisZF/actions/workflows/mac-preview.yml) or [Browser preview](https://github.com/YD359Team/MdlVisZF/actions/workflows/browser.yml).
 Each build includes GeometryDemo.mdx. See [Build and run](docs/platforms.md) for dependencies and limitations.
@@ -54,10 +45,10 @@ Each build includes GeometryDemo.mdx. See [Build and run](docs/platforms.md) for
 | --- | --- |
 | Windows x64 | Extract the ZIP and start MdlVisZF.Desktop.exe |
 | Linux x64 | Extract the tar.gz and run `./MdlVisZF.Linux` |
-| macOS 15+ (Intel and Apple Silicon, experimental) | Unpack the ZIP and open MdlVisZF.app |
+| macOS 15+ (Intel and Apple Silicon, experimental) | Unpack the separately published universal ZIP and open MdlVisZF.app |
 | Browser (WebAssembly) | Serve the extracted files over HTTP and open index.html |
 
-See [0.2.1 changes](docs/releases/0.2.1.md) and [Loop Cut, Graph and animated materials](docs/interaction.md#loop-cut-graph-and-animated-materials).
+See [0.3.0 changes](docs/releases/0.3.0.md) and the [interaction guide](docs/interaction.md).
 
 ## Start a model
 

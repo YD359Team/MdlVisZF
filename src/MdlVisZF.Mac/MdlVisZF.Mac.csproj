@@ -8,8 +8,8 @@
     <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
     <ApplicationId>dev.yd359team.mdlviszf</ApplicationId>
     <ApplicationTitle>MdlVisZF</ApplicationTitle>
-    <ApplicationVersion>3</ApplicationVersion>
-    <ApplicationDisplayVersion>0.2.1</ApplicationDisplayVersion>
+    <ApplicationVersion>4</ApplicationVersion>
+    <ApplicationDisplayVersion>0.3.0</ApplicationDisplayVersion>
     <PublishTrimmed>true</PublishTrimmed>
     <TrimMode>copy</TrimMode>
   </PropertyGroup>

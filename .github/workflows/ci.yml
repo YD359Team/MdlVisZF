@@ -79,7 +79,7 @@ jobs:
           path: MdlVisZF-linux-x64.tar.gz
 
   release:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release MdlVisZF 0.2.1')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release MdlVisZF 0.3.0')
     needs: [build, linux]
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -100,7 +100,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          grep -Fq '<Version>0.2.1</Version>' Directory.Build.props
+          grep -Fq '<Version>0.3.0</Version>' Directory.Build.props
           run=$(gh run list --workflow browser.yml --branch main --commit "$GITHUB_SHA" --event push --json databaseId --jq '.[0].databaseId')
           test -n "$run"
           for attempt in {1..80}; do
@@ -116,23 +116,28 @@ jobs:
         run: |
           set -euo pipefail
           mkdir dist
+          test -s docs/releases/0.3.0.md
+          test -s web/index.html && test -s web/GeometryDemo.mdx && test -d web/_framework
           test -s builds/MdlVisZF-win-x64-preview/MdlVisZF.Desktop.exe
-          (cd builds/MdlVisZF-win-x64-preview && zip -qr ../../dist/MdlVisZF-0.2.1-win-x64.zip .)
-          (cd web && zip -qr ../dist/MdlVisZF-0.2.1-browser.zip .)
-          cp builds/MdlVisZF-linux-x64/MdlVisZF-linux-x64.tar.gz dist/MdlVisZF-0.2.1-linux-x64.tar.gz
+          (cd builds/MdlVisZF-win-x64-preview && zip -qr ../../dist/MdlVisZF-0.3.0-win-x64.zip .)
+          (cd web && zip -qr ../dist/MdlVisZF-0.3.0-browser.zip .)
+          cp builds/MdlVisZF-linux-x64/MdlVisZF-linux-x64.tar.gz dist/MdlVisZF-0.3.0-linux-x64.tar.gz
           cd dist
           for archive in *.zip; do unzip -tq "$archive"; done
           tar -tzf *.tar.gz >/dev/null
           sha256sum MdlVisZF-* > SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
-      - name: Publish v0.2.1
+      - name: Publish v0.3.0
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release create v0.2.1 dist/* --target "$GITHUB_SHA" --title "MdlVisZF 0.2.1" --notes-file docs/releases/0.2.1.md
-          gh release view v0.2.1 --json url,isDraft,isPrerelease,assets --jq '[.url,.isDraft,.isPrerelease,(.assets[].name)]'
-          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.2.1" --jq .object.sha | grep -Fx "$GITHUB_SHA"
+          gh release create v0.3.0 dist/* --target "$GITHUB_SHA" --title "MdlVisZF 0.3.0" --notes-file docs/releases/0.3.0.md
+          gh release view v0.3.0 --json url,isDraft,isPrerelease,assets --jq '[.url,.isDraft,.isPrerelease,(.assets[].name)]'
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.3.0" --jq .object.sha | grep -Fx "$GITHUB_SHA"
+          gh release download v0.3.0 --dir published
+          cmp dist/SHA256SUMS.txt published/SHA256SUMS.txt
+          (cd published && sha256sum -c SHA256SUMS.txt)
 
   publish-mac:
     needs: release
@@ -141,4 +146,4 @@ jobs:
       contents: write
     uses: ./.github/workflows/mac-release.yml
     with:
-      tag: v0.2.1
+      tag: v0.3.0

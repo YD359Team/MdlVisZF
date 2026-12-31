@@ -146,14 +146,15 @@ The release job publishes Windows, Linux and web independently. **Publish macOS*
 then checks for a tested universal ZIP from a successful macOS preview (push or
 manual) or an older CI push on the tag commit or the merged second parent. The latter must have identical files apart
 from CI orchestration and the same Mac build steps. The runner label may differ.
-When no eligible archive remains, the workflow builds the exact tag commit,
+When no eligible archive remains, automatic publication uses macos-26 for the
+tag build so it can run separately from macos-15 previews. The workflow builds the exact tag commit,
 checks both architectures, verifies the signature and launches the native app.
 
 For an existing release, open [Publish macOS](https://github.com/YD359Team/MdlVisZF/actions/workflows/mac-release.yml)
-and choose **Run workflow** on **main**. Enter the existing tag (e.g. v0.2.1).
+and choose **Run workflow** on **main**. Enter the existing tag (e.g. v0.3.0).
 Use **rebuild** to bypass a missing or damaged CI artifact. Select macos-26
 if macos-15 has a long queue, or vice versa. A main push with the exact commit
-subject and message `Recover macOS v0.2.1` also starts recovery for that tag.
+subject and message `Recover macOS v0.3.0` also starts recovery for that tag.
 The uploader never replaces existing release files. If the ZIP is already
 published it verifies its structure and checksum and uploads only a missing
 checksum. Inspect any mismatched file before taking further action.

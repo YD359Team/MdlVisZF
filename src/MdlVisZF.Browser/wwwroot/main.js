@@ -1,6 +1,6 @@
 import { dotnet } from "./_framework/dotnet.js";
 import * as zf from "./zf.js?v=0.22.2";
-import * as model from "./model.js?v=0.2.1";
+import * as model from "./model.js?v=0.3.0";
 
 const status = document.getElementById("status");
 try {
