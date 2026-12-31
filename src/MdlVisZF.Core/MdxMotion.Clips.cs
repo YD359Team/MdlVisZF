@@ -6,7 +6,7 @@ public sealed partial class MdxMotion
 {
     internal long NextStart => Math.Max(Clips.Select(c => (long)c.End).DefaultIfEmpty(-150).Max(),
         _tracks.Values.SelectMany(t => t).Where(t => t.Global < 0 && t.Keys.Length > 0)
-            .Select(t => (long)t.Keys[^1].Time).DefaultIfEmpty(-150).Max()) + 150;
+            .Select(t => (long)t.PlaybackKeys[^1].Time).DefaultIfEmpty(-150).Max()) + 150;
 
     internal Dictionary<int,byte[]> RemapClip(int index, MotionClip? target, bool copy)
     {
@@ -29,6 +29,7 @@ public sealed partial class MdxMotion
             foreach (var track in tracks)
             {
                 if (track.Global >= 0) { result.Add(track); continue; }
+                bool touched = false;
                 var keys = new List<Key>();
                 int previous = -1;
                 foreach (var key in track.Keys)
@@ -38,14 +39,16 @@ public sealed partial class MdxMotion
                         throw new InvalidOperationException("Destination contains keys outside the clip.");
                     if (!inside || copy) keys.Add(key);
                     if (!inside) continue;
-                    edited = true;
+                    track.RequireOrderedKeys();
+                    touched = edited = true;
                     if (target == null) continue;
                     int time = Map(key.Time);
                     if (time <= previous) throw new InvalidOperationException("Key collision. Choose a longer duration.");
                     previous = time;
                     keys.Add(key with { Time = time });
                 }
-                if (keys.Count > 0 || track.Keys.Length == 0)
+                if (!touched) result.Add(track);
+                else if (keys.Count > 0)
                     result.Add(track with { Keys = keys.OrderBy(k => k.Time).ToArray() });
             }
             if (edited) changes.Add(id, Encode(result));

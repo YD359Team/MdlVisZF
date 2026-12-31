@@ -10,9 +10,9 @@ must also work in the browser.
 | --- | --- | --- |
 | Mesh editing | Linked selection, face splits, edge loops and rings, grow and shrink, transform pivots and edge slide | Optional UV correction during slides |
 | UV editing | Island selection, seam paths, projection, packing, overlap and collapse checks, stretch overlay and UV corner picking | Box selection and UV alignment |
-| Export checks | Binding findings with vertex selection, texture sources and a text report with sampled bounds | Inspect material dependencies and unsupported animation tracks |
+| Export checks | Binding selection, texture sources, unordered and repeated key detection, reports with sampled bounds | Inspect material dependencies and unsupported animation tracks |
 | Weight painting | Selection mask, X-ray, visible-only, soft strokes, HD smoothing and normalization | Preview bone remapping across scenes |
-| Animation | Timeline, key sheet and multi-key Move, Rotate and Scale curves with numeric offsets | Tangent editing for spline channels |
+| Animation | Timeline, key sheet, multi-key curves, stable playback and undoable sorting of unordered bone keys | Compare conflicting values at one timestamp and edit spline tangents |
 | Effects | Textured particle heads and tails, timed bursts, eight PRE2 key channels and animated ribbon playback | Emitter node transforms, ribbon key editing and event markers |
 | MDL | Binary MDX remains the editable source | Text parser and diagnostics, then loss-aware export and round trips |
 

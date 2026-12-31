@@ -70,6 +70,31 @@ internal sealed partial class SceneEditor
         History(false);
         if (_document.HasEdits || !_document.ExportGeometry().SequenceEqual(rig))
             throw new Exception("Repair undo changed the original");
-        Console.WriteLine("Verified export report, texture sources, hidden LOD selection and targeted repair.");
+        var raw = StarterModel.Cube();
+        int offset = raw.AsSpan().IndexOf("KGTR"u8)+16;
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(raw.AsSpan(offset),1200);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(raw.AsSpan(offset+32),800);
+        LoadModel("timing.mdx",new MemoryStream(raw,false));
+        ShowExportChecks();
+        void ClickCommand(Button command)
+        {
+            _owner.UpdateLayout();
+            var pos = command.GetAbsolutePosition();
+            HeadlessInput.Click(_owner,pos.X+command.ActualSize.Width/2,pos.Y+command.ActualSize.Height/2);
+        }
+        var timing = CheckExport(_document!);
+        if (!Encoding.UTF8.GetString(ReportBytes(_document!,timing)).Contains("first at 800 ms"))
+            throw new Exception("Missing repeated timestamp");
+        ClickCommand(_properties.Children.OfType<Button>().Single(b=>b.Text=="#0 · Move · Conflict"));
+        if (_view.FrameMs!=800 || _document!.CanUndo) throw new Exception("Key conflict navigation");
+        ClickCommand(_properties.Children.OfType<ZeppelinForms.Forms.Controls.StackPanel>()
+            .SelectMany(line=>line.Children.OfType<Button>()).Single(b=>b.Text=="Sort keys"));
+        if (_document!.Motion.DiagnoseKeyOrder().Single() is not { Unordered: false, Conflicts: 1 } ||
+            _view.Motion!=_document.Motion || _view.FrameMs!=800)
+            throw new Exception("Stable sort did not update playback");
+        History(false);
+        if (!_document.ExportGeometry().SequenceEqual(raw) || _timingSummary.Text?.StartsWith("1 out")!=true)
+            throw new Exception("Sort undo did not refresh the original report");
+        Console.WriteLine("Verified export report, texture sources, hidden LOD selection, targeted repair and key order.");
     }
 }

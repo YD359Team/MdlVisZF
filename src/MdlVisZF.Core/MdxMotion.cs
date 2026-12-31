@@ -13,8 +13,19 @@ public sealed partial class MdxMotion
     internal readonly record struct Key(int Time, Vector4 Value, Vector4 In, Vector4 Out);
     internal sealed record Track(string Tag, uint Mode, int Global, Key[] Keys)
     {
+        // Keep the source order for encoding other channels on this node.
+        internal Key[]? SortedPreview { get; init; }
+        internal Key[] PlaybackKeys => SortedPreview ?? Keys;
+
+        internal void RequireOrderedKeys()
+        {
+            if (SortedPreview != null)
+                throw new InvalidOperationException($"Sort out-of-order {Tag} keys before editing this channel.");
+        }
+
         public Vector4 Sample(MotionClip clip, long elapsed, List<uint> durations, Vector4 fallback)
         {
+            var keys = PlaybackKeys;
             long start = clip.Start, end = clip.End;
             if (Global >= 0)
             {
@@ -24,19 +35,19 @@ public sealed partial class MdxMotion
                 elapsed %= end;
             }
             long time = start + elapsed;
-            int lo = 0, hi = Keys.Length;
+            int lo = 0, hi = keys.Length;
             while (lo < hi)
             {
                 int mid = (lo + hi) / 2;
-                if (Keys[mid].Time <= time) lo = mid + 1;
+                if (keys[mid].Time <= time) lo = mid + 1;
                 else hi = mid;
             }
-            bool before = lo > 0 && Keys[lo - 1].Time >= start;
-            bool after = lo < Keys.Length && Keys[lo].Time <= end;
-            if (!before) return after ? Keys[lo].Value : fallback;
-            var a = Keys[lo - 1];
+            bool before = lo > 0 && keys[lo - 1].Time >= start;
+            bool after = lo < keys.Length && keys[lo].Time <= end;
+            if (!before) return after ? keys[lo].Value : fallback;
+            var a = keys[lo - 1];
             if (!after || Mode == 0) return a.Value;
-            var b = Keys[lo];
+            var b = keys[lo];
             float t = (time - a.Time) / (float)(b.Time - a.Time);
             float u = 1 - t;
             if (Tag == "KGRT")
@@ -193,14 +204,19 @@ public sealed partial class MdxMotion
                         count >= 0 && count <= budget && (long)count * stride <= limit - stream.Position);
                     budget -= count;
                     var keys = new Key[count];
+                    bool unordered = false;
                     Vector4 Value() => new(Number(), Number(), Number(), tag == "KGRT" ? Number() : 0);
                     for (int i = 0; i < count; i++)
                     {
                         int time = r.ReadInt32();
-                        Check(i == 0 || time >= keys[i-1].Time);
+                        if (i > 0 && time < keys[i-1].Time) unordered = true;
                         keys[i] = new(time, Value(), mode > 1 ? Value() : default, mode > 1 ? Value() : default);
                     }
-                    tracks.Add(new(tag, mode, global, keys));
+                    tracks.Add(new(tag, mode, global, keys)
+                    {
+                        // Stable order keeps the last source key at an exact tie.
+                        SortedPreview = unordered ? keys.OrderBy(k => k.Time).ToArray() : null
+                    });
                 }
                 stream.Position += tail;
             }

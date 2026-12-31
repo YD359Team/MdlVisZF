@@ -527,7 +527,20 @@ to the model, changes the undo history or prevents MDX export.
    preview override or painted image can make a model look complete on one
    machine. Supply custom images separately at the paths recorded in MDX.
    Use **Refresh** after a game folder lookup finishes.
-4. **Save report…** writes every group and texture slot across all pages.
+4. **Keys** counts BONE and HELP tracks with out-of-order or repeated times.
+   Hover a row for the channel and sequence. A clickable row seeks to the
+   first repeated time in a local clip. The report uses absolute MDX times,
+   the timeline shows time relative to the start of the clip. Global tracks
+   have their own clock. A conflict means values or tangents differ.
+5. Playback, bounds sampling and baked FBX poses use time order. At an exact
+   tie the last key in file order wins. MDX keeps the original order until
+   you choose **Sort keys**. This command sorts all unordered bone and helper
+   tracks, preserves ties and tangents, and supports one-step Undo. Review
+   conflicts separately. Timing edits and transfers that would rewrite an
+   unordered track require sorting first. Global and spline channels keep
+   their existing editing restrictions.
+6. **Save report…** checks the live document again and writes every group,
+   affected track and texture slot across all pages.
    Check recorded paths before sharing the text. Bounds sampling follows
    **Model diagnostics** below. Use that panel to inspect boxes or collision
    shapes. Reopen Export checks after a repair to verify the result.

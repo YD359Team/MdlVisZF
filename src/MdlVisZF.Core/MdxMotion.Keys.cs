@@ -21,6 +21,7 @@ public sealed partial class MdxMotion
         var matches = tracks.Where(t => t.Tag == tag).ToArray();
         if (matches.Length > 1) throw new InvalidOperationException("Duplicate tracks are read-only.");
         var track = matches.FirstOrDefault();
+        track?.RequireOrderedKeys();
         if (track?.Global >= 0) throw new InvalidOperationException("Global tracks are read-only.");
         if (track?.Mode > 1) throw new InvalidOperationException("Spline tracks are read-only.");
         return track;

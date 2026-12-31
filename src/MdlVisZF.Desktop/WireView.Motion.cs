@@ -54,6 +54,7 @@ internal sealed partial class WireView
     {
         Pause();
         SetMotion(motion);
+        if (motion.Clips.Count == 0) return;
         _timeline.Keys = motion.KeyTimes(_sequence);
         BindSheet();
         Seek(ms);

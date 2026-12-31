@@ -731,6 +731,21 @@ try {
     })]);
     await checkSolid();
     console.log("Verified cube creation, playback controls, export and reopen");
+    const outOfOrder = Buffer.from(cube);
+    const moveStart = cube.indexOf("KGTR")+16;
+    cube.copy(outOfOrder,moveStart,moveStart+16,moveStart+32);
+    cube.copy(outOfOrder,moveStart+16,moveStart,moveStart+16);
+    const [orderPicker]=await Promise.all([page.waitForEvent("filechooser",{timeout:15000}),click(/Open MDX/)]);
+    await Promise.all([oneMesh(),orderPicker.setFiles({name:"Unordered.mdx",mimeType:"application/octet-stream",buffer:outOfOrder})]);
+    await more(10);
+    if (!(await downloadChecks()).includes("Node #0 · KGTR · local · out of order"))
+        throw new Error("Missing unordered key in report");
+    await click(/^Sort keys$/);
+    if (!(await transform()).equals(cube)) throw new Error("Sorting did not restore the animated cube");
+    await click(/^Undo$/);
+    await page.getByRole("button",{name:/^Sort keys$/}).waitFor({state:"attached",timeout:5000});
+    await page.getByRole("button",{name:/^Export MDX copy$/,disabled:true}).waitFor({state:"attached",timeout:5000});
+    console.log("Verified unordered animation diagnostics, stable sort and undo");
     const [picker] = await Promise.all([
         page.waitForEvent("filechooser", { timeout: 15000 }),
         click(/Open MDX/)

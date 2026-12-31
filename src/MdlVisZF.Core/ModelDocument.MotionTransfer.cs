@@ -93,6 +93,7 @@ public sealed partial class MdxMotion
             var incoming = track.Keys.Where(k => k.Time >= original.Start && k.Time <= original.End)
                 .Select(k => k with { Time = (int)(k.Time - original.Start + clip.Start) }).ToArray();
             if (incoming.Length == 0) continue;
+            track.RequireOrderedKeys();
             if (track.Tag == "KGTR" && factor != 1)
                 for (int i = 0; i < incoming.Length; i++)
                 {
@@ -106,6 +107,7 @@ public sealed partial class MdxMotion
             else
             {
                 var old = tracks[index];
+                old.RequireOrderedKeys();
                 if (old.Global >= 0 || old.Mode != track.Mode)
                     throw new InvalidOperationException("Target interpolation or global sequence differs.");
                 tracks[index] = old with { Keys = [..old.Keys,..incoming] };

@@ -16,7 +16,10 @@ Click a crystal to inspect its material, try **Next LOD**, or choose **Open MDX*
 Open **More → Export checks** in the active scene to find unweighted vertices,
 inspect broken bone references and see where preview textures came from.
 Select a finding to jump to the affected vertices, including hidden LODs.
-**Save report…** writes a UTF-8 text file with weights, recorded texture paths,
+Older files with unordered bone keys can now play. **Keys** lists the affected
+tracks and lets you jump to repeated times within clips. **Sort keys** keeps
+every key and can be undone in one step.
+**Save report…** writes a UTF-8 text file with weights, key timing, texture paths,
 sampled bounds and collision information. See the [walkthrough](docs/interaction.md#export-checks).
 
 The public demo and stable downloads are on 0.3.0.

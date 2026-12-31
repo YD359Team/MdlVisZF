@@ -228,6 +228,7 @@ internal sealed partial class SceneEditor
             {
                 _view.UpdateKeys(_document.Motion, _view.FrameMs);
                 UpdateEditBar();
+                if (_properties.Children.Contains(_timingSummary)) ShowExportChecks(CheckPage.Keys);
             }
             else RefreshRig(~id.Value);
             return;
