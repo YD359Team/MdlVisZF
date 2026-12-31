@@ -77,15 +77,6 @@ jobs:
         with:
           name: MdlVisZF-linux-x64
           path: MdlVisZF-linux-x64.tar.gz
-  mac:
-    if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main' || !(startsWith(github.event.head_commit.message, 'Release MdlVisZF ') || startsWith(github.event.head_commit.message, 'Recover macOS '))
-    # Supersede obsolete preview builds only. Release builds have their own queue.
-    concurrency:
-      group: mac-preview-${{ github.ref }}
-      cancel-in-progress: true
-    uses: ./.github/workflows/mac-build.yml
-    with:
-      commit: ${{ github.sha }}
 
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release MdlVisZF 0.2.1')

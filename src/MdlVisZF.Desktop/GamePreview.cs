@@ -52,7 +52,8 @@ internal sealed partial class SceneEditor
         var bar = new StackPanel
         {
             Docking = Dock.Top, Orientation = Orientation.Horizontal, Spacing = 5, Padding = new(6),
-            OverflowX = Overflow.Auto, Children = { _openGame, back, _favorite, _variant, _preview.GridButton() }
+            OverflowX = Overflow.Auto, Children = { _openGame, back, _favorite, _variant, _preview.GridButton(),
+                ScreenshotButton(_preview,()=>_selectedGame?.RelativePath ?? "Preview") }
         };
         EditorIcons.Set(_variant, EditorIcons.Lod, "Variant", "Next model variant");
         FavoriteIcon(false);

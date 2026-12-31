@@ -45,6 +45,7 @@ internal static class EditorIcons
     internal const string Merge = "M2 2L8 8 M3 8H8V3 M22 22L16 16 M21 16H16V21 M22 2L16 8 M21 8H16V3 M2 22L8 16 M3 16H8V21";
     internal const string Fill = "M3 20L11 4L21 20Z M8 16H16 M10 12H14";
     internal const string Extrude = "M2 11L12 16L22 11V17L12 22L2 17Z M12 16V22 M12 11V2 M8 6L12 2L16 6";
+    internal const string Camera = "M2 7H7L9 4H15L17 7H22V20H2Z M8 13C8 8 16 8 16 13C16 18 8 18 8 13Z";
     internal const string Image = "M2 4H22V20H2Z M2 17L8 11L14 17L18 13L22 17 M15 8H17V10H15Z";
     internal const string Back = "M21 12H3 M11 4L3 12L11 20";
     internal const string Star = "M12 2L15 9L22 10L17 15L18 22L12 18L6 22L7 15L2 10L9 9Z";

@@ -13,6 +13,7 @@ form.Shown += async (_, _) =>
     try
     {
         WireView.CheckParticleRendering();
+        WireView.CheckScreenshots();
         if (platform is ZeppelinForms.Headless.HeadlessPlatform) form.CheckParticleControls();
         await form.CheckReplacements(demo);
         Environment.Exit(0);

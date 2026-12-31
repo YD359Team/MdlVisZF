@@ -11,6 +11,19 @@ Start with the task a model author is trying to complete. Check how Blender hand
 - Next LOD keeps the camera and the same reference bounds, including geometry on hidden levels. This makes a misplaced shoulder pad visible even when it changes the silhouette. A remote outlier can make the initial framing loose.
 - Manual check with GeometryDemo.mdx — zoom toward the right octahedron, pan, rotate, cycle twice. The octahedron should return to the same screen location. Release outside the viewport and return to check for stuck drags.
 
+## Transparent screenshots
+
+The camera button belongs to its own viewport. Capture from scene B or from
+the game preview without replacing scene A. Pick the format and framing at
+the moment to capture. Pause or scrub first for exact timing. The renderer
+freezes the image before the save dialog opens. Cancel or save should preserve
+the playhead, selection and history.
+
+Try the same frame with a mesh selected and then deselected. The silhouette
+and colors should match. Trimmed bounds include visible effects. Full view
+retains transparent padding for comparing poses. In Wire mode, capture the
+textured surfaces so the editing wire overlay stays out of the image.
+
 ## Selection checks
 
 1. Open GeometryDemo.mdx and click a crystal after zooming and panning. Check the gold outline, selected tree node and eight triangles in Properties.

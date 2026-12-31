@@ -56,7 +56,19 @@ dotnet build src/MdlVisZF.Mac -c Release -t:Run
 
 Use the Pointer button to navigate with a trackpad. The host uses AppKit's file picker.
 This development build has no Developer ID signing or notarization. If your Mac blocks
-the downloaded app, build it from source. CI checks both binary architectures and runs the app on Intel.
+the downloaded app, build it from source. CI checks both binary architectures and launches the app on the selected runner.
+
+### macOS preview builds
+
+[macOS preview](https://github.com/YD359Team/MdlVisZF/actions/workflows/mac-preview.yml)
+runs separately from Windows and Linux CI. A push that changes the Mac host,
+shared project settings, archive build or macOS workflow requests a fresh build.
+Pull requests also cover shared application code. Routine development pushes
+leave the current macOS job alone. For a particular revision, choose **Run workflow**,
+select the branch and pick macos-15 or macos-26. GitHub shows this button once
+the workflow is on the default branch. The artifact is **MdlVisZF-mac-universal**.
+The 30-minute job limit applies to runner execution. Queue time depends on
+GitHub-hosted capacity.
 
 ## Rendering checks for ZeppelinForms 0.22.2
 
@@ -131,8 +143,8 @@ install -Dm644 MdlVisZF.Linux.desktop "$data/applications/MdlVisZF.Linux.desktop
 ## Publishing or repairing a macOS release
 
 The release job publishes Windows, Linux and web independently. **Publish macOS**
-then checks for a tested universal ZIP from a successful push CI run on this tag's
-commit or the merged second parent. The latter must have identical files apart
+then checks for a tested universal ZIP from a successful macOS preview (push or
+manual) or an older CI push on the tag commit or the merged second parent. The latter must have identical files apart
 from CI orchestration and the same Mac build steps. The runner label may differ.
 When no eligible archive remains, the workflow builds the exact tag commit,
 checks both architectures, verifies the signature and launches the native app.

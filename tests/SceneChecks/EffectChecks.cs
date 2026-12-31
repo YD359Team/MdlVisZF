@@ -45,7 +45,8 @@ internal sealed partial class WireView
             Array.Fill(view._depth,depth);
             view._position=view._fxClock=ms;
             view._sources=[assets.Emitters.Single() with { Display=mode }];
-            view.PaintParticles(Matrix4x4.Identity,50,64,64,new Rectangle(0,0,size,size),size,size);
+            view.PaintParticles(Matrix4x4.Identity,50,64,64,new Rectangle(0,0,size,size),
+                new(size,size,view._rgba,view._depth,true,false));
             int red=0,green=0;
             for (int i=0;i<view._rgba.Length;i+=4)
             {

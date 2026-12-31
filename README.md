@@ -28,6 +28,9 @@ selection center, mesh center or model origin. Pin a vertex or edge center,
 then select the moving part to rotate around the hinge. **Set coordinates…**
 accepts a point in model units.
 
+Use the **camera** in either viewport or the desktop asset preview to save
+a [transparent PNG or lossless WebP](#model-screenshots).
+
 In [Effects](#effects-and-paint), add a particle tail or trigger a burst at the
 moment a weapon connects. **FX keys** puts the selected channel above the
 timeline. Weapon trails also follow animated width, opacity, color and atlas tiles.
@@ -44,7 +47,7 @@ See [build and rendering checks](docs/platforms.md).
 
 ## [Download 0.2.1](https://github.com/YD359Team/MdlVisZF/releases/tag/v0.2.1)
 
-For development snapshots see [desktop CI](https://github.com/YD359Team/MdlVisZF/actions/workflows/ci.yml) or [Browser preview](https://github.com/YD359Team/MdlVisZF/actions/workflows/browser.yml).
+For development snapshots see [Windows and Linux CI](https://github.com/YD359Team/MdlVisZF/actions/workflows/ci.yml), [macOS preview](https://github.com/YD359Team/MdlVisZF/actions/workflows/mac-preview.yml) or [Browser preview](https://github.com/YD359Team/MdlVisZF/actions/workflows/browser.yml).
 Each build includes GeometryDemo.mdx. See [Build and run](docs/platforms.md) for dependencies and limitations.
 
 | Host | Launch |
@@ -499,6 +502,24 @@ rejects topology changes on unrecognized attribute layouts. Normals and tangents
 are preserved without recomputation. Use **More → Model diagnostics** for sampled bounds, opt-in expansion during export and separate collision box or sphere edits. Geometry edits alone leave bounds, collision and animation tracks unchanged.
 This can cause culling or animation mismatches in game. The exported bytes are
 reparsed before writing. Only synthetic files have been tested.
+
+### Model screenshots
+
+Choose the camera icon in **3D View** or **Preview**. Pick **PNG** or
+**WebP** and one of two frames.
+
+- **Trimmed** removes transparent margins, leaving up to two pixels around the model.
+- **Full view** keeps the viewport aspect and framing for comparison or compositing.
+
+The image uses the current pose, visible meshes, LOD, camera, team color and
+visible particle and ribbon effects. Guides, selection, floor shadow and UI stay
+out of the file. Solid mode keeps solid shading. Wire mode captures textured
+surfaces. Use **Fit view** first if part of the model is outside the frame.
+
+The software renderer caps the longer edge at 2,048 pixels and uses four samples
+per pixel up to 1,048,576 output pixels. The browser downloads the image locally.
+Desktop asks for a new file. Saving a screenshot leaves the document and undo
+history untouched.
 
 ### Effects and paint
 

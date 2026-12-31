@@ -14,13 +14,14 @@ internal sealed partial class WireView
 
     // Sample backwards from the playhead rather than accumulating trail points
     // across frames. Seeking backwards produces the same geometry as playback.
-    private void PaintRibbons(Matrix4x4 rotation,float scale,float cx,float cy,Rectangle rect,int w,int h)
+    private void PaintRibbons(Matrix4x4 rotation,float scale,float cx,float cy,Rectangle rect,ModelTarget target)
     {
         if (!HasRibbons) return;
+        int w=target.Width,h=target.Height;
         var motion=Motion!;
         _ribbonTimes.Clear();
         int poseLimit=Math.Clamp(32768/Math.Max(1,motion.Nodes.Count),4,64);
-        int budget=2_000_000;
+        int budget=target.Capture?24_000_000:2_000_000;
         var lens=Lens;
         Vector3 Project(Vector3 p)
         {
@@ -35,7 +36,7 @@ internal sealed partial class WireView
                 r.Rows is <1 or >1024 || r.Columns is <1 or >1024) continue;
             float length=Math.Min(_position*.001f,r.Life);
             int steps=(int)Math.Clamp(Math.Ceiling((double)length*r.Rate),1,poseLimit-1);
-            var texture=Mode==Shading.Textured ? _materials.GetValueOrDefault((uint)r.Material).Image : null;
+            var texture=target.Textured ? _materials.GetValueOrDefault((uint)r.Material).Image : null;
             Vector3 top=default,bottom=default;
             bool connected=false;
             for (int i=0;i<=steps;i++)
@@ -69,9 +70,10 @@ internal sealed partial class WireView
                     float u=(edge.Tile%r.Columns+length*(i-1)/steps/r.Life)/r.Columns;
                     float next=(edge.Tile%r.Columns+age/r.Life)/r.Columns;
                     Raster(lens,top,bottom,b,new(u,v),new(u,vEnd),new(next,vEnd),
-                        texture,0,0,w,h,_rgba,_depth,ref budget,ribbon:tint);
+                        texture,0,0,w,h,target.Pixels,target.Depth,ref budget,ribbon:tint);
                     Raster(lens,top,b,a,new(u,v),new(next,vEnd),new(next,v),
-                        texture,0,0,w,h,_rgba,_depth,ref budget,ribbon:tint);
+                        texture,0,0,w,h,target.Pixels,target.Depth,ref budget,ribbon:tint);
+                    if (budget<0 && target.Capture) throw new InvalidOperationException("Trail overdraw limit reached. Zoom out and try again.");
                     if (budget<0) return;
                 }
                 top=a; bottom=b; connected=true;

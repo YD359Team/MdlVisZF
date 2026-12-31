@@ -70,6 +70,8 @@ internal sealed partial class SceneEditor
     public SceneEditor(InspectorForm owner, bool second, string? initialPath, Func<string, string?>? nativePicker = null, Action<string, byte[]>? download = null)
     {
         _owner = owner;
+        _screenshotPicker=nativePicker;
+        _screenshotDownload=download;
         _second = second;
         _splitButton.IsVisible = !second;
         _splitButton.Click += (_, _) => owner.ToggleSplit();
@@ -184,7 +186,8 @@ internal sealed partial class SceneEditor
         minus.Click += (_, _) => _view.Zoom(-1);
         SetupTextures(nativePicker, download);
         SetupPacks(nativePicker);
-        Button[] navigation = [tool, reset, _lod, _clear, _mode, _view.GridButton(), _view.ProjectionButton(), _view.ViewButton()];
+        Button[] navigation = [tool, reset, _lod, _clear, _mode, _view.GridButton(), _view.ProjectionButton(), _view.ViewButton(),
+            ScreenshotButton(_view,()=>_screenshotName)];
         var viewTools = ToolGroup();
         foreach (var button in navigation) viewTools.Children.Add(button);
         var viewportTools = new WrapPanel
@@ -347,6 +350,7 @@ internal sealed partial class SceneEditor
     private void LoadModel(string path, Stream? input = null, bool? archiveHd = null)
     {
         ReturnToEditor();
+        _screenshotName=path;
         _activeMesh = -1;
         _view.SetVertexMode(false);
         _view.SmoothBrush = false;

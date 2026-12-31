@@ -115,6 +115,14 @@ internal sealed partial class WireView : InteractiveControl
         }
     }
 
+    private (Matrix4x4 Rotation,float Scale,float X,float Y) CameraFrame(Rectangle rect)
+    {
+        float halfWidth=rect.Width/2,halfHeight=rect.Height/2;
+        var rotation=Matrix4x4.CreateRotationZ(_camera.Yaw)*Matrix4x4.CreateRotationX(-_camera.Pitch);
+        return (rotation,Math.Min(halfWidth,halfHeight)*.93f*_camera.Zoom,
+            halfWidth+_camera.Offset.X,halfHeight+_camera.Offset.Y);
+    }
+
     protected override void DrawContent(Graphics g)
     {
         var rect = LocalBounds;
@@ -123,11 +131,7 @@ internal sealed partial class WireView : InteractiveControl
         g.ClipRect(rect);
         g.FillRadialGradient(rect, default, Studio,
             new Point(rect.Width*.48f, rect.Height*.38f), Math.Max(rect.Width,rect.Height)*.72f);
-        float cx = rect.Width / 2f, cy = rect.Height / 2f;
-        float scale = Math.Min(cx, cy) * 0.93f * _camera.Zoom;
-        cx += _camera.Offset.X;
-        cy += _camera.Offset.Y;
-        var rotation = Matrix4x4.CreateRotationZ(_camera.Yaw) * Matrix4x4.CreateRotationX(-_camera.Pitch);
+        var (rotation,scale,cx,cy)=CameraFrame(rect);
         var lens = Lens;
         Point Project(Vector3 p)
         {

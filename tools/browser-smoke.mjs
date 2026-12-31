@@ -72,6 +72,30 @@ try {
         for (let i=0; i<index; i++) await page.keyboard.press("ArrowDown");
         await page.keyboard.press("Enter");
     }
+    async function capture(index,ext) {
+        await click(/^Model screenshot$/);
+        const [file]=await Promise.all([page.waitForEvent("download",{timeout:12000}),choose(index)]);
+        if (!file.suggestedFilename().endsWith("-view."+ext)) throw new Error("Unexpected screenshot filename");
+        const bytes=await readFile(await file.path());
+        if (ext==="webp" && bytes.toString("ascii",8,16)!=="WEBPVP8L") throw new Error("Expected lossless WebP");
+        return page.evaluate(async ({ext,base64})=>{
+            const image=await createImageBitmap(await (await fetch("data:image/"+ext+";base64,"+base64)).blob());
+            const {width,height}=image;
+            const ctx=new OffscreenCanvas(width,height).getContext("2d");
+            ctx.drawImage(image,0,0);
+            const data=ctx.getImageData(0,0,width,height).data;
+            let visible=0;
+            for(let i=3;i<data.length;i+=4) if(data[i]>0) visible++;
+            return {width,height,visible,corner:data[3]};
+        },{ext,base64:bytes.toString("base64")});
+    }
+    const cutout=await capture(0,"png");
+    const whole=await capture(-1,"webp");
+    if (cutout.corner || whole.corner || cutout.visible<500 || cutout.visible!==whole.visible ||
+        cutout.width*cutout.height>=whole.width*whole.height)
+        throw new Error("Screenshot bounds or transparency "+JSON.stringify({cutout,whole}));
+    console.log("Verified transparent PNG and WebP screenshots",cutout,whole);
+
     async function more(index) {
         await click(/^More ›$/);
         await choose(index);
