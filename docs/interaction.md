@@ -151,7 +151,9 @@ selection. Clips collapses the list to recover horizontal room. The Outliner
 and next-clip button update the active row. The time ruler shows seconds and
 the status shows milliseconds. Dragging pauses playback. The right edge shows
 the last pose even on looping clips. Gold ticks represent local bone and helper
-keys. Independently timed global tracks are excluded.
+keys. Purple ticks mark particle keys. Independently timed global tracks are excluded.
+Focus the ruler and press Left or Right to step 40 ms, Ctrl+Left or Ctrl+Right
+to jump between keys, or Home and End to reach the ends of the clip.
 
 Check that an asset without sequences hides the timeline. In the animated cube sample, drag
 Stand to 0.8 seconds and switch to Stand Spin, which should reset to zero.
@@ -281,6 +283,11 @@ must restore the unfiltered library without a rescan or changing the tree
 layout. Compare the count in List. Check this manually with local archives.
 
 ## Materials and UV0
+
+Use the wheel to zoom around the pointer and middle drag to pan. **Fit UV**
+centers the base tile. **UV coverage** masks the texture to the selected faces
+or, with no face selection, to the whole mesh. The overlay covers the base
+tile only. These view changes leave UV coordinates and undo history intact.
 
 The geoset material workflow from War3 Model Editor and the texture coordinate
 tools in MDLvis (rel1.40/unTex.pas) share the active 3D selection here.

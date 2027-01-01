@@ -7,6 +7,10 @@ try {
     const url = process.argv[2] ?? "http://localhost:8164/MdlVisZF/";
     const errors = [];
     const writes = [];
+    // AOT can run the export loop fast enough to hit Chromium's burst limit.
+    // Pace the test driver while still checking each individual download.
+    let lastDownload = -Infinity;
+    page.on("download", () => { lastDownload = performance.now(); });
     page.on("pageerror", e => errors.push(e.message));
     page.on("console", m => console.log(m.text()));
     page.on("request", req => {
@@ -14,6 +18,10 @@ try {
     });
 
     async function click(name, pane = 0) {
+        if (name instanceof RegExp && name.test("Export MDX copy")) {
+            const wait = 180 - (performance.now() - lastDownload);
+            if (wait > 0) await page.waitForTimeout(wait);
+        }
         const button = page.getByRole("button", { name }).nth(pane);
         await button.waitFor({ state: "attached", timeout: 20000 });
         // The accessibility mirror can update before the canvas completes layout.
@@ -422,7 +430,18 @@ try {
         null, {timeout: 5000});
     await click(/^Clips$/);
     await click(/^Clips$/);
-    console.log("Verified timeline scrub and clips panel controls");
+    await page.mouse.click(rail.x + rail.width/2, rail.y + rail.height/2);
+    async function seekKey(key, expected) {
+        await page.keyboard.press(key);
+        await page.waitForFunction(value => Number(document.querySelector('[role="slider"]')?.getAttribute("aria-valuenow")) === value,
+            expected, {timeout: 5000});
+    }
+    await seekKey("Home",0);
+    await seekKey("ArrowRight",40);
+    await seekKey("Control+ArrowRight",800);
+    await seekKey("End",1600);
+    await seekKey("Control+ArrowLeft",800);
+    console.log("Verified ZF timeline scrub, keyboard, markers and clips panel controls");
     await click(/^Rest$/);
     const [cubeFile] = await Promise.all([
         page.waitForEvent("download", {timeout:15000}), click(/Export MDX copy/)
@@ -883,7 +902,20 @@ try {
     if (mats < 0 || assigned.readUInt32LE(mats+8+4*assigned.readUInt32LE(mats+4)) !== 1)
         throw new Error("Material assignment missing");
     await click(/^Undo$/);
+    const exportButton = page.getByRole("button",{name:/^Export MDX copy$/}).first();
+    const beforeUvNavigation = await exportButton.isEnabled();
     await click(/^UV$/);
+    await click(/^UV coverage$/);
+    const uvFit = await page.getByRole("button",{name:/^Fit UV$/}).boundingBox();
+    await page.mouse.move(uvFit.x-120,uvFit.y+96);
+    await page.mouse.wheel(0,-120);
+    await page.mouse.down({button:"middle"});
+    await page.mouse.move(uvFit.x-92,uvFit.y+113,{steps:4});
+    await page.mouse.up({button:"middle"});
+    await click(/^Fit UV$/);
+    await click(/^UV coverage$/);
+    if (await exportButton.isEnabled() !== beforeUvNavigation) throw new Error("UV view navigation changed export state");
+    console.log("Verified UV coverage, zoom, pan and fit without mesh edits");
     await click(/^Paint$/);
     await page.getByRole("button",{name:/^Done painting$/}).waitFor({state:"attached"});
     const brushPoint = () => page.mouse.click(528,400);
@@ -1153,11 +1185,11 @@ try {
     if (!(await transform()).equals(keyed)) throw new Error("Graph undo failed");
     console.log("Verified graph insertion, multi-key value drag and byte-exact undo");
     const poseRail = await page.getByRole("slider").first().boundingBox();
-    const keyX = poseRail.x + 7 + (poseRail.width-14)*40/1600;
+    const keyX = poseRail.x + 4 + (poseRail.width-8)*40/1600;
     const keyY = poseRail.y + poseRail.height + 11;
     await page.mouse.move(keyX,keyY);
     await page.mouse.down();
-    await page.mouse.move(keyX + (poseRail.width-14)/4,keyY,{steps:5});
+    await page.mouse.move(keyX + (poseRail.width-8)/4,keyY,{steps:5});
     await page.mouse.up();
     const retimed = await transform();
     const newTime = retimed.readInt32LE(added+108);
@@ -1216,7 +1248,7 @@ try {
     const poseBone = posePaste.indexOf("Bone.001");
     if (poseBone < 0 || posePaste.readInt32LE(poseBone+108)!==80 || !posePaste.includes("KGSC",poseBone))
         throw new Error("Missing pasted pose");
-    const poseX = poseRail.x + 7 + (poseRail.width-14)*80/1600;
+    const poseX = poseRail.x + 4 + (poseRail.width-8)*80/1600;
     await page.mouse.click(poseX,keyY);
     await page.keyboard.down("Shift");
     await page.mouse.move(poseX,keyY+22);

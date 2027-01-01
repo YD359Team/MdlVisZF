@@ -1,4 +1,6 @@
 using MdlVisZF.Core;
+using ZeppelinForms.Accessibility;
+using ZeppelinForms.Input.Mouse;
 using ZeppelinForms.Drawing;
 using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Forms.Controls;
@@ -9,10 +11,12 @@ namespace MdlVisZF.Desktop;
 
 internal sealed partial class WireView
 {
-    private readonly Timeline _timeline = new()
+    private readonly ClipRuler _timeline = new()
     {
-        Docking = Dock.Bottom, Height = 42, Margin = new(8, 0), Step = 40,
-        IsVisible = false, TrackColor = new(64, 77, 90), FillColor = new(104, 221, 204)
+        Docking = Dock.Bottom, Height = 46, Margin = new(8, 0), IsVisible = false,
+        RulerColor = new(230,192,132), PlayheadColor = new(104,221,204),
+        AccessibleName = "Animation time in milliseconds",
+        ToolTip = "Drag to seek · Left / Right step 40 ms · Ctrl jumps to keys · Home / End"
     };
     private sealed class ClipList : ListBox
     {
@@ -67,11 +71,16 @@ internal sealed partial class WireView
             e.Handled = true;
             SelectClip(_clips.SelectedIndex, play: true);
         };
-        _timeline.ValueChanged += (_, _) =>
+        _timeline.StartScrub = () =>
+        {
+            Pause();
+            if (_position < 0) Seek(0);
+        };
+        _timeline.PlayheadChanged += (_, _) =>
         {
             if (_sync) return;
             Pause();
-            Seek((long)Math.Round(_timeline.Value));
+            Seek((long)Math.Round(_timeline.Playhead.TotalMilliseconds));
         };
         _sheet.SelectKey = (operation, ms) =>
         {
@@ -91,12 +100,18 @@ internal sealed partial class WireView
             bool available = Motion?.Clips.Count > 0;
             _showClips.IsEnabled = _timeline.IsVisible = available;
             _clipPanel.IsVisible = available && !_collapsed;
-            _timeline.Value = 0;
-            if (!available) { _timeline.Keys = []; return; }
+            _timeline.Playhead = TimeSpan.Zero;
+            _timeline.EffectKeys = [];
+            if (!available)
+            {
+                _timeline.Duration = TimeSpan.Zero;
+                _timeline.Keys = [];
+                return;
+            }
             var clip = Motion!.Clips[_sequence];
             _clips.SelectedIndex = _sequence;
             _clips.ScrollIntoView(_sequence);
-            _timeline.Maximum = clip.End - clip.Start;
+            _timeline.Duration = TimeSpan.FromMilliseconds((long)clip.End - clip.Start);
             _timeline.Keys = Motion.KeyTimes(_sequence);
         }
         finally { _sync = false; BindSheet(); }
@@ -104,59 +119,73 @@ internal sealed partial class WireView
 
     internal void MarkEffectKeys(int[] times)=>_timeline.EffectKeys=times;
 
-    private sealed class Timeline : TrackBar
+    private sealed class ClipRuler : Timeline
     {
+        internal Action? StartScrub;
         internal int[] EffectKeys
         {
             get;
-            set { field = value; InvalidateVisual(); }
+            set { field = value; RefreshMarkers(); }
         } = [];
 
         internal int[] Keys
         {
             get;
-            set { field = value; InvalidateVisual(); }
+            set { field = value; RefreshMarkers(); }
         } = [];
+
+        private void RefreshMarkers() => Markers.ReplaceAll(Keys.Concat(EffectKeys)
+            .Select(ms => TimeSpan.FromMilliseconds(ms)));
+
+        protected override void OnMouseDown(MouseButtonEventArgs e)
+        {
+            if (e.Button == MouseButton.Left) StartScrub?.Invoke();
+            base.OnMouseDown(e);
+        }
 
         protected override void DrawContent(Graphics g)
         {
             base.DrawContent(g);
-            float width = LocalBounds.Width - 14;
-            if (width <= 0 || Maximum <= 0) return;
-            float y = LocalBounds.Height / 2;
-            int divisions = Math.Clamp((int)(width / 90), 1, 12);
-            var muted = new Color(159, 175, 190);
-            for (int i = 0; i <= divisions; i++)
-            {
-                float fraction = i / (float)divisions;
-                float x = 7 + width * fraction;
-                g.DrawLine(new Point(x, y + 5), new Point(x, y + 9), muted, 1);
-                if (width < 140) continue;
-                float left = Math.Clamp(x - 40, 0, LocalBounds.Width - 80);
-                g.DrawText($"{Maximum * fraction / 1000:0.##}s",
-                    new Rectangle(new Point(left, 0), new Size(80, 16)), muted, EffectiveFont,
-                    i == 0 ? HorizontalContentAlignment.Left : i == divisions ?
-                        HorizontalContentAlignment.Right : HorizontalContentAlignment.Center, VerticalContentAlignment.Center);
-            }
-            // Bucket dense keys into columns, so draw calls scale with viewport width.
+            // The framework paints the time scale, cursor and bone markers.
+            // Keep the particle channel identifiable even at a shared key.
+            float travel = ActualSize.Width - 8;
+            if (travel <= 0 || Duration == TimeSpan.Zero || EffectKeys.Length == 0) return;
             float last = -3;
-            foreach (int key in Keys)
+            foreach (int ms in EffectKeys)
             {
-                float x = 7 + width * (key / Maximum);
-                if (x - last < 2) continue;
-                g.DrawLine(new Point(x, y + 10), new Point(x, y + 15), new Color(239, 185, 97), 2);
+                if (ms < 0 || ms > Duration.TotalMilliseconds) continue;
+                float x = 4 + travel * (float)(ms / Duration.TotalMilliseconds);
+                if (x-last < 3) continue;
+                g.FillRectangle(new Rectangle(x-1.5f,ActualSize.Height-8,3,7),new Color(208,149,255));
                 last = x;
             }
-            last=-3;
-            foreach (int key in EffectKeys)
+        }
+
+        // Timeline 0.23 has no default range peer. Keep desktop readers and
+        // the browser accessibility tree in milliseconds, including live seeks.
+        protected override AccessibilityPeer CreateAccessibilityPeer() => new TimePeer(this);
+
+        private sealed class TimePeer : UIElementPeer
+        {
+            private readonly ClipRuler _ruler;
+            public TimePeer(ClipRuler ruler) : base(ruler)
             {
-                float x=7+width*(key/Maximum);
-                if (x-last<3) continue;
-                g.DrawLine(new Point(x,y-7),new Point(x,y-2),new Color(208,149,255),3);
-                last=x;
+                _ruler = ruler;
+                ruler.PlayheadChanged += (_,_) => RaisePropertyChanged(AccessibilityProperty.Range);
             }
-            float head = 7 + width * (Value / Maximum);
-            g.DrawLine(new Point(head, y + 6), new Point(head, LocalBounds.Height), FillColor, 2);
+
+            protected override AccessibilityRole DefaultRole => AccessibilityRole.Slider;
+            protected override AccessibilityActions ControlActions => AccessibilityActions.SetValue;
+            public override RangeInfo? Range => new(0,_ruler.Duration.TotalMilliseconds,
+                _ruler.Playhead.TotalMilliseconds,_ruler.Step.TotalMilliseconds);
+            public override string Value => _ruler.Playhead.TotalMilliseconds.ToString("0");
+
+            public override bool SetRangeValue(double value)
+            {
+                if (!Owner.IsEffectivelyEnabled || !double.IsFinite(value)) return false;
+                _ruler.Playhead = TimeSpan.FromMilliseconds(Math.Clamp(value,0,_ruler.Duration.TotalMilliseconds));
+                return true;
+            }
         }
     }
 }

@@ -13,6 +13,14 @@ Click a crystal to inspect its material, try **Next LOD**, or choose **Open MDX*
 
 ### In development · 0.4.0
 
+Zoom around the pointer and pan in the UV editor. **UV coverage** shows the part
+of the texture used by selected faces. On the animation timeline, use Ctrl and
+the arrow keys to jump between bone and effect keys.
+
+[Preview builds](docs/platforms.md) include separate NativeAOT binaries for Windows
+and Linux. Choose the standard desktop build for external C# plugins.
+Browser Release builds use WebAssembly AOT.
+
 Open **More → Export checks** in the active scene to find unweighted vertices,
 inspect broken bone references and see where preview textures came from.
 Select a finding to jump to the affected vertices, including hidden LODs.

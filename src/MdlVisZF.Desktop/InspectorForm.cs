@@ -13,6 +13,8 @@ namespace MdlVisZF.Desktop;
 
 internal sealed partial class SceneEditor
 {
+    partial void AddPluginTools(List<MenuItem> options,Func<string,string?>? picker);
+
     internal static ZeppelinForms.Theming.Theme EditorTheme
     {
         get
@@ -229,7 +231,7 @@ internal sealed partial class SceneEditor
         };
         EditorIcons.Set(more, EditorIcons.More, "More ›", "More commands");
         actions.Children.Add(more);
-        if (InspectorForm.CanLoadPlugins) AddPluginTools(options,nativePicker);
+        AddPluginTools(options,nativePicker);
         _retarget.Click += (_,_) => _owner.BeginRetarget(this);
         var details = new StackPanel
         {
@@ -330,7 +332,8 @@ internal sealed partial class SceneEditor
         _activeMesh = -1;
         _view.SetVertexMode(false);
         _view.SmoothBrush = false;
-        _uv.CornerMode = _uv.ShowStretch = false;
+        _uv.Fit();
+        _uv.Coverage = _uv.CornerMode = _uv.ShowStretch = false;
         UsePivot(WireView.PivotKind.Selection, focus:false);
         _newModel = false;
         _view.BindMotion(null);

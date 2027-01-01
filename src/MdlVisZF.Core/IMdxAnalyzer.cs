@@ -11,6 +11,7 @@ public interface IMdxAnalyzer
 public static class AnalyzerHost
 {
     /// <summary>Runs a user-selected DLL with full process privileges. This is not a sandbox.</summary>
+    [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode("Loading a third-party assembly requires an untrimmed desktop host.")]
     public static string RunTrusted(string path, MdxIndex model)
     {
         ArgumentNullException.ThrowIfNull(model);

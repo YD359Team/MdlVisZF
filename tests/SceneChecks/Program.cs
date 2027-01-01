@@ -33,6 +33,7 @@ namespace MdlVisZF.Desktop
     {
         internal void CheckEditorControls(byte[] demo)
         {
+            _left.CheckNewControls();
             _left.CheckParticleControls();
             _left.CheckExportTools(demo);
         }

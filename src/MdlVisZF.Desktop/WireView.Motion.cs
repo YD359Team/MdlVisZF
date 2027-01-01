@@ -169,7 +169,7 @@ internal sealed partial class WireView
         if (_sheet.IsVisible) _sheet.Show(_operation, _position);
         _pose = position < 0 ? null : Playback.Sample(_sequence, playing ? position : shown, wrap: playing);
         _sync = true;
-        try { _timeline.Value = shown; }
+        try { _timeline.Playhead = TimeSpan.FromMilliseconds(shown); }
         finally { _sync = false; }
         _time.Text = position < 0 ? "Rest" : $"{shown} / {duration} ms";
         ApplyPose();

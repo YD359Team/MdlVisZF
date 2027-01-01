@@ -24,7 +24,17 @@ internal sealed partial class UVCanvas : InteractiveControl
         if (_surface?.Source!=texture) _surface=new(texture);
         return _surface;
     }
+    private readonly TextureCamera _camera = new(1,1,9,uv:true);
+    private Point? _pan;
     private Point[] _points = [];
+    private Point[] _texcoords = [];
+    internal bool Coverage { get; set; }
+    internal void Fit()
+    {
+        if (_start != null || _pan != null) Cancel();
+        _camera.Fit();
+        InvalidateVisual();
+    }
     private ushort[] _selectedIndices = [];
     private Point? _start;
     private Vector2 _delta;
@@ -35,7 +45,7 @@ internal sealed partial class UVCanvas : InteractiveControl
     public void Bind(Geoset? mesh, PreviewTexture? texture, HashSet<int>? selected, bool editable, bool canPick,
         HashSet<int> faces, HashSet<MeshEdge> edges)
     {
-        if (_start != null) Cancel();
+        if (_start != null || _pan != null) Cancel();
         if (!ReferenceEquals(_mesh,mesh)) _lastCorner = -1;
         if (!ShowStretch || !ReferenceEquals(_mesh,mesh) || _surface?.Source != texture) _bands = null;
         _mesh = mesh;
@@ -61,31 +71,53 @@ internal sealed partial class UVCanvas : InteractiveControl
     }
 
     protected override Size MeasureOverride(Size availableSize) => ResolveSize(new Size(220, 180), availableSize);
-    private float Side => Math.Max(1f, Math.Min(LocalBounds.Width, LocalBounds.Height) - 18);
+    private float Side => _camera.Frame(LocalBounds).Zoom;
 
     protected override void DrawContent(Graphics g)
     {
-        if (_mesh is not { } mesh || mesh.UV.IsEmpty) return;
+        var bounds = LocalBounds;
+        if (_mesh is not { } mesh || mesh.UV.IsEmpty || bounds.Width <= 0 || bounds.Height <= 0) return;
+        var camera = _camera.Frame(bounds);
+        float side = camera.Zoom;
+        var origin = camera.ToScreen(default,bounds);
+        float x = origin.X, y = origin.Y;
+        var tile = new Rectangle(x,y,side,side);
+        if (_points.Length < mesh.UV.Length) _points = new Point[mesh.UV.Length];
+        var points = _points.AsSpan(0,mesh.UV.Length);
+        bool covered = Coverage && _surface != null;
+        if (covered && _texcoords.Length < points.Length) _texcoords = new Point[points.Length];
+        var selected = _dragRows ?? _selected;
+        for (int i = 0; i < points.Length; i++)
+        {
+            Vector2 uv = mesh.UV.Span[i] + (selected == null || selected.Contains(i) ? _delta : default);
+            var coordinate = new Point(Math.Clamp(uv.X,-4,5), Math.Clamp(uv.Y,-4,5));
+            points[i] = camera.ToScreen(coordinate,bounds);
+            if (covered) _texcoords[i] = coordinate;
+        }
+
         g.Save();
-        g.ClipRect(LocalBounds);
-        float side = Side, x = (LocalBounds.Width-side)/2, y = (LocalBounds.Height-side)/2;
-        var tile = new Rectangle(x, y, side, side);
-        g.FillRectangle(tile, new Color(44, 52, 63));
-        if (_surface != null) g.DrawImage(tile, _surface.Image);
+        g.ClipRect(bounds);
+        g.FillRectangle(tile,new Color(44,52,63));
+        if (_surface != null)
+        {
+            if (covered)
+            {
+                // Coverage is the intersection of UV triangles with the base tile.
+                // Keep overlays at screen scale and reuse the MDX index buffer.
+                g.Save();
+                g.ClipRect(tile);
+                g.DrawTexturedTriangles16(points,_texcoords.AsSpan(0,points.Length),
+                    _selectedIndices.Length > 0 ? _selectedIndices : mesh.Indices.Span,_surface.Image);
+                g.Restore();
+            }
+            else g.DrawImage(tile,_surface.Image);
+        }
         for (int i = 0; i <= 8; i++)
         {
             float t = i * side / 8;
             var grid = new Color(80, 174, 193, 214);
             g.DrawLine(new Point(x+t,y), new Point(x+t,y+side), grid, 1);
             g.DrawLine(new Point(x,y+t), new Point(x+side,y+t), grid, 1);
-        }
-        if (_points.Length < mesh.UV.Length) _points = new Point[mesh.UV.Length];
-        var points = _points.AsSpan(0,mesh.UV.Length);
-        var selected = _dragRows ?? _selected;
-        for (int i = 0; i < points.Length; i++)
-        {
-            Vector2 uv = mesh.UV.Span[i] + (selected == null || selected.Contains(i) ? _delta : default);
-            points[i] = new Point(x + side*Math.Clamp(uv.X,-4,5), y + side*Math.Clamp(uv.Y,-4,5));
         }
         if (ShowStretch && _delta == default) DrawStretch(g,points,mesh);
         g.DrawWireframe(points,mesh.Indices.Span,new Color(228,237,247),1);
@@ -121,17 +153,42 @@ internal sealed partial class UVCanvas : InteractiveControl
         g.Restore();
     }
 
-    private Vector2 UVAt(Point location)
+    private Point Local(Point p)
     {
         var origin = GetAbsolutePosition();
-        return new Vector2(location.X-origin.X-(LocalBounds.Width-Side)/2,
-            location.Y-origin.Y-(LocalBounds.Height-Side)/2)/Side;
+        return new(p.X-origin.X,p.Y-origin.Y);
+    }
+
+    private Vector2 UVAt(Point location)
+    {
+        var uv = _camera.Frame(LocalBounds).ToWorld(Local(location),LocalBounds);
+        return new(uv.X,uv.Y);
+    }
+
+    protected override void OnMouseWheel(MouseWheelEventArgs e)
+    {
+        if (_mesh == null) return;
+        e.Handled = true;
+        if (_start != null || _pan != null) return;
+        _camera.Wheel(LocalBounds,Local(e.Location),e.Delta,e.HorizontalDelta);
+        InvalidateVisual();
     }
 
     protected override void OnMouseDown(MouseButtonEventArgs e)
     {
+        if (_start != null || _pan != null)
+        {
+            if (e.Button == MouseButton.Right) Cancel();
+            return;
+        }
+        if (_mesh != null && e.Button == MouseButton.Middle)
+        {
+            _pan = e.Location;
+            e.Handled = true;
+            CaptureMouse();
+            return;
+        }
         if (!_canPick && !_editable) return;
-        if (e.Button == MouseButton.Right && _start != null) { Cancel(); return; }
         if (e.Button != MouseButton.Left) return;
         e.Handled = true;
         _extend = e.Modifiers.HasFlag(KeyModifiers.Shift);
@@ -154,6 +211,13 @@ internal sealed partial class UVCanvas : InteractiveControl
 
     protected override void OnMouseMove(MouseMoveEventArgs e)
     {
+        if (_pan is Point last)
+        {
+            _camera.Pan(LocalBounds,e.Location.X-last.X,e.Location.Y-last.Y);
+            _pan = e.Location;
+            InvalidateVisual();
+            return;
+        }
         if (_start == null || (!_editable && _dragRows == null)) return;
         _delta = Delta(e.Location);
         InvalidateVisual();
@@ -161,7 +225,9 @@ internal sealed partial class UVCanvas : InteractiveControl
 
     protected override void OnMouseUp(MouseButtonEventArgs e)
     {
+        if (_pan != null && e.Button == MouseButton.Middle) { Cancel(); return; }
         if (_start == null || e.Button != MouseButton.Left) return;
+        if (LocalBounds.Width <= 0 || LocalBounds.Height <= 0) { Cancel(); return; }
         var delta = Delta(e.Location);
         bool click = delta.LengthSquared() * Side * Side <= 9;
         if (_dragRows is { } rows)
@@ -185,7 +251,7 @@ internal sealed partial class UVCanvas : InteractiveControl
 
     private void Cancel()
     {
-        _start = null;
+        _start = _pan = null;
         _dragRows = null;
         _delta = default;
         ReleaseMouseCapture();
@@ -194,7 +260,7 @@ internal sealed partial class UVCanvas : InteractiveControl
 
     protected override void OnPointerCanceled(PointerCancelEventArgs e)
     {
-        _start = null;
+        _start = _pan = null;
         _dragRows = null;
         _delta = default;
         InvalidateVisual();

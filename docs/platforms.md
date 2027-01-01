@@ -16,6 +16,18 @@ dotnet run --project src/MdlVisZF.Linux -c Release
 Either executable accepts a local MDX path. The Linux host selects X11 or Wayland.
 Set ZF_LINUX_BACKEND=x11 to force X11. CI exercises X11 with Xvfb.
 
+### NativeAOT previews
+
+The standard desktop builds support loading plugin and analyzer DLLs. The
+additional **MdlVisZF-win-x64-nativeaot** and **MdlVisZF-linux-x64-nativeaot**
+builds omit the DLL loader. Both use the same editor and game file settings.
+Run the matching command on each OS with the .NET NativeAOT toolchain installed.
+
+```sh
+dotnet publish src/MdlVisZF.Desktop -c Release -r win-x64 -p:PublishAot=true -o native
+dotnet publish src/MdlVisZF.Linux -c Release -r linux-x64 -p:PublishAot=true -o native
+```
+
 ## Apple and browser build inputs
 
 Use the pinned ZeppelinForms 0.23.0 source for the experimental Apple project, browser
@@ -39,6 +51,11 @@ dotnet run --project tests/Checks -c Release -- samples/ChunkStats/bin/Release/n
 python3 -m http.server 8080 --bind 127.0.0.1 --directory preview/wwwroot
 ```
 
+Release publishes use WebAssembly AOT. As in the ZeppelinForms 0.23 sample,
+SkiaSharp and HarfBuzzSharp managed wrappers run under the interpreter to
+avoid a Mono compiler failure. For faster local builds, add
+`-p:RunAOTCompilation=false` to the publish command.
+
 For a downloaded browser artifact, run the server in the folder containing index.html
 without the --directory argument. Visit http://127.0.0.1:8080/ in Chromium.
 The app reads files into browser memory. It does not upload models or run external DLLs.
@@ -54,7 +71,9 @@ dotnet workload install macos ios
 dotnet build src/MdlVisZF.Mac -c Release -t:Run
 ```
 
-Use the Pointer button to navigate with a trackpad. The host uses AppKit's file picker.
+Use the Pointer button to navigate with a trackpad. ZeppelinForms creates and
+manages AppKit windows via `ApplePlatform.CreateDesktop()`. The universal
+preview keeps the managed runtime and supports external plugins.
 This development build has no Developer ID signing or notarization. If your Mac blocks
 the downloaded app, build it from source. CI checks both binary architectures and launches the app on the selected runner.
 
@@ -78,6 +97,9 @@ both split panes, switch between wire and textured modes, and scrub a clip
 to check for stale pixels. Compare allocation rates after warm-up at fixed
 viewport size. Both the 3D viewport and UV editor pass projected points and MDX indices
 to DrawWireframe. UV markers use FillRectangles and reuse the projection buffer.
+UV coverage draws indexed triangles via DrawTexturedTriangles16. The 3D viewport
+keeps its own depth test and perspective-correct interpolation. UV and paint
+use Camera2D for rendering and hit testing.
 
 The paint dialog and UV editor share one WritableBitmap. A stroke and its undo
 refresh only the affected rectangle when the source matches. Model pixels

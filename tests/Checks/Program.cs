@@ -78,7 +78,7 @@ var camera = new OrbitCamera();
 camera.Pan(new(40, -70));
 Vector2 cursor = new(154, -98);
 Vector2 anchor = (cursor - camera.Offset) / camera.Zoom;
-foreach (int steps in new[] { 1, 5, 100, 1, -100, -1 })
+foreach (float steps in new[] { .125f, .875f, 5, 100, 1, -100, -1 })
 {
     camera.ZoomAt(cursor, steps);
     if (Vector2.Distance(anchor * camera.Zoom + camera.Offset, cursor) > 0.001f ||

@@ -52,8 +52,8 @@ internal sealed partial class WireView
             var origin=GetAbsolutePosition();
             return new(absolute.X-origin.X,absolute.Y-origin.Y);
         }
-        private const float Start = 79;
-        private float Travel => Math.Max(1, LocalBounds.Width - Start - 15);
+        private const float Start = 76;
+        private float Travel => Math.Max(1, LocalBounds.Width - Start - 12);
         private float X(long ms) => Start + Travel * (float)(ms / (double)Math.Max(1,Duration));
         private static readonly string[] Names = ["Move", "Rotate", "Scale"];
 

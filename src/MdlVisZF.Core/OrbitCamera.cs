@@ -42,7 +42,9 @@ public sealed class OrbitCamera
 
     public void Pan(Vector2 delta) => Offset += delta;
 
-    public void ZoomAt(Vector2 cursor, int steps)
+    public void ZoomAt(Vector2 cursor, int steps) => ZoomAt(cursor,(float)steps);
+
+    public void ZoomAt(Vector2 cursor, float steps)
     {
         float next = Math.Clamp(Zoom * MathF.Pow(1.15f, steps), 0.1f, 20f);
         if (next == Zoom) return;

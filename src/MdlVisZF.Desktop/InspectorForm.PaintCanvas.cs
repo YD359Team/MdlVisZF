@@ -15,10 +15,9 @@ internal sealed class PaintCanvas : InteractiveControl
     private readonly TextureSurface _surface;
     private PreviewTexture Texture => _surface.Source;
     private readonly List<Vector2> _stroke = [];
-    private Vector2 _pan;
+    private readonly TextureCamera _camera;
     private Point? _drag;
     private Point? _hover;
-    private float _zoom = 1;
     private (uint Color,int Radius) _ink;
     internal bool Picking { get; set { field=value; InvalidateVisual(); } }
     internal int Radius { get; set { field=value; InvalidateVisual(); } } = 4;
@@ -31,6 +30,7 @@ internal sealed class PaintCanvas : InteractiveControl
     {
         Cursor = CursorKind.Cross;
         _surface=surface;
+        _camera=new(Texture.Width,Texture.Height,16);
     }
 
     internal void UpdateImage(PreviewTexture texture,PreviewTexture.PaintArea area)
@@ -42,30 +42,26 @@ internal sealed class PaintCanvas : InteractiveControl
     internal void Fit()
     {
         CancelGesture();
-        _zoom = 1;
-        _pan = default;
+        _camera.Fit();
         InvalidateVisual();
     }
 
     protected override Size MeasureOverride(Size availableSize) => ResolveSize(new Size(460,380),availableSize);
 
-    private float Scale => _zoom*Math.Min(Math.Max(1,LocalBounds.Width-32)/Texture.Width,
-        Math.Max(1,LocalBounds.Height-32)/Texture.Height);
-    private Vector2 Dimensions => new(Texture.Width,Texture.Height);
-    private Vector2 Center => new(LocalBounds.Width/2,LocalBounds.Height/2);
-    private Vector2 Origin => Center+_pan-Dimensions*(Scale/2);
-    private Vector2 Local(Point point)
+    private Point Local(Point point)
     {
         var offset = GetAbsolutePosition();
         return new(point.X-offset.X,point.Y-offset.Y);
     }
-    private Vector2 UV(Point point) => (Local(point)-Origin)/Scale/Dimensions;
-    private static bool Inside(Vector2 uv) => uv.X is >=0 and <1 && uv.Y is >=0 and <1;
-    private void LimitPan()
+
+    private Vector2 UV(Point point)
     {
-        var limit = Dimensions*(Scale/2);
-        _pan = Vector2.Clamp(_pan,-limit,limit);
+        if (LocalBounds.Width <= 0 || LocalBounds.Height <= 0) return new(-1,-1);
+        var pixel = _camera.Frame(LocalBounds).ToWorld(Local(point),LocalBounds);
+        return new(pixel.X/Texture.Width,pixel.Y/Texture.Height);
     }
+
+    private static bool Inside(Vector2 uv) => uv.X is >=0 and <1 && uv.Y is >=0 and <1;
 
     private uint Pixel(Vector2 uv,out int x,out int y)
     {
@@ -78,37 +74,50 @@ internal sealed class PaintCanvas : InteractiveControl
 
     protected override void DrawContent(Graphics g)
     {
-        var origin = Origin;
-        var size = Dimensions*Scale;
-        var tile = new Rectangle(origin.X,origin.Y,size.X,size.Y);
+        var bounds = LocalBounds;
+        if (bounds.Width <= 0 || bounds.Height <= 0) return;
+        var camera = _camera.Frame(bounds);
+        var origin = camera.ToScreen(default,bounds);
+        var tile = new Rectangle(origin.X,origin.Y,Texture.Width*camera.Zoom,Texture.Height*camera.Zoom);
         g.Save();
-        g.ClipRect(LocalBounds);
-        g.FillRectangle(LocalBounds,new Color(17,23,33));
+        g.ClipRect(bounds);
+        g.FillRectangle(bounds,new Color(17,23,33));
         g.ClipRect(tile);
         g.FillRectangle(tile,new Color(56,65,78));
-        for (int y=0;y<LocalBounds.Height;y+=16)
-        for (int x=y%32==0?0:16;x<LocalBounds.Width;x+=32)
-            g.FillRectangle(new Rectangle(x,y,16,16),new Color(72,81,94));
-        g.DrawImage(tile,_surface.Image);
-        if (_stroke.Count!=0)
+        Span<Rectangle> squares = stackalloc Rectangle[128];
+        var light = new Color(72,81,94);
+        int n = 0;
+        for (int y=0;y<bounds.Height;y+=16)
+        for (int x=y%32==0?0:16;x<bounds.Width;x+=32)
         {
-            float radius = Math.Max(1,_ink.Radius*Scale);
-            var rgb = _ink.Color;
-            var color = new Color((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb);
-            Point? previous = null;
-            foreach (var uv in _stroke)
+            squares[n++] = new Rectangle(x,y,16,16);
+            if (n != squares.Length) continue;
+            g.FillRectangles(squares,light);
+            n = 0;
+        }
+        if (n > 0) g.FillRectangles(squares[..n],light);
+        using (g.PushViewport(bounds,camera))
+        {
+            g.DrawImage(_camera.World,_surface.Image);
+            if (_stroke.Count!=0)
             {
-                var p = origin+uv*size;
-                var point = new Point(p.X,p.Y);
-                if (previous is Point last) g.DrawLine(last,point,color,2*radius);
-                g.FillEllipse(new Rectangle(p.X-radius,p.Y-radius,2*radius,2*radius),color);
-                previous = point;
+                float radius = Math.Max(1/camera.Zoom,_ink.Radius);
+                var rgb = _ink.Color;
+                var color = new Color((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb);
+                Point? previous = null;
+                foreach (var uv in _stroke)
+                {
+                    var point = new Point(uv.X*Texture.Width,uv.Y*Texture.Height);
+                    if (previous is Point last) g.DrawLine(last,point,color,2*radius);
+                    g.FillEllipse(new Rectangle(point.X-radius,point.Y-radius,2*radius,2*radius),color);
+                    previous = point;
+                }
             }
         }
         if (_hover is Point hover && _drag==null && Inside(UV(hover)))
         {
             var p = Local(hover);
-            float r = Picking ? 8 : Math.Max(3,Radius*Scale);
+            float r = Picking ? 8 : Math.Max(3,Radius*camera.Zoom);
             var ring = new Rectangle(p.X-r,p.Y-r,2*r,2*r);
             g.DrawEllipse(ring,new Color(15,20,26),3);
             g.DrawEllipse(ring,new Color(245,248,255),1);
@@ -120,11 +129,7 @@ internal sealed class PaintCanvas : InteractiveControl
     {
         e.Handled = true;
         if (_drag!=null || _stroke.Count!=0) return;
-        var offset = Local(e.Location)-Center;
-        float old = _zoom;
-        _zoom = Math.Clamp(_zoom*MathF.Pow(1.25f,Math.Sign(e.Delta)),1,32);
-        _pan = offset-(offset-_pan)*(_zoom/old);
-        LimitPan();
+        _camera.Wheel(LocalBounds,Local(e.Location),e.Delta,e.HorizontalDelta);
         InvalidateVisual();
     }
 
@@ -163,9 +168,8 @@ internal sealed class PaintCanvas : InteractiveControl
         _hover=e.Location;
         if (_drag is Point last)
         {
-            _pan+=Local(e.Location)-Local(last);
+            _camera.Pan(LocalBounds,e.Location.X-last.X,e.Location.Y-last.Y);
             _drag=e.Location;
-            LimitPan();
         }
         var uv=UV(e.Location);
         if (_stroke.Count is >0 and <8191)
@@ -173,7 +177,7 @@ internal sealed class PaintCanvas : InteractiveControl
         if (Inside(uv))
         {
             uint rgb=Pixel(uv,out int x,out int y);
-            Status?.Invoke($"{x}, {y}   ·   #{rgb:X6}   ·   {_zoom:0.##}×");
+            Status?.Invoke($"{x}, {y}   ·   #{rgb:X6}   ·   {_camera.Magnification:0.##}×");
         }
         InvalidateVisual();
     }

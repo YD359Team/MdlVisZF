@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <Version>0.4.0-dev</Version>
     <ZeppelinFormsVersion>0.23.0</ZeppelinFormsVersion>
+    <DefineConstants Condition="'$(PublishAot)' == 'true'">$(DefineConstants);MDLVIS_NATIVEAOT</DefineConstants>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
 </Project>

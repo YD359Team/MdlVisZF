@@ -303,7 +303,9 @@ internal sealed partial class WireView : InteractiveControl
         if (Transforming) { e.Handled = true; return; }
         var origin = GetAbsolutePosition();
         Point local = new(e.Location.X - origin.X, e.Location.Y - origin.Y);
-        _camera.ZoomAt(new(local.X - LocalBounds.Width / 2f, local.Y - LocalBounds.Height / 2f), Math.Sign(e.Delta));
+        if (e.Delta != 0)
+            _camera.ZoomAt(new(local.X - LocalBounds.Width / 2f, local.Y - LocalBounds.Height / 2f), e.Delta/120f);
+        if (e.HorizontalDelta != 0) _camera.Pan(new(-(float)e.HorizontalDelta,0));
         InvalidateVisual();
         e.Handled = true;
     }

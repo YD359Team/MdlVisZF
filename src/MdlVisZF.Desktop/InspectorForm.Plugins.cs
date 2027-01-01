@@ -1,3 +1,5 @@
+// Static hosts omit both startup scanning and the DLL commands.
+#if !MDLVIS_NATIVEAOT && !BROWSER
 using MdlVisZF.Core;
 using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Forms;
@@ -23,8 +25,9 @@ internal sealed partial class InspectorForm
         }
     }
 
-    private void SetupPlugins(IPluginUi ui)
+    partial void SetupPlugins(Func<string,string?>? picker)
     {
+        var ui = new SceneEditor.PluginUi(this,picker);
         Shown+=async (_,_)=>{
             if (Environment.GetEnvironmentVariable("MDLVIS_NO_PLUGINS")=="1") return;
             try
@@ -136,7 +139,7 @@ internal sealed partial class SceneEditor
         }
     }
 
-    private void AddPluginTools(List<MenuItem> options,Func<string,string?>? picker)
+    partial void AddPluginTools(List<MenuItem> options,Func<string,string?>? picker)
     {
         var analyze = new MenuItem { Text = "Analyzer DLL…" };
         analyze.Click += async (_, _) =>
@@ -227,3 +230,4 @@ internal sealed partial class SceneEditor
         foreach (var plugin in _owner.Plugins) Attach(plugin);
     }
 }
+#endif

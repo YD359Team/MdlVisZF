@@ -131,6 +131,7 @@ public sealed class EditorPluginHost : IDisposable
     public IReadOnlyList<PluginCommand> Commands { get; }
     private readonly IEditorPlugin _plugin;
     public Task StartAsync(IPluginUi ui)=>_plugin.OnStartAsync(ui);
+    [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode("Loading a third-party assembly requires an untrimmed desktop host.")]
     public EditorPluginHost(byte[] trustedAssembly)
     {
         try

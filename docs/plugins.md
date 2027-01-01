@@ -1,4 +1,7 @@
-# Desktop C# plugins · 0.3.0
+# Desktop C# plugins
+
+Use the standard Windows, Linux or macOS build. NativeAOT previews and
+the browser do not load external DLLs.
 
 Build the [sample](../samples/ChunkStats/MeshTools.cs) with `dotnet build samples/ChunkStats -c Release`.
 In the desktop editor choose **More → Load plugin DLL…** and select

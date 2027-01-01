@@ -9,8 +9,7 @@ namespace MdlVisZF.Desktop;
 
 internal sealed partial class InspectorForm : Form
 {
-    internal static bool CanLoadPlugins =>
-        !OperatingSystem.IsBrowser() && System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported;
+    partial void SetupPlugins(Func<string,string?>? picker);
 
     internal static ZeppelinForms.Drawing.Imaging.Icon EditorIcon { get; } = LoadIcon();
 
@@ -59,7 +58,7 @@ internal sealed partial class InspectorForm : Form
         _right = new(() => new SceneEditor(this, true, null, nativePicker, download));
         _workspace.Children.Add(_left.Root);
         Content = new DockPanel { Children = { RetargetPanel, _workspace } };
-        if (CanLoadPlugins) SetupPlugins(new SceneEditor.PluginUi(this,nativePicker));
+        SetupPlugins(nativePicker);
     }
 
     internal void ToggleSplit()
