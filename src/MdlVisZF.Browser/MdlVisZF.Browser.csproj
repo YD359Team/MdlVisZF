@@ -8,8 +8,12 @@
     <WasmBuildNative>true</WasmBuildNative>
     <UseZfWebGl Condition="Exists('../../.zf/src/ZeppelinForms.Gles/ZeppelinForms.Gles.csproj') and '$(UseZfWebGl)' == ''">true</UseZfWebGl>
     <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
-    <PublishTrimmed>false</PublishTrimmed>
+    <RunAOTCompilation Condition="'$(Configuration)' == 'Release' and '$(RunAOTCompilation)' == ''">true</RunAOTCompilation>
   </PropertyGroup>
+  <!-- Match the ZF 0.23 sample. Mono 10 aborts when compiling the Skia and HarfBuzz wrappers. -->
+  <ItemGroup Condition="'$(RunAOTCompilation)' == 'true'">
+    <_AOT_InternalForceInterpretAssemblies Include="SkiaSharp.dll;HarfBuzzSharp.dll" />
+  </ItemGroup>
   <PropertyGroup Condition="'$(UseZfWebGl)' == 'true'">
     <DefineConstants>$(DefineConstants);ZF_WEBGL</DefineConstants>
     <EmccExtraLDFlags>$(EmccExtraLDFlags) -sMAX_WEBGL_VERSION=2</EmccExtraLDFlags>

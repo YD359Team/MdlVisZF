@@ -18,12 +18,12 @@ Set ZF_LINUX_BACKEND=x11 to force X11. CI exercises X11 with Xvfb.
 
 ## Apple and browser build inputs
 
-Use the pinned ZeppelinForms 0.22.2 source for the experimental Apple project, browser
+Use the pinned ZeppelinForms 0.23.0 source for the experimental Apple project, browser
 interop module and Inter font. The clone is a local build dependency.
 
 ```sh
 git clone https://github.com/YD359Team/ZeppelinForms-solution.git .zf
-git -C .zf checkout --detach fc4cbf943af15963e0cc04f71343d880b8f4e583
+git -C .zf checkout --detach 9fb4db39323ad2dbfd70a495bd91eda5ec529e0a
 ```
 
 ## Browser
@@ -70,7 +70,7 @@ the workflow is on the default branch. The artifact is **MdlVisZF-mac-universal*
 The 30-minute job limit applies to runner execution. Queue time depends on
 GitHub-hosted capacity.
 
-## Rendering checks for ZeppelinForms 0.22.2
+## Rendering checks for ZeppelinForms 0.23.0
 
 Each viewport reuses its own WritableBitmap, depth buffer, projected points
 and optional outline mask. Desktop and default Canvas rasterize on the CPU. Resize

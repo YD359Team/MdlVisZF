@@ -1,5 +1,4 @@
 using AppKit;
-using CoreGraphics;
 using Foundation;
 using MdlVisZF.Desktop;
 using ZeppelinForms;
@@ -16,7 +15,6 @@ GC.KeepAlive(controller);
 public sealed class EditorDelegate : NSApplicationDelegate
 {
     private ApplePlatform? _platform;
-    private NSWindow? _window;
     private App? _app;
 
     private static string? Pick(string extension)
@@ -45,30 +43,20 @@ public sealed class EditorDelegate : NSApplicationDelegate
 
     public override void DidFinishLaunching(NSNotification notification)
     {
-        _platform = new ApplePlatform();
+        _platform = ApplePlatform.CreateDesktop();
         var path = Environment.GetCommandLineArgs().Skip(1).FirstOrDefault(p => p.EndsWith(".mdx", StringComparison.OrdinalIgnoreCase));
         bool smoke = Environment.GetEnvironmentVariable("MDLVIS_SMOKE") == "1";
         if (smoke) path = Environment.GetEnvironmentVariable("MDLVIS_DEMO");
         _app = new App(_platform) { Icon = InspectorForm.EditorIcon, StartupTheme = InspectorForm.EditorTheme, MainForm = new InspectorForm(path, Pick) };
         var inspector = _app.MainForm;
-        _window = new NSWindow(new CGRect(100, 100, 1140, 760),
-            NSWindowStyle.Titled | NSWindowStyle.Closable | NSWindowStyle.Resizable | NSWindowStyle.Miniaturizable,
-            NSBackingStore.Buffered, false) { Title = "MdlVisZF", ContentView = _platform.View };
-        _window.DidBecomeKey += (_, _) => _platform.SetActive(true);
-        _window.DidResignKey += (_, _) => _platform.SetActive(false);
-        _window.DidMiniaturize += (_, _) => _platform.SetVisible(false);
-        _window.DidDeminiaturize += (_, _) => _platform.SetVisible(true);
-        _window.WillClose += (_, _) => _platform.Exit();
-        _window.Center();
-        _window.MakeKeyAndOrderFront(null);
-        _window.MakeFirstResponder(_platform.View);
-        _platform.SetActive(_window.IsKeyWindow);
         bool painted = false;
         if (smoke)
             _platform.View.PaintSurface += (_, frame) =>
             {
                 if (painted || frame.Info.Width <= 0 || frame.Info.Height <= 0 ||
                     inspector.Title?.Contains("GeometryDemo.mdx") != true) return;
+                if (_platform.GetNativeWindow(inspector) is not { IsVisible: true } window ||
+                    window.Title != inspector.Title) return;
                 painted = true;
                 File.WriteAllText(Path.Combine(Path.GetTempPath(), "mdlvis-frame"), "ok");
             };

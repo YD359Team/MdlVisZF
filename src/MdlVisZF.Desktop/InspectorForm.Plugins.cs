@@ -138,6 +138,34 @@ internal sealed partial class SceneEditor
 
     private void AddPluginTools(List<MenuItem> options,Func<string,string?>? picker)
     {
+        var analyze = new MenuItem { Text = "Analyzer DLL…" };
+        analyze.Click += async (_, _) =>
+        {
+            if (_index is not { } model)
+            {
+                await MessageBox.ShowAsync(_owner, "Open an MDX file first.");
+                return;
+            }
+
+            string? dll = picker != null ? picker("dll") : FileDialog.OpenFile(_owner, new FileDialogOptions
+            {
+                Title = "Select only a trusted DLL. It will run with your permissions.",
+                Filters = [new FileFilter("C# analyzer", "dll")]
+            });
+            if (string.IsNullOrEmpty(dll)) return;
+            string report;
+            try
+            {
+                report = AnalyzerHost.RunTrusted(dll, model);
+            }
+            catch (Exception ex)
+            {
+                report = $"Analyzer failed: {ex.GetBaseException().Message}";
+            }
+            await MessageBox.ShowAsync(_owner, report);
+        };
+        options.Add(analyze);
+
         var ui=new PluginUi(_owner,picker);
         var load=new MenuItem { Text="Load plugin DLL…" };
         var reset=new MenuItem { Text="Disable startup plugins…" };

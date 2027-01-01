@@ -27,7 +27,7 @@ public sealed class ModelShelf
     public static ModelShelf Load(string path)
     {
         if (!File.Exists(path)) return new();
-        var data = JsonSerializer.Deserialize<ModelShelf>(File.ReadAllText(path));
+        var data = JsonSerializer.Deserialize(File.ReadAllText(path), SettingsJson.Default.ModelShelf);
         return data is { Favorites: not null, Recent.Count: <= 32 } ? data : new();
     }
 
@@ -37,7 +37,7 @@ public sealed class ModelShelf
         string temporary = path + "." + Guid.NewGuid().ToString("N");
         try
         {
-            File.WriteAllText(temporary, JsonSerializer.Serialize(this));
+            File.WriteAllText(temporary, JsonSerializer.Serialize(this, SettingsJson.Default.ModelShelf));
             File.Move(temporary, path, true);
         }
         finally { File.Delete(temporary); }

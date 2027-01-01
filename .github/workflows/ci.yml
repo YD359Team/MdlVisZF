@@ -23,25 +23,28 @@ jobs:
           Copy-Item readers/* preview/
       - name: Verify inspector window starts
         run: |
-          $app = Start-Process -FilePath "$PWD/preview/MdlVisZF.Desktop.exe" -ArgumentList GeometryDemo.mdx -WorkingDirectory "$PWD/preview" -PassThru
-          try {
-            for ($i = 0; $i -lt 60; $i++) {
-              Start-Sleep -Milliseconds 500
-              $app.Refresh()
-              if ($app.HasExited) { throw "Startup failed with exit code $($app.ExitCode)" }
-              if ($app.MainWindowTitle -like 'MdlVisZF*GeometryDemo.mdx' -and $app.Responding) {
-                Write-Host $app.MainWindowTitle
-                break
-              }
-            }
-            if ($i -eq 60) { throw "Expected a responsive editor with GeometryDemo.mdx within 30 seconds. Last title was $($app.MainWindowTitle)" }
-          } finally {
-            if (!$app.HasExited) { $app.Kill() }
-          }
+          ./tools/check-windows.ps1 preview
       - uses: actions/upload-artifact@v4
         with:
           name: MdlVisZF-win-x64-preview
           path: preview/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish and launch Windows NativeAOT
+        run: |
+          dotnet publish src/MdlVisZF.Desktop -c Release -r win-x64 -p:PublishAot=true -o native
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (Test-Path native/MdlVisZF.Desktop.dll) { throw 'Expected a native executable' }
+          Copy-Item LICENSE,README.md,GeometryDemo.mdx native/
+          Copy-Item readers/* native/
+          ./tools/check-windows.ps1 native
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MdlVisZF-win-x64-nativeaot
+          path: |
+            native/
+            !native/*.pdb
           if-no-files-found: error
           retention-days: 14
 
@@ -66,18 +69,27 @@ jobs:
           sudo apt-get install -y xvfb xdotool libgl1-mesa-dri
           ZF_LINUX_BACKEND=x11 timeout 120 xvfb-run -a dotnet run --project tests/SceneChecks -c Release -- GeometryDemo.mdx
           timeout 60 dotnet run --project tests/SceneChecks -c Release --no-build -- GeometryDemo.mdx --headless
-          xvfb-run -a bash -ec '
-            ZF_LINUX_BACKEND=x11 preview/MdlVisZF.Linux GeometryDemo.mdx &
-            pid=$!
-            trap "kill $pid || true" EXIT
-            timeout 40 xdotool search --sync --onlyvisible --name "GeometryDemo.mdx"
-            sleep 2
-            kill -0 $pid'
+          bash tools/check-linux.sh preview
           tar -czf MdlVisZF-linux-x64.tar.gz -C preview .
       - uses: actions/upload-artifact@v4
         with:
           name: MdlVisZF-linux-x64
           path: MdlVisZF-linux-x64.tar.gz
+
+      - name: Publish and launch Linux NativeAOT
+        run: |
+          dotnet publish src/MdlVisZF.Linux -c Release -r linux-x64 -p:PublishAot=true -o native
+          test ! -f native/MdlVisZF.Linux.dll
+          cp GeometryDemo.mdx LICENSE README.md native/
+          cp readers/* native/
+          bash tools/check-linux.sh native
+          tar --exclude='*.dbg' -czf MdlVisZF-linux-x64-nativeaot.tar.gz -C native .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MdlVisZF-linux-x64-nativeaot
+          path: MdlVisZF-linux-x64-nativeaot.tar.gz
+          if-no-files-found: error
+          retention-days: 14
 
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release MdlVisZF 0.3.0')

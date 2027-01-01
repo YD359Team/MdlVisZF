@@ -4,7 +4,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <Version>0.4.0-dev</Version>
-    <ZeppelinFormsVersion>0.22.2</ZeppelinFormsVersion>
+    <ZeppelinFormsVersion>0.23.0</ZeppelinFormsVersion>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
 </Project>

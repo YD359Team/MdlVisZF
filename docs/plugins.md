@@ -53,7 +53,7 @@ from process termination, hangs or exceptions on independent threads.
 - `scene.Ui` provides MessageAsync, PromptAsync and ExportAsync. Supply a leaf file
   name with an alphanumeric extension and a byte buffer. The host prompts for a
   new path, never overwrites files and returns false on cancellation.
-- For a custom modal form reference the same ZeppelinForms 0.22.2 assembly as
+- For a custom modal form reference the same ZeppelinForms 0.23.0 assembly as
   the editor. Call `await scene.Ui.ShowDialogAsync(myForm)` with a ZeppelinForms
   Form. Call `Accept(true)` in the form to confirm. Closing or `Accept(false)`
   cancels. Core has no UI assembly dependency.

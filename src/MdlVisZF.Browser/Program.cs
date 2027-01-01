@@ -10,7 +10,7 @@ await BrowserApp.RunWithPlatformAsync(ZF_Wasm.WebGl.CreatePlatform,() =>
 await BrowserApp.RunAsync(() =>
 #endif
 {
-    // BrowserApp 0.22 accepts a theme argument but does not apply it.
+    // BrowserApp 0.23 constructs App after calling this factory. Set the theme before creating controls.
     ZeppelinForms.App.Theme = InspectorForm.EditorTheme;
     return new InspectorForm(demo,
     download: (name, bytes) => BrowserExport.Download(name, Convert.ToBase64String(bytes)));

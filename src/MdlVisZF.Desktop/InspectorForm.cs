@@ -118,32 +118,6 @@ internal sealed partial class SceneEditor
                 await MessageBox.ShowAsync(_owner, ex.Message);
             }
         };
-        var analyze = new MenuItem { Text = "Analyzer DLL…" };
-        analyze.Click += async (_, _) =>
-        {
-            if (_index is not { } model)
-            {
-                await MessageBox.ShowAsync(_owner, "Open an MDX file first.");
-                return;
-            }
-
-            string? dll = nativePicker != null ? nativePicker("dll") : FileDialog.OpenFile(_owner, new FileDialogOptions
-            {
-                Title = "Select only a trusted DLL. It will run with your permissions.",
-                Filters = [new FileFilter("C# analyzer", "dll")]
-            });
-            if (string.IsNullOrEmpty(dll)) return;
-            string report;
-            try
-            {
-                report = AnalyzerHost.RunTrusted(dll, model);
-            }
-            catch (Exception ex)
-            {
-                report = $"Analyzer failed: {ex.GetBaseException().Message}";
-            }
-            await MessageBox.ShowAsync(_owner, report);
-        };
         previous.Click += (_, _) => ShowPage(_start - PageSize);
         next.Click += (_, _) => ShowPage(_start + PageSize);
         var reset = new Button { Text = "Fit view" };
@@ -239,8 +213,7 @@ internal sealed partial class SceneEditor
         var ribbon=new MenuItem { Text="Add ribbon to bone" };
         ribbon.Click+=(_,_)=>AddRibbon();
         List<MenuItem> options = [example, zip, studio, fx, diagnostics, importFbx, exportFbx, ribbon, component, layers, checks, MenuItem.Separator, plus, minus];
-        if (!OperatingSystem.IsBrowser()) options.Add(analyze);
-        else if (initialPath != null)
+        if (OperatingSystem.IsBrowser() && initialPath != null)
         {
             var demo = new MenuItem { Text = "Reload demo" };
             demo.Click += async (_, _) => { if (await MayReplaceAsync()) LoadModel(initialPath); };
@@ -256,7 +229,7 @@ internal sealed partial class SceneEditor
         };
         EditorIcons.Set(more, EditorIcons.More, "More ›", "More commands");
         actions.Children.Add(more);
-        if (!OperatingSystem.IsBrowser()) AddPluginTools(options,nativePicker);
+        if (InspectorForm.CanLoadPlugins) AddPluginTools(options,nativePicker);
         _retarget.Click += (_,_) => _owner.BeginRetarget(this);
         var details = new StackPanel
         {

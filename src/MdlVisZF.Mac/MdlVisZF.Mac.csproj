@@ -3,15 +3,15 @@
   <ItemGroup><Compile Include="../MdlVisZF.Desktop/Game*.cs" /></ItemGroup>
   <PropertyGroup>
     <TargetFramework>net10.0-macos</TargetFramework>
-    <RuntimeIdentifiers Condition="'$(Configuration)' == 'Release'">osx-x64;osx-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifiers Condition="'$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' == '' and '$(PublishAot)' != 'true'">osx-x64;osx-arm64</RuntimeIdentifiers>
     <OutputType>Exe</OutputType>
     <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
     <ApplicationId>dev.yd359team.mdlviszf</ApplicationId>
     <ApplicationTitle>MdlVisZF</ApplicationTitle>
-    <ApplicationVersion>4</ApplicationVersion>
-    <ApplicationDisplayVersion>0.3.0</ApplicationDisplayVersion>
+    <ApplicationVersion>5</ApplicationVersion>
+    <ApplicationDisplayVersion>$([System.Text.RegularExpressions.Regex]::Match('$(Version)', '^\d+\.\d+\.\d+').Value)</ApplicationDisplayVersion>
     <PublishTrimmed>true</PublishTrimmed>
-    <TrimMode>copy</TrimMode>
+    <TrimMode Condition="'$(PublishAot)' != 'true'">copy</TrimMode>
   </PropertyGroup>
   <ItemGroup>
     <BundleResource Include="../../assets/MdlVisZF.icns" LogicalName="MdlVisZF.icns" />
