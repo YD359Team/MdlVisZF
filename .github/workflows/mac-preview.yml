@@ -41,4 +41,5 @@ jobs:
     uses: ./.github/workflows/mac-build.yml
     with:
       commit: ${{ github.sha }}
+      native_preview: true
       runner: ${{ inputs.runner || 'macos-15' }}

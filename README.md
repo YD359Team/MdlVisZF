@@ -17,8 +17,8 @@ Zoom around the pointer and pan in the UV editor. **UV coverage** shows the part
 of the texture used by selected faces. On the animation timeline, use Ctrl and
 the arrow keys to jump between bone and effect keys.
 
-[Preview builds](docs/platforms.md) include separate NativeAOT binaries for Windows
-and Linux. Choose the standard desktop build for external C# plugins.
+[Preview builds](docs/platforms.md) include separate NativeAOT binaries for Windows,
+Linux and macOS. Choose the standard desktop build for external C# plugins.
 Browser Release builds use WebAssembly AOT.
 
 Open **More → Export checks** in the active scene to find unweighted vertices,

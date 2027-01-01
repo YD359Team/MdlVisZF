@@ -4,6 +4,7 @@ using SkiaSharp;
 using ZeppelinForms.Accessibility;
 using ZeppelinForms.Drawing.Primitives;
 using ZeppelinForms.Forms;
+using ZeppelinForms.Forms.Enums;
 using ZeppelinForms.Headless;
 using ZeppelinForms.Input.Keyboard;
 using ZeppelinForms.Skia;
@@ -76,14 +77,19 @@ internal sealed partial class UVCanvas
         {
             UV = new Vector2[] {Vector2.Zero,Vector2.UnitX,Vector2.UnitY,Vector2.One}
         };
-        var canvas = new UVCanvas { Coverage=true };
+        // Match the last child of the editor's DockPanel. A standalone
+        // control otherwise keeps its preferred height of 180 px.
+        var canvas = new UVCanvas { Coverage=true, Docking=Dock.Fill };
         canvas.Measure(new Size(218,218));
         canvas.Arrange(new Rectangle(0,0,218,218));
+        if (canvas.ActualSize.Width != 218 || canvas.ActualSize.Height != 218)
+            throw new Exception("UV fixture must have a 200 px tile with 9 px margins");
         using var bitmap = new SKBitmap(218,218);
         using var target = new SKCanvas(bitmap);
         var graphics = new SkiaGraphics(target);
         void Draw(HashSet<int> faces)
         {
+            target.Clear(SKColors.Transparent);
             canvas.Bind(mesh,image,null,true,true,faces,[]);
             canvas.DrawContent(graphics);
             target.Flush();
@@ -91,8 +97,11 @@ internal sealed partial class UVCanvas
         Draw([0]);
         if (bitmap.GetPixel(44,44).Red<240 || bitmap.GetPixel(177,177).Red>80)
             throw new Exception("UV coverage leaked beyond the selected face");
+        Draw([1]);
+        if (bitmap.GetPixel(44,44).Red>80 || bitmap.GetPixel(177,177).Red<240)
+            throw new Exception("UV coverage did not follow face selection");
         Draw([]);
-        if (bitmap.GetPixel(177,177).Red<240) throw new Exception("UV coverage missed a triangle");
+        if (bitmap.GetPixel(44,44).Red<240 || bitmap.GetPixel(177,177).Red<240) throw new Exception("UV coverage missed a triangle");
         Console.WriteLine("Verified Camera2D cursor anchor and indexed UV coverage on Skia.");
     }
 }

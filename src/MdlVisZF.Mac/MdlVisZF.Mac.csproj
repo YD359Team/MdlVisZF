@@ -3,6 +3,9 @@
   <ItemGroup><Compile Include="../MdlVisZF.Desktop/Game*.cs" /></ItemGroup>
   <PropertyGroup>
     <TargetFramework>net10.0-macos</TargetFramework>
+    <!-- Scope the RID to this project. A global -r also targets the Apple library's iOS build. -->
+    <RuntimeIdentifier Condition="'$(MacAotArchitecture)' != ''">osx-$(MacAotArchitecture)</RuntimeIdentifier>
+    <PublishAot Condition="'$(MacAotArchitecture)' != ''">true</PublishAot>
     <RuntimeIdentifiers Condition="'$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' == '' and '$(PublishAot)' != 'true'">osx-x64;osx-arm64</RuntimeIdentifiers>
     <OutputType>Exe</OutputType>
     <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>

@@ -69,6 +69,8 @@ project targets both macOS and iOS. The editor targets macOS only.
 ```sh
 dotnet workload install macos ios
 dotnet build src/MdlVisZF.Mac -c Release -t:Run
+# Optional NativeAOT preview on Apple silicon. Use x64 on Intel.
+dotnet publish src/MdlVisZF.Mac -c Release -p:MacAotArchitecture=arm64
 ```
 
 Use the Pointer button to navigate with a trackpad. ZeppelinForms creates and
@@ -86,7 +88,9 @@ Pull requests also cover shared application code. Routine development pushes
 leave the current macOS job alone. For a particular revision, choose **Run workflow**,
 select the branch and pick macos-15 or macos-26. GitHub shows this button once
 the workflow is on the default branch. The artifact is **MdlVisZF-mac-universal**.
-The 30-minute job limit applies to runner execution. Queue time depends on
+After uploading that archive, preview jobs build a separate NativeAOT app for
+the runner's architecture and repeat the window and frame checks. This second
+build skips the DLL loader. The 30-minute job limit applies to runner execution. Queue time depends on
 GitHub-hosted capacity.
 
 ## Rendering checks for ZeppelinForms 0.23.0
