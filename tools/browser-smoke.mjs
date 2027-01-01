@@ -18,7 +18,7 @@ try {
     });
 
     async function click(name, pane = 0) {
-        if (name instanceof RegExp && name.test("Export MDX copy")) {
+        if (name instanceof RegExp && ["Export MDX copy", "PNG", "BLP", "TGA"].some(label => name.test(label))) {
             const wait = 180 - (performance.now() - lastDownload);
             if (wait > 0) await page.waitForTimeout(wait);
         }
@@ -902,8 +902,8 @@ try {
     if (mats < 0 || assigned.readUInt32LE(mats+8+4*assigned.readUInt32LE(mats+4)) !== 1)
         throw new Error("Material assignment missing");
     await click(/^Undo$/);
-    const exportButton = page.getByRole("button",{name:/^Export MDX copy$/}).first();
-    const beforeUvNavigation = await exportButton.isEnabled();
+    // The accessible tree observes the last Undo on the next rendered frame.
+    await cleanFile();
     await click(/^UV$/);
     await click(/^UV coverage$/);
     const uvFit = await page.getByRole("button",{name:/^Fit UV$/}).boundingBox();
@@ -914,7 +914,8 @@ try {
     await page.mouse.up({button:"middle"});
     await click(/^Fit UV$/);
     await click(/^UV coverage$/);
-    if (await exportButton.isEnabled() !== beforeUvNavigation) throw new Error("UV view navigation changed export state");
+    await cleanFile();
+    await page.getByRole("button",{name:/^Undo$/,disabled:true}).waitFor({state:"attached",timeout:5000});
     console.log("Verified UV coverage, zoom, pan and fit without mesh edits");
     await click(/^Paint$/);
     await page.getByRole("button",{name:/^Done painting$/}).waitFor({state:"attached"});
