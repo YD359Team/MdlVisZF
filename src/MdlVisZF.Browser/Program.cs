@@ -2,6 +2,8 @@ using System.Runtime.InteropServices.JavaScript;
 using MdlVisZF.Desktop;
 using ZeppelinForms.Browser;
 
+// JS interop otherwise reports only the exception's resource key.
+ZeppelinForms.App.UnhandledException += (_, e) => Console.Error.WriteLine(e.Exception);
 BrowserFilePicker.Register();
 const string demo = "GeometryDemo.mdx";
 #if ZF_WEBGL

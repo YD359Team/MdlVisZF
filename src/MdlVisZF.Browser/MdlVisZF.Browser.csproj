@@ -10,9 +10,11 @@
     <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
     <RunAOTCompilation Condition="'$(Configuration)' == 'Release' and '$(RunAOTCompilation)' == ''">true</RunAOTCompilation>
   </PropertyGroup>
-  <!-- Match the ZF 0.23 sample. Mono 10 aborts when compiling the Skia and HarfBuzz wrappers. -->
+  <!-- Mono 10 cannot AOT the SkiaSharp and HarfBuzzSharp wrappers. Keep the
+       Skia backend on the same side of the interpreter boundary for bulk
+       DrawPoints calls (large wireframes and animation curves). -->
   <ItemGroup Condition="'$(RunAOTCompilation)' == 'true'">
-    <_AOT_InternalForceInterpretAssemblies Include="SkiaSharp.dll;HarfBuzzSharp.dll" />
+    <_AOT_InternalForceInterpretAssemblies Include="SkiaSharp.dll;HarfBuzzSharp.dll;ZeppelinForms.Skia.dll" />
   </ItemGroup>
   <PropertyGroup Condition="'$(UseZfWebGl)' == 'true'">
     <DefineConstants>$(DefineConstants);ZF_WEBGL</DefineConstants>

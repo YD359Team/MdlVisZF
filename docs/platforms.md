@@ -51,9 +51,10 @@ dotnet run --project tests/Checks -c Release -- samples/ChunkStats/bin/Release/n
 python3 -m http.server 8080 --bind 127.0.0.1 --directory preview/wwwroot
 ```
 
-Release publishes use WebAssembly AOT. As in the ZeppelinForms 0.23 sample,
-SkiaSharp and HarfBuzzSharp managed wrappers run under the interpreter to
-avoid a Mono compiler failure. For faster local builds, add
+Release publishes use WebAssembly AOT. The SkiaSharp and HarfBuzzSharp
+wrappers use the interpreter as in the ZF sample. The Skia backend runs with
+them to support large wireframes and curve plots. The editor, model code
+and WebGL renderer still use AOT. For faster local builds, add
 `-p:RunAOTCompilation=false` to the publish command.
 
 For a downloaded browser artifact, run the server in the folder containing index.html
