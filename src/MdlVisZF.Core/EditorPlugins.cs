@@ -124,6 +124,7 @@ public sealed class PluginScene
     }
 }
 
+#if !MDLVIS_NATIVEAOT
 public sealed class EditorPluginHost : IDisposable
 {
     private readonly AssemblyLoadContext _context=new("MdlVisZF plugin",isCollectible:true);
@@ -131,7 +132,6 @@ public sealed class EditorPluginHost : IDisposable
     public IReadOnlyList<PluginCommand> Commands { get; }
     private readonly IEditorPlugin _plugin;
     public Task StartAsync(IPluginUi ui)=>_plugin.OnStartAsync(ui);
-    [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode("Loading a third-party assembly requires an untrimmed desktop host.")]
     public EditorPluginHost(byte[] trustedAssembly)
     {
         try
@@ -156,6 +156,7 @@ public sealed class EditorPluginHost : IDisposable
         finally { _context.Unload(); }
     }
 }
+#endif
 
 public sealed partial class ModelDocument
 {

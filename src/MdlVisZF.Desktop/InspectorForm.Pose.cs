@@ -84,8 +84,8 @@ internal sealed partial class SceneEditor
             fields[i] = new TextBox { Width = 55, ToolTip = i == 3 ? "Angle in degrees" : "XYZ"[i].ToString() };
             values.Children.Add(fields[i]);
         }
-        foreach (var row in new UIElement[] { Line(toggle, auto, graphButton), channels, Line(previous, status, next), hint, values,
-            Line(insert, remove), Line(time, jump, move), Line(copyPose, pastePose) }) _properties.Children.Add(row);
+        foreach (var row in new UIElement[] { Line(toggle, auto), channels, Line(previous, status, next), hint, values,
+            Line(insert, graphButton, remove), Line(time, jump, move), Line(copyPose, pastePose) }) _properties.Children.Add(row);
 
         void RefreshFrame()
         {

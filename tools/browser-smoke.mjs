@@ -11,7 +11,7 @@ try {
     // Pace the test driver while still checking each individual download.
     let lastDownload = -Infinity;
     page.on("download", () => { lastDownload = performance.now(); });
-    page.on("pageerror", e => errors.push(e.message));
+    page.on("pageerror", e => { errors.push(e.message); console.error(e); });
     page.on("console", m => console.log(m.text()));
     page.on("request", req => {
         if (!["GET", "HEAD"].includes(req.method())) writes.push(req.url());
@@ -1161,12 +1161,18 @@ try {
     if (added < 0 || keyed.toString("ascii", added+92, added+96) !== "KGTR" ||
         keyed.readInt32LE(added+108) !== 40 || keyed.readFloatLE(added+112) !== 7)
         throw new Error("Missing local translation key at 40 ms");
-    await click(/^Graph$/);
+    async function openGraph() {
+        await click(/^Graph$/);
+        await page.getByRole("button",{name:/^Apply keys$/,disabled:false})
+            .waitFor({state:"attached",timeout:10000});
+        await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    }
+    await openGraph();
     await page.mouse.click(720,490);
     await click(/^Apply keys$/);
     const inserted = await transform();
     if (inserted.readInt32LE(added+96)!==2) throw new Error("Graph did not insert a key");
-    await click(/^Graph$/);
+    await openGraph();
     await click(/^All keys$/);
     // Grab the key at the same plot X. Both values should move by the same delta.
     await page.mouse.move(720,490);
@@ -1254,7 +1260,7 @@ try {
     await page.keyboard.down("Shift");
     await page.mouse.move(poseX,keyY+22);
     await page.mouse.down();
-    await page.mouse.move(poseX+(poseRail.width-14)/4,keyY+22,{steps:5});
+    await page.mouse.move(poseX+(poseRail.width-8)/4,keyY+22,{steps:5});
     await page.mouse.up();
     await page.keyboard.up("Shift");
     const movedGroup = await transform();
@@ -1274,7 +1280,7 @@ try {
     await page.keyboard.down("Control");
     await page.mouse.move(poseX,keyY);
     await page.mouse.down();
-    await page.mouse.move(poseX+(poseRail.width-14)/4,keyY,{steps:5});
+    await page.mouse.move(poseX+(poseRail.width-8)/4,keyY,{steps:5});
     await page.mouse.up();
     await page.keyboard.up("Control");
     const copiedKeys=await transform();
@@ -1511,7 +1517,7 @@ try {
 } catch (error) {
     for (const context of browser.contexts())
         for (const tab of context.pages())
-            console.log((await tab.locator("body").ariaSnapshot()).slice(0, 1500));
+            console.log((await tab.locator("body").ariaSnapshot()).slice(0, 8500));
     throw error;
 } finally {
     await browser.close();

@@ -110,8 +110,10 @@ jobs:
           mv "$project/bin" "$RUNNER_TEMP/universal-bin"
           mv "$project/obj" "$RUNNER_TEMP/universal-obj"
           dotnet publish "$project" -c Release -p:MacAotArchitecture="$arch" -p:EnableCodeSigning=false -p:CreatePackage=false
-          app="$project/bin/Release/net10.0-macos/osx-$arch/MdlVisZF.Mac.app"
-          test -d "$app"
+          # The bundle uses ApplicationTitle, which differs from the assembly name.
+          app=$(find "$project/bin/Release" -type d -name '*.app' -prune -print -quit)
+          test -n "$app"
+          echo "NativeAOT bundle $app"
           test ! -f "$app/Contents/MonoBundle/MdlVisZF.Mac.dll"
           echo "EDITOR_APP=$app" >> "$GITHUB_ENV"
           echo "arch=$arch" >> "$GITHUB_OUTPUT"
